@@ -430,7 +430,9 @@ local function ObserveEquipment(kind, rows)
 			jewelryCache = nil
 			if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Gear(snapshot) end
 		end
-		if (kind == "jewelry" or kind == "armor") and SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.Refresh() end
+		if (kind == "jewelry" or kind == "armor") and SurvivorUI_RebornDamage then
+			SurvivorUI_RebornDamage.Equipment(kind, snapshot)
+		end
 	end
 end
 
@@ -820,6 +822,7 @@ local function RefreshAbilitiesCache()
 	end
 	TrackRanks(merged)
 	if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Abilities(merged) end
+	if SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.Abilities(merged) end
 	-- Only a genuinely new AZS_ABILITIES snapshot may move the
 	-- racial cooldown sample; AZS_SPELLS-only refreshes reuse the
 	-- same stale cd and must keep the original timestamp.

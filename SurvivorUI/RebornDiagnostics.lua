@@ -20,7 +20,8 @@ local CRITICAL = {
 	boss_unit = true, guardian_lairs = true, card_offer = true, card_action = true,
 	analysis_pick_before = true, analysis_pick_result = true,
 	progression_choice = true,
-	damage_context = true, native_spell_tip = true,
+	damage_context = true, native_spell_tip = true, native_gear = true, native_armor = true,
+	native_revive = true, native_end = true,
 }
 
 local recording = false
@@ -31,7 +32,7 @@ local pendingBuffs = {}
 local tooltipBaselines = {}
 local tooltipLegacyInvalid = {}
 local lastExtraButtonSignature = nil
-local lastDamageContext
+local lastDamageContext = {}
 local lastCaptureNote = nil
 local guardianSignature, guardianSampleAt
 local nativeSeen, nativeRun = {}, nil
@@ -159,10 +160,10 @@ function SurvivorUI_RebornRecord(eventType, data)
 		end
 		lastExtraButtonSignature = signature
 	elseif eventType == "damage_context" then
-		local signature = tostring(data.run).."|"..tostring(data.level).."|"..tostring(data.dmg)
-			.."|"..tostring(data.buff).."|"..tostring(data.buffs).."|"..tostring(data.crit).."|"..tostring(data.critd)
-		if signature == lastDamageContext then return end
-		lastDamageContext = signature
+		local signature = tostring(data.revision).."|"..tostring(data.dmg).."|"..tostring(data.buff)
+			.."|"..tostring(data.crit).."|"..tostring(data.critd).."|"..tostring(data.phase)
+		if signature == lastDamageContext[data.event] then return end
+		lastDamageContext[data.event] = signature
 	elseif eventType == "capture_note" and type(data) == "table" then
 		if data.text == lastCaptureNote then
 			return
@@ -342,10 +343,10 @@ local function NewSessionId(db)
 end
 
 function SurvivorUI_RebornRecordStart()
-	lastDamageContext = nil
 	if recording and session then
 		return session.id
 	end
+	lastDamageContext = {}
 	local db = DB()
 	pendingTooltips = {}
 	pendingBuffs = {}
@@ -630,19 +631,47 @@ if AZS and type(AZS.On) == "function" then
 	AZS.On("AZSSPELLTIP", function(msg)
 		if not recording or type(msg) ~= "string" then return end
 		local key, value = string.match(msg, "^key=([^;]+);text=(.*)$")
-		if key then ObserveNative("spell:" .. key, value, "native_spell_tip", { key = key, text = value }) end
+		if key then
+			local revision, rank
+			if SurvivorUI_RebornDamage then revision, rank = SurvivorUI_RebornDamage.TipContext(key) end
+			ObserveNative("spell:" .. key, tostring(revision).."|"..value, "native_spell_tip",
+				{ key = key, text = value, revision = revision, rank = rank })
+		end
 	end)
 	AZS.On("AZSCARDS", function()
 		local hand = AZS_CARDS
 		if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Offer(hand) end
 		if not recording or type(hand) ~= "table" then return end
-		SurvivorUI_RebornRecord("card_offer", { hand = hand, stats = AZS_RUNSTATS, caps = AZS_CAPS })
+		local stats = AZS_RUNSTATS
+		if type(AZS_CAPS) == "table" then
+			local parts = {}
+			GearSignature(AZS_CAPS, parts)
+			ObserveNative("caps", table.concat(parts), "card_caps", { caps = AZS_CAPS })
+		end
+		SurvivorUI_RebornRecord("card_offer", { hand = hand, stats = stats and {
+			dmg = stats.dmg, buff = stats.buff, crit = stats.crit, critd = stats.critd,
+		} })
 	end)
 	AZS.On("AZSCARDTIP", function(msg)
 		if recording then SurvivorUI_RebornRecord("native_card_tip", { payload = msg }) end
 	end)
 	AZS.On("AZSGEAR", function(msg)
 		if recording then ObserveNative("gear", msg, "native_gear", { source = "AZS_GEAR", rows = AZS_GEAR }) end
+	end)
+	AZS.On("AZS", function()
+		local stats = AZS_STATS
+		if not recording or type(stats) ~= "table" or stats.gdmg == nil then return end
+		ObserveNative("gear_damage", tostring(stats.gdmg).."|"..tostring(stats.dmg), "native_gear_damage",
+			{ gdmg = stats.gdmg, dmg = stats.dmg })
+	end)
+	AZS.On("AZSREVIVE", function()
+		if not recording or type(AZS_REVIVE) ~= "table" then return end
+		local down, out = AZS_REVIVE.down, AZS_REVIVE.out
+		ObserveNative("revive", tostring(down).."|"..tostring(out), "native_revive", { down = down, out = out })
+	end)
+	AZS.On("AZSEND", function()
+		if not recording or type(AZS_END) ~= "table" then return end
+		SurvivorUI_RebornRecord("native_end", { result = AZS_END.result, time = AZS_END.t, endless = AZS_END.endl })
 	end)
 	AZS.On("AZSHEX", function(msg)
 		if recording then ObserveNative("hex", msg, "native_hex", { rows = AZS_HEXES }) end
@@ -666,10 +695,14 @@ if hooksecurefunc and SendAddonMessage then
 		if action == "pick" or action == "banish" or command == "reroll" or command == "skip" then
 			index = tonumber(index)
 			if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Action(hand, action or command, index) end
-			if not recording then return end
-			SurvivorUI_RebornRecord("card_action", { action = action or command, index = index, kind = hand.kind,
-				remainingBanishes = hand.bn, remainingRerolls = hand.rr })
-			if action == "pick" and SurvivorUI_RebornAnalysis then
+			if recording then
+				SurvivorUI_RebornRecord("card_action", { action = action or command, index = index, kind = hand.kind,
+					remainingBanishes = hand.bn, remainingRerolls = hand.rr })
+			end
+			if action == "pick" and SurvivorUI_RebornDamage then
+				SurvivorUI_RebornDamage.CardPick(hand, hand.cards and hand.cards[index])
+			end
+			if recording and action == "pick" and SurvivorUI_RebornAnalysis then
 				pcall(SurvivorUI_RebornAnalysis.RecordPick, hand, index)
 			end
 		end

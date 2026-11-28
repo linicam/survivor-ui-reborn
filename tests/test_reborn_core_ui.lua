@@ -11,13 +11,25 @@ do
 		function p:SetFrameStrata(value) self.strata = value end
 		function p:GetFrameLevel() return self.level end
 		function p:SetFrameLevel(value) self.level = value end
-		function p:Show() self.visible = true; if self.scripts.OnShow then self.scripts.OnShow() end end
-		function p:Hide() self.visible = false; if self.scripts.OnHide then self.scripts.OnHide() end end
+		function p:Show()
+			if self.visible then return end
+			self.visible = true
+			if self.scripts.OnShow then self.scripts.OnShow() end
+		end
+		function p:Hide()
+			if not self.visible then return end
+			self.visible = false
+			if self.scripts.OnHide then self.scripts.OnHide() end
+		end
 		return p
 	end
 	GameMenuFrame = Popup("FULLSCREEN_DIALOG", 60)
 	function ToggleGameMenu() if GameMenuFrame:IsShown() then GameMenuFrame:Hide() else GameMenuFrame:Show() end end
 	function SurvivorUI_RebornActive() return true end
+	function hooksecurefunc(target, method, hook)
+		local original = target[method]
+		target[method] = function(...) original(...); hook(...) end
+	end
 	dofile("SurvivorUI/Popups.lua")
 	local history, upgrades = Popup("DIALOG", 2), Popup("DIALOG", 2)
 	SurvivorUI_RegisterPopup(history)
@@ -32,7 +44,32 @@ do
 	assert(not history:IsShown() and GameMenuFrame:IsShown())
 	ToggleGameMenu()
 	assert(not GameMenuFrame:IsShown())
-	GameMenuFrame, ToggleGameMenu, SurvivorUI_RegisterPopup = nil, nil, nil
+	ToggleGameMenu()
+	history:Show()
+	upgrades:Show()
+	history:Show()
+	assert(history.level > upgrades.level, "reopening a shown popup raises it")
+	GameMenuFrame:SetFrameStrata("TOOLTIP")
+	GameMenuFrame:SetFrameLevel(100)
+	assert(upgrades.strata == "TOOLTIP" and upgrades.level > 100 and history.level > upgrades.level)
+	upgrades:Hide()
+	ToggleGameMenu()
+	assert(not history:IsShown() and GameMenuFrame:IsShown())
+	upgrades:Show()
+	local alreadyOpen = Popup("DIALOG", 2)
+	local shade = Popup("FULLSCREEN_DIALOG", 3)
+	alreadyOpen:Show()
+	SurvivorUI_RegisterPopup(alreadyOpen, shade)
+	assert(shade.strata == alreadyOpen.strata and shade.level > upgrades.level and shade.level < alreadyOpen.level)
+	ToggleGameMenu()
+	assert(not alreadyOpen:IsShown() and upgrades:IsShown() and GameMenuFrame:IsShown())
+	local installedToggle = ToggleGameMenu
+	function SurvivorUI_RebornActive() return false end
+	local original = Popup("DIALOG", 2)
+	SurvivorUI_RegisterPopup(original)
+	original:Show()
+	assert(ToggleGameMenu == installedToggle and original.strata == "DIALOG" and original.level == 2)
+	GameMenuFrame, ToggleGameMenu, SurvivorUI_RegisterPopup, hooksecurefunc = nil, nil, nil, nil
 end
 local Load = loadstring or load
 local function Read(path)
@@ -144,6 +181,7 @@ for slot = 1, 4 do
 end
 
 dofile("SurvivorUI/RebornAnalysisModel.lua")
+SurvivorUI_RebornAnalysis = { WantsCardHints = function() return false end }
 dofile("SurvivorUI/CardsNotice.lua")
 local card = AZSCard1
 local function Hand(kind, count, label, detail, offer)
@@ -244,13 +282,33 @@ do
 end
 
 do
-	SurvivorUI_RebornDamage = { Preview = function() return "Est. damage per projectile: 608 → 815" end }
+	SurvivorUI_RebornDamage = { Preview = function()
+		if SurvivorUIDB.rebornDamagePreview ~= false then return "Est. damage per projectile: 608 → 815" end
+	end }
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65" })
 	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_ToggleClassicCards()
 	assert(card.detail:GetText():find("608 → 815", 1, true))
 	card.Fit()
 	assert(select(2, card.detail:GetText():gsub("608", "")) == 1)
+	card.saved = { card.detail:GetText() }
+	card.detail:SetText("Native Shift comparison")
+	card.Fit()
+	SurvivorUIDB.rebornDamagePreview = false
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(card.detail:GetText() == "Native Shift comparison")
+	card.detail:SetText(card.saved[1])
+	card.saved = nil
+	card.Fit()
+	assert(card.detail:GetText() == "Native damage text")
+	SurvivorUIDB.rebornDamagePreview = true
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(card.detail:GetText():find("608 → 815", 1, true))
+	card.detail.stringHeight = 1000
+	card.Fit()
+	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text",
+		"the native overflow fallback omits Classic-only text")
+	card.detail.stringHeight = nil
 	SurvivorUI_ToggleClassicCards()
 	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_RebornDamage = nil

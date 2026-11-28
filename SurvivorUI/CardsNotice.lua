@@ -190,7 +190,10 @@ local function HookCardCapHints()
 			-- Native FillCards writes the label before fitting. Shift comparison
 			-- and late card tips only write the detail, including on an outgoing hand.
 			local tracksHand = button.label and pcall(hooksecurefunc, button.label, "SetText", function()
-				if not refitting then paintedHand, rawLabel = AZS_CARDS, nil end
+				if not refitting then
+					if paintedHand ~= AZS_CARDS then original, annotated, capDisplay = nil, nil, nil end
+					paintedHand, rawLabel = AZS_CARDS, nil
+				end
 			end)
 			local function SetDetail(text)
 				refitting = true
@@ -222,7 +225,8 @@ local function HookCardCapHints()
 					local display = button.detail:GetText()
 					local base = display == annotated and original or display
 					local card = hand and hand.kind == "jewel" and hand.cards and hand.cards[slot]
-					capDisplay = SurvivorUI_RebornCardCapLines(card, base)
+					local caps = SurvivorUI_RebornCardCapLines(card, base)
+					capDisplay = caps
 					if classic and tracksHand and SurvivorUI_RebornDamage and hand and hand.cards then
 						local estimate = SurvivorUI_RebornDamage.Preview(hand, hand.cards[slot])
 						if estimate then
@@ -242,10 +246,10 @@ local function HookCardCapHints()
 					if updated ~= display then
 						SetDetail(updated)
 					end
-					if card and capDisplay ~= base and loggedHand ~= hand and SurvivorUI_RebornRecording
+					if card and caps ~= base and loggedHand ~= hand and SurvivorUI_RebornRecording
 						and SurvivorUI_RebornRecording() then
 						loggedHand = hand
-						SurvivorUI_RebornRecord("card_cap_hint", { slot = slot, mode = card.mode, text = capDisplay })
+						SurvivorUI_RebornRecord("card_cap_hint", { slot = slot, mode = card.mode, text = caps })
 					end
 				end
 				if modern then
@@ -258,6 +262,11 @@ local function HookCardCapHints()
 					local returned = ClassicLayout(button, classic, offer and true or false)
 					if returned then
 						if classic and annotatedLabel ~= rawLabel then button.label:SetText(rawLabel) end
+						if classic and not button.saved and annotated ~= original and button.detail:GetText() == annotated then
+							button.detail:SetText(original)
+							annotated = original
+						end
+						if classic then capDisplay = original end
 						button.Fit()
 					end
 					refitting = false
