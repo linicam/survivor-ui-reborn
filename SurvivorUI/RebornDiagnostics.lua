@@ -20,6 +20,7 @@ local CRITICAL = {
 	boss_unit = true, guardian_lairs = true, card_offer = true, card_action = true,
 	analysis_pick_before = true, analysis_pick_result = true,
 	progression_choice = true,
+	damage_context = true, native_spell_tip = true,
 }
 
 local recording = false
@@ -30,6 +31,7 @@ local pendingBuffs = {}
 local tooltipBaselines = {}
 local tooltipLegacyInvalid = {}
 local lastExtraButtonSignature = nil
+local lastDamageContext
 local lastCaptureNote = nil
 local guardianSignature, guardianSampleAt
 local nativeSeen, nativeRun = {}, nil
@@ -156,6 +158,11 @@ function SurvivorUI_RebornRecord(eventType, data)
 			return
 		end
 		lastExtraButtonSignature = signature
+	elseif eventType == "damage_context" then
+		local signature = tostring(data.run).."|"..tostring(data.level).."|"..tostring(data.dmg)
+			.."|"..tostring(data.buff).."|"..tostring(data.buffs).."|"..tostring(data.crit).."|"..tostring(data.critd)
+		if signature == lastDamageContext then return end
+		lastDamageContext = signature
 	elseif eventType == "capture_note" and type(data) == "table" then
 		if data.text == lastCaptureNote then
 			return
@@ -335,6 +342,7 @@ local function NewSessionId(db)
 end
 
 function SurvivorUI_RebornRecordStart()
+	lastDamageContext = nil
 	if recording and session then
 		return session.id
 	end

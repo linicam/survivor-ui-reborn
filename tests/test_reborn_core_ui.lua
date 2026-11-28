@@ -244,6 +244,19 @@ do
 end
 
 do
+	SurvivorUI_RebornDamage = { Preview = function() return "Est. damage per projectile: 608 → 815" end }
+	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65" })
+	assert(card.detail:GetText() == "Native damage text")
+	SurvivorUI_ToggleClassicCards()
+	assert(card.detail:GetText():find("608 → 815", 1, true))
+	card.Fit()
+	assert(select(2, card.detail:GetText():gsub("608", "")) == 1)
+	SurvivorUI_ToggleClassicCards()
+	assert(card.detail:GetText() == "Native damage text")
+	SurvivorUI_RebornDamage = nil
+end
+
+do
 	local plates = Read("SurvivorPlates/SurvivorPlates.lua")
 	local gate = assert(Load(Section(plates, "SurvivorPlates_Standby =", "local FLAT =") .. "return 'addon'"))
 	local options = Read("SurvivorUI/Options.lua")

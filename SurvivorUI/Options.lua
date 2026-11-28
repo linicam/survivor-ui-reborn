@@ -2023,6 +2023,13 @@ if SurvivorUI_ClassicCardsAvailable and SurvivorUI_ClassicCardsAvailable() then
 	table.insert(MODULES[4][2], { "Classic upgrade cards", SurvivorUI_ClassicCardsOn, SurvivorUI_ToggleClassicCards,
 		"Use SurvivorUI's compact spell and jewelry card layout. The game's controls stay in place.",
 		nil, nil, { name = "upgrade cards", paired = true } })
+	table.insert(MODULES[4][2], { "Card damage estimates", OnUnlessOff("rebornDamagePreview"), function()
+		Flip("rebornDamagePreview")()
+		if SurvivorUI_RebornAnalysis and SurvivorUI_RebornAnalysis.RefreshCardDisplay then
+			SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+		end
+	end,
+		"Show supported direct damage estimates on Classic upgrade cards." })
 end
 if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
 	table.insert(MODULES[4][2], { "Translate curse warnings", OnUnlessOff("rebornCurseWarnings"), Flip("rebornCurseWarnings"),

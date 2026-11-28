@@ -43,6 +43,7 @@ Affixes.lua
 RebornMapReference.lua
 RebornAnalysisModel.lua
 RebornProgression.lua
+RebornDamage.lua
 RebornAnalysis.lua
 Tracker.lua
 AbilityTooltip.lua

@@ -313,6 +313,7 @@ local function ResetOwnCaches()
 	lastAbilityRequest = 0
 	nextRacialRenderCheck = 0
 	lastRequestSignature = nil
+	lastRecordedSignature, lastRecordedTexts = nil, {}
 	lastRequestCardsStamp = nil
 	requestRunId = nil
 	abilitiesRequested = false
@@ -794,19 +795,21 @@ local function RefreshAbilitiesCache()
 	if SurvivorUI_RebornRecord and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
 		local parts = {}
 		local textChanges = {}
+		local unmatchedText
 		for i = 1, table.getn(merged) do
 			local a = merged[i]
 			parts[i] = tostring(a.key) .. "|" .. tostring(a.spell) .. "|" .. tostring(a.rank) ..
 				"|" .. tostring(a.passive) .. "|" .. tostring(a.kind) ..
-				"|" .. tostring(a.name) .. "|" .. tostring(a.text) ..
+				"|" .. tostring(a.name) ..
 				"|" .. tostring(a.cdmax) .. "|" .. tostring(a.icon)
 			if lastRecordedTexts[a.key] ~= nil and lastRecordedTexts[a.key] ~= a.text then
 				table.insert(textChanges, { key = a.key, from = lastRecordedTexts[a.key], to = a.text, rank = a.rank })
+				if not AZS_SPELLTIPS or AZS_SPELLTIPS[a.key] ~= a.text then unmatchedText = true end
 			end
 			lastRecordedTexts[a.key] = a.text
 		end
 		local signature = table.concat(parts, ";")
-		if signature ~= lastRecordedSignature then
+		if signature ~= lastRecordedSignature or unmatchedText then
 			lastRecordedSignature = signature
 			SurvivorUI_RebornRecord("abilities_update", {
 				rawAbilities = abilities, rawSpells = spells, normalized = merged,
@@ -1144,6 +1147,7 @@ local function RegisterAbilitiesHandler()
 				end
 				local known = abilitiesSeen[key]
 				if not rank and known and known.passive then rank = tonumber(known.rank) end
+				if SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.SpellTip(key, rank, description) end
 				nativeSpellTips[key] = description ~= "" and { run = runId, rank = rank,
 					text = description, baseText = known and known.text } or nil
 			end)
@@ -1459,7 +1463,7 @@ function SurvivorUI_RebornJewelry(force, observations)
 		if signature ~= captureJewelrySignature then
 			captureJewelrySignature = signature
 			SurvivorUI_RebornRecord("jewelry_update", {
-				source = snapshot.source, gear = native, preDedup = items, items = items,
+				source = snapshot.source, items = items,
 				aggregate = snapshot.aggregate, duplicates = 0,
 			})
 		end

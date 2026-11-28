@@ -223,6 +223,13 @@ local function HookCardCapHints()
 					local base = display == annotated and original or display
 					local card = hand and hand.kind == "jewel" and hand.cards and hand.cards[slot]
 					capDisplay = SurvivorUI_RebornCardCapLines(card, base)
+					if classic and tracksHand and SurvivorUI_RebornDamage and hand and hand.cards then
+						local estimate = SurvivorUI_RebornDamage.Preview(hand, hand.cards[slot])
+						if estimate then
+							capDisplay = (capDisplay and capDisplay ~= "" and capDisplay.."\n" or "")
+								.."|cff92dce5"..estimate.."|r"
+						end
+					end
 					local updated = capDisplay
 					local analysis = SurvivorUI_RebornAnalysis
 					if tracksHand and paintedHand and analysis and analysis.WantsCardHints() then

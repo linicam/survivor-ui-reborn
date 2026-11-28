@@ -428,6 +428,55 @@ tip = table.concat(tip, "\n")
 assert(tip:find("-67% cooldown (last offer)", 1, true))
 assert(tip:find(current, 1, true) and tip:find("Current cooldown: 1.4 s", 1, true))
 
+dofile("SurvivorUI/RebornDamage.lua")
+local damage = SurvivorUI_RebornDamage
+Start("azs:r00000006", 200, 16)
+AZS_RUNSTATS = { dmg = 84, buff = 0 }
+Emit("AZSSTATS")
+AZS_BUFFS, AZS_PLAYER_BUFFS = {}, {}
+Emit("AZSBUFFS")
+Gear(newRing)
+Learned({ { key = "searing_pain", spell = 5676, rank = 5, cdmax = 1.2 } }, true)
+Tip("searing_pain", "向敌人发射2枚飞弹，每枚608点火焰伤害。每1.2秒施放一次。")
+local spellHand = { kind = "spell", lvl = 16 }
+local card = Skill("searing_pain", 5676, 6, 4, "c23:10:31 d34:86:149")
+assert(damage.Preview(spellHand, card) == "Est. damage per projectile: 608 → 815")
+Tip("searing_pain", "Launch two missiles. Each deals 608 Fire damage.")
+assert(damage.Preview(spellHand, card) == "Est. damage per projectile: 608 → 815")
+assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "c23:10:31")) == nil)
+assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149", 1)) == nil)
+assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 7, 4, "d34:86:149")) == nil)
+assert(damage.Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d18:227:286"))
+	== "Demon damage bonus: +227% → +286%")
+local jewelCard = Jewel(ring, "grow", "伤害+28.3%", "伤害=35.7%=64%=+", 2)
+assert(damage.Preview({ kind = "jewel" }, jewelCard) == "Est. direct damage increase: +15.4%")
+assert(damage.Preview({ kind = "jewel" }, Jewel(amulet, "empower", "伤害+5%", "伤害=42%=47%=+", 0)) == nil)
+assert(damage.Preview({ kind = "jewel" }, Jewel(ring, "grow", "", "暴击=25%=50%=+", 2)) == nil)
+AZS_BUFFS = { { spell = 47241, stacks = 1 } }
+Emit("AZSBUFFS")
+assert(damage.Preview(spellHand, card) == nil and damage.Preview({ kind = "jewel" }, jewelCard) == nil)
+AZS_BUFFS = {}
+Emit("AZSBUFFS")
+language = "zh"
+assert(damage.Preview(spellHand, card):find("预计每枚飞弹伤害", 1, true))
+AZS_RUN.lvl = AZS_RUN.lvl + 1
+assert(damage.Preview(spellHand, card) == nil and not SurvivorUI_RebornRecording())
+
+local drain = { key = "drain_life", spell = 689, rank = 1, cdmax = 3.2 }
+Learned({ drain, Bond(10, bondText) }, true)
+Tip("drain_life", "持续造成291点暗影伤害。")
+Tip("demonic_knowledge", bondText)
+local function TooltipText(ability)
+	local text = {}
+	for _, line in ipairs(SurvivorUI_RebornAbilityTooltipLines(ability)) do table.insert(text, line.text) end
+	return table.concat(text, "\n")
+end
+local drainTip = TooltipText({ key = "drain_life", rank = 1, snapshotRank = 1, cdmax = 3.2, text = "持续造成363点暗影伤害。" })
+assert(drainTip:find("291", 1, true) and not drainTip:find("363", 1, true))
+local demonTip = TooltipText({ key = "demonic_knowledge", rank = 10, passive = true, text = bondText })
+assert(demonTip:find("本局累计强化", 1, true) and demonTip:find("当前实际效果", 1, true))
+assert(demonTip:find("伤害+255%", 1, true) and demonTip:find("缩短 20%", 1, true))
+
 AZS_RequestAbilities = nil
 Start("original", 0, 1)
 Offer("spell", Skill("shadow_bolt", 686, 2, 4, "d65:0:65"))
