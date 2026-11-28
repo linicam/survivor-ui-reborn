@@ -28,6 +28,13 @@
 - Let users restore each native UI part independently when an addon module changes, suppresses or replaces it. Start with the existing Options module controls, Game HUD ownership and stored preferences. Restore native appearance, visibility and input when the replacement is off, switch immediately where practical, and keep native presentation available when the replacement cannot render. Data collection, Diagnostics and Run History are independent of this choice.
 - Inspect and extend existing renderers, tooltips, lists, formatting, localization, positioning, settings, caches and data providers before creating components. Preserve established appearance and interaction patterns wherever the existing component can meet the requirement.
 
+### Visual acceptance
+
+- Visual quality is part of correctness for every UI-related change. Acceptance requires both functional validation and visual inspection. Fix material visual issues and inspect fresh renders before delivery, even when functional tests pass.
+- Generate and inspect representative rendered screenshots of the affected surfaces using the production UI renderer. Include the states, supported locales, and UI scales that exercise the change. For layout or text changes, cover English and Simplified Chinese at normal and increased scale. Prefer in-game captures when available and identify host-rendered screenshots and any mocked frame behavior or substitute fonts.
+- Check typography, alignment, spacing, visual hierarchy, readability, localization quality, and consistency with the rest of SurvivorUI. Look for clipping, awkward wrapping, overlap, unstable layout, and controls that lose prominence or become hard to use. Keep typography, colors, spacing, and component patterns cohesive across addon modules.
+- Include representative screenshots or accessible links in the PR review report. Record the build, capture environment, locale, scale, and states shown, along with remaining visual limitations and any checks still pending in the native client.
+
 ## Implementation and validation
 
 - Use `REBORN_COMPATIBILITY.md` for Reborn API contracts and runtime validation. Confirm the current PR and branch before choosing a baseline. The November 2026 audit started at PR #4 head `b09b1ce`.
