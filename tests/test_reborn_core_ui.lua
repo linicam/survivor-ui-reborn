@@ -99,7 +99,7 @@ do
 	assert(not wanted({ kind = "rift", hp = 12270960 }, shape))
 end
 local function Frame()
-	local self = { points = {}, shown = true, width = 268, height = 390, scripts = {}, registrations = {}, spacing = 3 }
+	local self = { points = {}, shown = true, width = 248, height = 342, scripts = {}, registrations = {}, spacing = 3 }
 	function self:SetScript(event, fn) self.scripts[event] = fn end
 	function self:RegisterEvent(event) self.registrations[event] = true end
 	function self:Show() self.shown = true end
@@ -121,7 +121,15 @@ local function Frame()
 	function self:GetSpacing() return self.spacing end
 	function self:SetSpacing(value) self.spacing = value end
 	function self:GetStringHeight() return self.text and self.text ~= "" and (self.stringHeight or 16) or 0 end
+	function self:GetStringWidth() return #(self.text or "") * 6 end
 	function self:GetTextColor() return 0.7, 0.3, 0.9 end
+	function self:SetTextColor() end
+	function self:GetJustifyH() return self.justify or "CENTER" end
+	function self:SetJustifyH(value) self.justify = value end
+	function self:SetTexture() end
+	function self:SetVertexColor() end
+	function self:CreateFontString() local node = Frame(); table.insert(self, node); return node end
+	function self:CreateTexture() local node = Frame(); table.insert(self, node); return node end
 	function self:GetFrameLevel() return 2 end
 	function self:SetFrameLevel() end
 	function self:SetBackdrop() end
@@ -139,6 +147,7 @@ function CreateFrame()
 end
 
 function getglobal(key) return _G[key] end
+function SurvivorUI_T(key) return key end
 function hooksecurefunc(object, key, after)
 	local before = object[key]
 	object[key] = function(...) before(...); after(...) end
@@ -159,7 +168,8 @@ for slot = 1, 4 do
 		card[key]:SetPoint("CENTER", card, "CENTER", 0, 0)
 	end
 	card.rim, card.rimGlow = { Frame() }, { Frame() }
-	card.texts = { [1] = Frame(), [10] = Frame() }
+	card.texts = {}
+	for index = 1, 11 do card.texts[index] = Frame() end
 	card.texts[1]:SetPoint("CENTER", card.pennant, "CENTER", 0, 5)
 	card.banish, card.scripts.OnClick, card.scripts.OnKeyDown = Frame(), Noop, Noop
 	card.banish:SetHeight(24)
@@ -204,13 +214,21 @@ end
 
 local spellLabel = "+65% damage\n+2 targets"
 Hand("spell", 3, spellLabel, "Native first-acquisition description", { lines = "d65:0:65t2:0:2", new = 1 })
-assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 42)
+assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 40)
 assert(card.texts[1]:GetPoint(1) == "TOPRIGHT" and card.banish:GetPoint(1) == "BOTTOM")
-assert(card.label:GetText():find("0% » 65%", 1, true) and card.label:GetText():find("0 » 2", 1, true))
+local function VisibleCardText(button, fragment)
+	for _, region in ipairs(button.texts[12]) do
+		if button.texts[12]:IsShown() and region:IsShown()
+			and (region:GetText() or ""):find(fragment, 1, true) then return region end
+	end
+end
+assert(VisibleCardText(card, "0% → 65%") and VisibleCardText(card, "0 → 2"))
+assert(VisibleCardText(card, "+65% damage"):GetJustifyH() == "LEFT"
+	and VisibleCardText(card, "0% → 65%"):GetJustifyH() == "RIGHT")
 assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
-assert(not AZSCard4:IsShown() and card:GetWidth() == 268 and card:GetHeight() == 390)
+assert(not AZSCard4:IsShown() and card:GetWidth() == 248 and card:GetHeight() == 342)
 card.Fit()
-assert(select(2, card.label:GetText():gsub("»", "")) == 2, "repeated Fit must not duplicate the terms")
+assert(card.label:GetText() == spellLabel and #card.texts[12] == 9, "repeated Fit must reuse the same rows")
 SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
@@ -283,14 +301,17 @@ end
 
 do
 	SurvivorUI_RebornDamage = { Preview = function()
-		if SurvivorUIDB.rebornDamagePreview ~= false then return "Est. damage per projectile: 608 → 815" end
+		if SurvivorUIDB.rebornDamagePreview ~= false then return { unit = "projectile", before = 608, after = 815 } end
 	end }
-	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65" })
+	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_ToggleClassicCards()
-	assert(card.detail:GetText():find("608 → 815", 1, true))
+	assert(VisibleCardText(card, "815") and VisibleCardText(card, "Est. damage per projectile"))
+	assert(card.detail:GetText() == "Native damage text")
+	local _, _, _, _, metricY = VisibleCardText(card, "815"):GetPoint(1)
+	local _, _, _, _, rowY = VisibleCardText(card, "65%"):GetPoint(1)
 	card.Fit()
-	assert(select(2, card.detail:GetText():gsub("608", "")) == 1)
+	assert(VisibleCardText(card, "815"):GetText():find("|cff85e8a8815", 1, true))
 	card.saved = { card.detail:GetText() }
 	card.detail:SetText("Native Shift comparison")
 	card.Fit()
@@ -301,12 +322,14 @@ do
 	card.saved = nil
 	card.Fit()
 	assert(card.detail:GetText() == "Native damage text")
+	assert(not VisibleCardText(card, "815"))
 	SurvivorUIDB.rebornDamagePreview = true
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(card.detail:GetText():find("608 → 815", 1, true))
+	assert(VisibleCardText(card, "815") and select(5, VisibleCardText(card, "815"):GetPoint(1)) == metricY)
+	assert(select(5, VisibleCardText(card, "65%"):GetPoint(1)) == rowY)
 	card.detail.stringHeight = 1000
 	card.Fit()
-	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text",
+	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "815"),
 		"the native overflow fallback omits Classic-only text")
 	card.detail.stringHeight = nil
 	SurvivorUI_ToggleClassicCards()

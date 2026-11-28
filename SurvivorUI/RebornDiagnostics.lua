@@ -161,7 +161,7 @@ function SurvivorUI_RebornRecord(eventType, data)
 		lastExtraButtonSignature = signature
 	elseif eventType == "damage_context" then
 		local signature = tostring(data.revision).."|"..tostring(data.dmg).."|"..tostring(data.buff)
-			.."|"..tostring(data.crit).."|"..tostring(data.critd).."|"..tostring(data.phase)
+			.."|"..tostring(data.crit).."|"..tostring(data.critd).."|"..tostring(data.cap).."|"..tostring(data.phase)
 		if signature == lastDamageContext[data.event] then return end
 		lastDamageContext[data.event] = signature
 	elseif eventType == "capture_note" and type(data) == "table" then

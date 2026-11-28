@@ -387,10 +387,10 @@ window.scroll.scripts.OnMouseWheel()
 assert(window.scroll:GetVerticalScroll() > 0)
 language = "zh"
 progress.ShowHistory(saved.endless, saved)
-assert(window.heading:GetText() == "技能升级" and window.status:GetText():find("无尽", 1, true))
+assert(window.heading:GetText() == "技能强化记录" and window.status:GetText():find("无尽", 1, true))
 local old = { zone = "Old run", time = 99 }
 progress.ShowHistory(old, old)
-assert(window.status:GetText():find("技能升级记录不可用", 1, true))
+assert(window.status:GetText():find("无技能强化记录", 1, true))
 assert(not window.content.rows[1]:IsShown())
 local lines = SurvivorUI_RebornAbilityTooltipLines({ key = "shadow_bolt", rank = 4, text = "Current text" })
 assert(lines[#lines].text:find("记录不完整", 1, true))
@@ -430,9 +430,15 @@ assert(tip:find(current, 1, true) and tip:find("Current cooldown: 1.4 s", 1, tru
 
 dofile("SurvivorUI/RebornDamage.lua")
 local damage = SurvivorUI_RebornDamage
+local function Preview(hand, card)
+	local p = damage.Preview(hand, card)
+	if not p then return end
+	if p.gain then return p.unit.." "..string.format("%.1f", p.gain) end
+	return p.unit.." "..p.before.." → "..p.after
+end
 Start("azs:r00000006", 200, 16)
-local function Stats(dmg)
-	AZS_RUNSTATS = { dmg = dmg, buff = 0 }
+local function Stats(dmg, crit, critd)
+	AZS_RUNSTATS = { dmg = dmg, buff = 0, crit = crit, critd = critd }
 	Emit("AZSSTATS")
 end
 AZS_BUFFS, AZS_PLAYER_BUFFS = {}, {}
@@ -444,30 +450,30 @@ local actualTip = "向26码范围内的随机敌人发射2枚飞弹，每枚造�
 Tip("searing_pain", actualTip)
 local spellHand = { kind = "spell", lvl = 16 }
 local card = Skill("searing_pain", 5676, 6, 4, "c23:10:31 d34:86:149")
-assert(damage.Preview(spellHand, card) == nil, "the second buff feed has not reported")
+assert(Preview(spellHand, card) == nil, "the second buff feed has not reported")
 Emit("AZSPLAYERBUFFS")
 Tip("searing_pain", actualTip)
-assert(damage.Preview(spellHand, card) == nil, "the tooltip preceded the scoped stats")
+assert(Preview(spellHand, card) == nil, "the tooltip preceded the scoped stats")
 Stats(84)
 Tip("searing_pain", actualTip)
-assert(damage.Preview(spellHand, card) == "Est. damage per projectile: 608 → 815")
+assert(Preview(spellHand, card) == "projectile 608 → 815")
 Tip("searing_pain", "Launch two missiles. Each deals 608 Fire damage.")
-assert(damage.Preview(spellHand, card) == "Est. damage per projectile: 608 → 815")
-assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "c23:10:31")) == nil)
-assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149", 1)) == nil)
-assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 7, 4, "d34:86:149")) == nil)
-assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149 u30:0:30")) == nil)
-assert(damage.Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149 d25:86:133")) == nil)
-assert(damage.Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d18:227:286"))
-	== "Demon damage bonus: +227% → +286%")
+assert(Preview(spellHand, card) == "projectile 608 → 815")
+assert(Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "c23:10:31")) == nil)
+assert(Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149", 1)) == nil)
+assert(Preview(spellHand, Skill("searing_pain", 5676, 7, 4, "d34:86:149")) == nil)
+assert(Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149 u30:0:30")) == nil)
+assert(Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149 d25:86:133")) == nil)
+assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d18:227:286"))
+	== "demon 227 → 286")
 local jewelCard = Jewel(ring, "grow", "伤害+28.3%", "伤害=35.7%=64%=+", 2)
-assert(damage.Preview({ kind = "jewel" }, jewelCard) == "Est. global direct damage increase: +15.4%")
-assert(damage.Preview({ kind = "jewel" },
+assert(Preview({ kind = "jewel" }, jewelCard) == "direct 15.4")
+assert(Preview({ kind = "jewel" },
 	Jewel(ring, "grow", "伤害+28.3%, 暴击几率+5%", "伤害=35.7%=64%=+", 2)) == nil)
-assert(damage.Preview({ kind = "jewel" },
+assert(Preview({ kind = "jewel" },
 	Jewel(ring, "grow", "伤害+28.3%", "伤害=64%=92.3%=+", 2)) == nil)
-assert(damage.Preview({ kind = "jewel" }, Jewel(amulet, "empower", "伤害+5%", "伤害=42%=47%=+", 0)) == nil)
-assert(damage.Preview({ kind = "jewel" }, Jewel(ring, "grow", "", "暴击=25%=50%=+", 2)) == nil)
+assert(Preview({ kind = "jewel" }, Jewel(amulet, "empower", "伤害+5%", "伤害=42%=47%=+", 0)) == nil)
+assert(Preview({ kind = "jewel" }, Jewel(ring, "grow", "", "暴击=25%=50%=+", 2)) == nil)
 AZS_BUFFS = { { spell = 47241, stacks = 1 } }
 local refreshed = 0
 SurvivorUI_RebornAnalysis = { RefreshCardDisplay = function() refreshed = refreshed + 1 end }
@@ -476,27 +482,27 @@ AZSCardsFrame = { IsShown = function() return true end }
 Emit("AZSBUFFS")
 Emit("AZSBUFFS")
 assert(refreshed == 1)
-assert(damage.Preview(spellHand, card) == nil and damage.Preview({ kind = "jewel" }, jewelCard) == nil)
+assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard) == nil)
 AZS_BUFFS = {}
 Emit("AZSBUFFS")
 language = "zh"
 Stats(84)
-assert(damage.Preview(spellHand, card) == nil, "returning to the same buff state cannot revive a stale tip")
+assert(Preview(spellHand, card) == nil, "returning to the same buff state cannot revive a stale tip")
 local beforeTip = refreshed
 Tip("searing_pain", "Launch two missiles. Each deals 608 Fire damage.")
 assert(refreshed == beforeTip + 1, "equal text in a new context refreshes the displayed cards")
-assert(damage.Preview(spellHand, card):find("预计每枚飞弹伤害", 1, true))
+assert(Preview(spellHand, card) == "projectile 608 → 815")
 AZS_PLAYER_BUFFS = { { key = "temporary_damage", stacks = 1 } }
 Emit("AZSPLAYERBUFFS")
-assert(damage.Preview(spellHand, card) == nil)
+assert(Preview(spellHand, card) == nil)
 AZS_PLAYER_BUFFS = {}
 Emit("AZSPLAYERBUFFS")
 Stats(84)
 Tip("searing_pain", actualTip)
 Advance(17)
-assert(damage.Preview(spellHand, card) == nil and damage.Preview({ kind = "jewel" }, jewelCard) == nil)
+assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard) == nil)
 Stats(84)
-assert(damage.Preview({ kind = "jewel" }, jewelCard) and not SurvivorUI_RebornRecording())
+assert(Preview({ kind = "jewel" }, jewelCard) and not SurvivorUI_RebornRecording())
 
 language = "en"
 local nextSpell = Skill("searing_pain", 5676, 7, 4, "d34:149:234")
@@ -506,11 +512,11 @@ Tip("searing_pain", actualTip) -- Native effective text can precede the new rank
 Stats(84)
 Learned({ { key = "searing_pain", spell = 5676, rank = 6 } }, true)
 Offer("spell", nextSpell)
-assert(damage.Preview(AZS_CARDS, nextSpell) == nil)
+assert(Preview(AZS_CARDS, nextSpell) == nil)
 Stats(84)
-assert(damage.Preview(AZS_CARDS, nextSpell) == nil)
+assert(Preview(AZS_CARDS, nextSpell) == nil)
 Tip("searing_pain", actualTip)
-assert(damage.Preview(AZS_CARDS, nextSpell) == "Est. damage per projectile: 608 → 815")
+assert(Preview(AZS_CARDS, nextSpell) == "projectile 608 → 815")
 
 local jewelHand = { kind = "jewel" }
 local first = Jewel(ring, "grow", "伤害+50%", "伤害=50%=100%=+", 2)
@@ -521,47 +527,99 @@ end
 WornDamage(50)
 Stats(100)
 Offer("jewel", first)
-assert(damage.Preview(jewelHand, first) == "Est. global direct damage increase: +25.0%")
+assert(Preview(jewelHand, first) == "direct 25.0")
 Pick()
 Offer("jewel", nextCard)
 Stats(150) -- The newer sheet arrived first.
-assert(damage.Preview(jewelHand, nextCard) == nil)
+assert(Preview(jewelHand, nextCard) == nil)
 WornDamage(100)
-assert(damage.Preview(jewelHand, nextCard) == nil)
+assert(Preview(jewelHand, nextCard) == nil)
 Stats(100) -- A late old sheet cannot certify this known +50-point pick.
-assert(damage.Preview(jewelHand, nextCard) == nil)
+assert(Preview(jewelHand, nextCard) == nil)
 Stats(150)
-assert(damage.Preview(jewelHand, nextCard) == "Est. global direct damage increase: +20.0%")
+assert(Preview(jewelHand, nextCard) == "direct 20.0")
 Stats(100)
-assert(damage.Preview(jewelHand, nextCard) == nil, "a late old sheet cannot replace the confirmed denominator")
+assert(Preview(jewelHand, nextCard) == nil, "a late old sheet cannot replace the confirmed denominator")
 Stats(150)
-assert(damage.Preview(jewelHand, nextCard) == "Est. global direct damage increase: +20.0%")
+assert(Preview(jewelHand, nextCard) == "direct 20.0")
 Pick()
 WornDamage(100) -- A duplicate reply still describes the state before the pick.
-assert(damage.Preview(jewelHand, nextCard) == nil)
+assert(Preview(jewelHand, nextCard) == nil)
 WornDamage(150)
 local third = Jewel(ring, "grow", "伤害+50%", "伤害=150%=200%=+", 2)
 Offer("jewel", third)
-assert(damage.Preview(jewelHand, third) == nil)
+assert(Preview(jewelHand, third) == nil)
 Stats(200)
-assert(damage.Preview(jewelHand, third) == "Est. global direct damage increase: +16.7%")
+assert(Preview(jewelHand, third) == "direct 16.7")
+
+-- Session 035 uses item bonus points in offers and capped sheet values.
+-- A stale crit-only sheet is rejected even when global damage is identical.
+local critRing = { slot = "ring", bonus = "dragonslayer", name = "Dragon Ring", icon = "INV_Jewelry_Ring_41" }
+local critDamageTrinket = { slot = "trinket", bonus = "blackhand", name = "Blackhand", icon = "INV_Misc_ArmorKit_09" }
+local function WornCrit(chance, bonus)
+	Gear(Row(critRing, { chance, "暴击几率+"..chance.."%", 2 }),
+		Row(critDamageTrinket, { bonus, "暴击伤害+"..bonus.."%", 3 }))
+end
+local chanceCard = Jewel(critRing, "grow", "暴击几率+10%", "暴击几率=20%=30%=+", 2)
+local bonusCard = Jewel(critDamageTrinket, "grow", "暴击伤害+30%", "暴击伤害=100%=130%=+", 3)
+WornCrit(20, 100)
+Stats(200, 30, 100)
+assert(Preview(jewelHand, chanceCard) == nil, "unobserved critical chance cap")
+assert(Preview(jewelHand, bonusCard) == "expected 6.9")
+AZS_CAPS = { crit = 100 }
+Emit("AZSCAPS")
+assert(Preview(jewelHand, chanceCard) == "expected 7.7")
+AZS_CAPS = { crit = 90 }
+Emit("AZSCAPS")
+assert(Preview(jewelHand, chanceCard) == nil and Preview(jewelHand, bonusCard) == nil)
+Stats(200, 30, 100)
+assert(Preview(jewelHand, chanceCard) == "expected 7.7")
+AZS_CAPS = { crit = 100 }
+Emit("AZSCAPS")
+Stats(200, 30, 100)
+Offer("jewel", chanceCard)
+Pick()
+Stats(200, 40, 100)
+WornCrit(30, 100)
+Offer("jewel", bonusCard)
+Stats(200, 30, 100)
+assert(Preview(jewelHand, bonusCard) == nil)
+Stats(200, 40, 100)
+assert(Preview(jewelHand, bonusCard) == "expected 8.6")
+Pick()
+WornCrit(30, 130)
+Offer("jewel", Jewel(critDamageTrinket, "grow", "暴击伤害+30%", "暴击伤害=130%=160%=+", 3))
+Stats(200, 40, 100)
+assert(Preview(AZS_CARDS, AZS_CARDS.cards[1]) == nil)
+Stats(200, 40, 130)
+assert(Preview(AZS_CARDS, AZS_CARDS.cards[1]) == "expected 7.9")
+local lateChance = Jewel(critRing, "grow", "暴击几率+10%", "暴击几率=30%=40%=+", 2)
+WornCrit(31, 130)
+Stats(200, 98, 130)
+lateChance.detail = "暴击几率=31%=41%=+"
+assert(Preview(jewelHand, lateChance) == "expected 1.1")
+Stats(200, 100, 130)
+assert(Preview(jewelHand, lateChance) == nil, "effective chance is capped")
+assert(Preview(jewelHand, Jewel(critRing, "grow", "暴击几率+10%, 伤害+5%", "暴击几率=31%=41%=+^伤害=20%=25%=+", 2)) == nil)
+WornDamage(150)
+Stats(200)
 
 local acquisition = { mode = "new", slot = "trinket", name = "Test damage trinket", effect = "Damage +50%",
 	note = "占用一个饰品栏位 · 0 2" }
-assert(damage.Preview(jewelHand, acquisition) == "Est. global direct damage increase: +16.7%")
+assert(Preview(jewelHand, acquisition) == "direct 16.7")
 acquisition.note = "Replaces another trinket for good"
-assert(damage.Preview(jewelHand, acquisition) == nil)
+assert(Preview(jewelHand, acquisition) == nil)
 acquisition.note = "Takes a trinket slot · 0/2"
-assert(damage.Preview(jewelHand, acquisition) == "Est. global direct damage increase: +16.7%")
+assert(Preview(jewelHand, acquisition) == "direct 16.7")
 SurvivorUIDB.rebornDamagePreview = false
-assert(damage.Preview(jewelHand, acquisition) == nil)
+assert(Preview(jewelHand, acquisition) == nil)
 SurvivorUIDB.rebornDamagePreview = nil
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")
-assert(damage.Preview(jewelHand, acquisition) == nil)
+assert(Preview(jewelHand, acquisition) == nil)
 Start("azs:r00000007", 0, 1)
-assert(damage.Preview(jewelHand, acquisition) == nil)
+assert(Preview(jewelHand, acquisition) == nil)
 
 -- Fresh gear or buffs can precede the first run-state line after a zone sync.
 AZS_ZONE = { run = "azs:r00000008", zname = "Test zone" }
@@ -572,11 +630,11 @@ Emit("AZSPLAYERBUFFS")
 Stats(150)
 AZS_RUN = { ph = "playing", t = 0, lvl = 1 }
 Emit("AZSRUN")
-assert(damage.Preview(jewelHand, acquisition) == nil, "stats received before the level are unscoped")
+assert(Preview(jewelHand, acquisition) == nil, "stats received before the level are unscoped")
 SurvivorUI_RebornAnalysis.ClearCapture = Noop
 local recorded = assert(SurvivorUI_RebornRecordStart())
 Stats(100)
-assert(damage.Preview(jewelHand, acquisition) == "Est. global direct damage increase: +25.0%")
+assert(Preview(jewelHand, acquisition) == "direct 25.0")
 Tip("shadow_bolt", "Deals 91 Shadow damage.")
 Tip("shadow_bolt", "Deals 91 Shadow damage.")
 Advance(2)
@@ -605,7 +663,7 @@ end
 local drainTip = TooltipText({ key = "drain_life", rank = 1, snapshotRank = 1, cdmax = 3.2, text = "持续造成363点暗影伤害。" })
 assert(drainTip:find("291", 1, true) and not drainTip:find("363", 1, true))
 local demonTip = TooltipText({ key = "demonic_knowledge", rank = 10, passive = true, text = bondText })
-assert(demonTip:find("本局累计强化", 1, true) and demonTip:find("当前实际效果", 1, true))
+assert(demonTip:find("累计强化", 1, true) and demonTip:find("当前效果", 1, true))
 assert(demonTip:find("伤害+255%", 1, true) and demonTip:find("缩短 20%", 1, true))
 
 AZS_RequestAbilities = nil

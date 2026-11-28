@@ -16,6 +16,7 @@ local function BoostTemplate(key, code)
 end
 
 local function Boost(key, code, value)
+	if code == "t" and value == 1 then return T("+1 target") end
 	return string.format(BoostTemplate(key, code), value)
 end
 
@@ -61,7 +62,9 @@ end
 
 local function Count(skill)
 	local complete = skill and skill.complete and not skill.historyPartial
-	return TF(complete and "{1} confirmed choices" or "{1} observed choices", skill and skill.count or 0)
+	local count = skill and skill.count or 0
+	if count == 1 then return T(complete and "1 confirmed choice" or "1 observed choice") end
+	return TF(complete and "{1} confirmed choices" or "{1} observed choices", count)
 end
 
 function Progress.TooltipLines(ability, lines, effective)
@@ -69,11 +72,11 @@ function Progress.TooltipLines(ability, lines, effective)
 	if skill and skill.rank ~= tonumber(ability.rank) then skill = nil end
 	local totals = skill and Modifiers(ability.key, skill)
 	if totals and totals ~= "" then
-		table.insert(lines, { text = T("Run upgrades"), kind = "heading" })
+		table.insert(lines, { text = T("Cumulative upgrades"), kind = "heading" })
 		table.insert(lines, { text = totals, kind = "modifier" })
 	end
 	if effective[1] then
-		table.insert(lines, { text = T("Current effective stats"), kind = "heading" })
+		table.insert(lines, { text = T("Current effects"), kind = "heading" })
 		for _, line in ipairs(effective) do table.insert(lines, line) end
 	end
 	if not skill then
@@ -215,9 +218,13 @@ local function Draw(reset)
 				local width = widths[column] or row:GetWidth() - x - 2
 				cell:ClearAllPoints()
 				cell:SetPoint("TOPLEFT", row, "TOPLEFT", x, -3)
-				cell:SetWidth(width - 5)
 				Font(cell, FONT.detail)
 				cell:SetText(value)
+				cell:SetWidth(0)
+				if column == table.getn(cells) and cell:GetStringWidth() > width - 5 then
+					cell:SetText((string.gsub(value, SEP, "\n")))
+				end
+				cell:SetWidth(width - 5)
 				cell:Show()
 				height = math.max(height, cell:GetStringHeight() + 6)
 				x = x + width

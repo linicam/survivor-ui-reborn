@@ -2029,7 +2029,7 @@ if SurvivorUI_ClassicCardsAvailable and SurvivorUI_ClassicCardsAvailable() then
 			SurvivorUI_RebornAnalysis.RefreshCardDisplay()
 		end
 	end,
-		"Show supported direct damage estimates on Classic upgrade cards." })
+		"Show damage estimates on supported Classic upgrade cards." })
 end
 if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
 	table.insert(MODULES[4][2], { "Translate curse warnings", OnUnlessOff("rebornCurseWarnings"), Flip("rebornCurseWarnings"),

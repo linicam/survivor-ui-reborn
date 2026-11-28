@@ -4,6 +4,12 @@ dofile("SurvivorUI/RebornAnalysisModel.lua")
 dofile("SurvivorUI/RebornMapReference.lua")
 local model = SurvivorUI_RebornAnalysisModel
 local function near(a, b) assert(math.abs(a - b) < 0.000001, tostring(a) .. " ~= " .. tostring(b)) end
+near(model.DamageRatio(84, 112.3), 2.123 / 1.84)
+near(model.DamageRatio(0, 34), 1.34)
+assert(not model.DamageRatio(-100, 0))
+near(model.ExpectedHitRatio(1, 30, 100, 40, 100), 1.4 / 1.3)
+near(model.ExpectedHitRatio(1, 30, 100, 30, 130), 1.39 / 1.3)
+near(model.ExpectedHitRatio(1.2, 30, 100, 40, 130), 1.2 * 1.52 / 1.3)
 local spell = { key = "shadow_bolt", spell = 686, rank = 1, cdmax = 1.4 }
 local card = { key = "shadow_bolt", spell = 686, rank = 2, new = 0, rarity = 4, lines = "d65:0:65c23:0:23" }
 local value = assert(model.Skill(card, spell, 0.45))

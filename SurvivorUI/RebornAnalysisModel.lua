@@ -10,6 +10,16 @@ function Model.Number(value)
 	if number and number > -math.huge and number < math.huge then return number end
 end
 
+-- Sheet and offer inputs here are whole percentages. Convert critical
+-- damage bonus to the multiplier contribution above a normal hit.
+function Model.DamageRatio(before, after)
+	if before > -100 and after > -100 then return (100 + after) / (100 + before) end
+end
+
+function Model.ExpectedHitRatio(directRatio, beforeChance, beforeBonus, afterChance, afterBonus)
+	return directRatio * (1 + afterChance * afterBonus / 10000) / (1 + beforeChance * beforeBonus / 10000)
+end
+
 -- The native card renderer consumes a letter, amount and optional before/after totals.
 -- Keep the totals as server preview fields. Their multiplier semantics vary by line.
 function Model.Boosts(wire)
