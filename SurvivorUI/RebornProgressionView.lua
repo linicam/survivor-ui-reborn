@@ -102,7 +102,7 @@ function Progress.Enabled()
 end
 
 local window, history, context, chronological, collapsed, autoKey
-local WIDTH, HEIGHT, PAD = 500, 355, 12
+local WIDTH, HEIGHT, PAD = 514, 355, 12
 local FONT = { title = 16, detail = 11, row = 12 }
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local BORDER = { bgFile = FLAT, edgeFile = FLAT, edgeSize = 1,
@@ -206,7 +206,7 @@ local function Draw(reset)
 		row:Show()
 		local height
 		if cells then
-			local x, widths = 7, chronological and { 38, 51, 126, 84 } or { 38, 51, 84 }
+			local x, widths = 7, chronological and { 38, 51, 152, 84 } or { 38, 51, 84 }
 			row.cells = row.cells or {}
 			height = 20
 			for column, value in ipairs(cells) do
@@ -259,7 +259,7 @@ local function Draw(reset)
 		table.sort(keys, function(a, b) return AbilityName(a, data.skills[a]) < AbilityName(b, data.skills[b]) end)
 		autoKey = autoKey or (choices[table.getn(choices)] or {}).key
 		if choices[1] then
-			local columns = { T("Level"), T("Time") }
+			local columns = { T("Lv."), T("Time") }
 			if chronological then table.insert(columns, T("Skill")) end
 			table.insert(columns, T("Rarity"))
 			table.insert(columns, T("Effects"))

@@ -32,6 +32,7 @@ SurvivorUI_WORDS.zh = {
 	["Run upgrades"] = "本局累计强化",
 	["Current effective stats"] = "当前实际效果",
 	["Time"] = "时间",
+	["Lv."] = "等级",
 	["Skill"] = "技能",
 	["Effects"] = "效果",
 	["Card damage estimates"] = "卡牌伤害估算",
