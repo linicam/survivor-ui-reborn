@@ -133,8 +133,8 @@ local function Advance(level)
 	AZS_RUN.t, AZS_RUN.lvl = AZS_RUN.t + 2, level
 	Emit("AZSRUN")
 end
-local function Offer(kind, card)
-	AZS_CARDS = { kind = kind or "none", lvl = AZS_RUN.lvl, cards = card and { card } or {} }
+local function Offer(kind, card, rerolls)
+	AZS_CARDS = { kind = kind or "none", lvl = AZS_RUN.lvl, rr = rerolls, cards = card and { card } or {} }
 	Emit("AZSCARDS")
 end
 local function Pick(command) SendAddonMessage("AZSCMD", command or "pick 1", "PARTY") end
@@ -614,6 +614,86 @@ assert(Preview(jewelHand, acquisition) == "direct 16.7")
 SurvivorUIDB.rebornDamagePreview = false
 assert(Preview(jewelHand, acquisition) == nil)
 SurvivorUIDB.rebornDamagePreview = nil
+
+-- Real native state, rather than an elapsed UI lock or a repeated hand,
+-- is required to retire a pick that was never observed to apply.
+local function KnownRank(rank)
+	Learned({ { key = "searing_pain", spell = 5676, rank = rank } }, true)
+end
+KnownRank(6)
+Stats(200)
+Offer("spell", Skill("searing_pain", 5676, "bad rank", 4, "d34:149:234"))
+Pick()
+assert(Preview(jewelHand, acquisition), "a malformed rank cannot create a pending intent")
+Offer("spell", card)
+Pick()
+assert(Preview(jewelHand, acquisition), "a pick replayed for a learned rank cannot create a new intent")
+Offer("spell", nextSpell, 1)
+Pick()
+Pick()
+Offer()
+KnownRank(6)
+Stats(200)
+assert(not Preview(jewelHand, acquisition), "closure does not identify a failed pick")
+Offer("spell", nextSpell, 1)
+KnownRank(6)
+Stats(200)
+assert(not Preview(jewelHand, acquisition), "an identical offer packet is not independent confirmation")
+Offer("spell", nextSpell, 0)
+assert(SurvivorUI_RebornRequestAbilities(true)) -- Existing Build request and its normal native reply.
+Learned({ Bond(8, "Updated metadata") })
+Stats(200)
+assert(not Preview(jewelHand, acquisition), "a cached bar rank is not a new observation")
+KnownRank(6)
+assert(not Preview(jewelHand, acquisition), "a stats packet preceding confirmation must not be reused")
+Stats(200)
+assert(Preview(jewelHand, acquisition), "distinct reoffer and later unchanged rank allow a fresh sheet")
+
+local newSpell = Skill("fear", 5782, 1, 1, "", 1)
+Offer("spell", newSpell, 1)
+Pick()
+Offer("spell", newSpell, 0)
+KnownRank(6)
+Stats(200)
+assert(not Preview(jewelHand, acquisition), "the active bar alone does not prove an acquisition failed")
+Learned({ Bond(8, "Current full snapshot"), { key = "searing_pain", spell = 5676, rank = 6 } })
+Stats(200)
+assert(Preview(jewelHand, acquisition), "the reoffer and full snapshot confirm the spell is still unlearned")
+
+Offer("spell", nextSpell)
+Pick()
+Offer("spell", newSpell)
+Pick()
+Offer()
+Learned({ { key = "searing_pain", spell = 5676, rank = 8 } }, true)
+Stats(200)
+assert(not Preview(jewelHand, acquisition), "confirming one intent must not retire another")
+Learned({ { key = "searing_pain", spell = 5676, rank = 8 }, { key = "fear", spell = 5782, rank = 1 } }, true)
+Stats(200)
+assert(Preview(jewelHand, acquisition), "a later known rank can settle an older target")
+
+Offer("jewel", third, 1)
+Pick("banish 1")
+assert(Preview(jewelHand, third), "non-pick commands do not arm the damage gate")
+Pick()
+Offer()
+WornDamage(150)
+Stats(200)
+assert(not Preview(jewelHand, third), "closing a jewelry hand is not proof of a rejection")
+Offer("jewel", third, 0)
+Pick() -- Retrying the offer starts a new observation window.
+WornDamage(150)
+Stats(200)
+assert(not Preview(jewelHand, third), "a retry cannot reuse the previous reoffer")
+Offer("jewel", third, 1)
+Stats(200)
+assert(not Preview(jewelHand, third), "the reoffer requires a later gear observation")
+WornDamage(150)
+assert(not Preview(jewelHand, third), "the repeated loadout requires a later sheet")
+Stats(250)
+assert(not Preview(jewelHand, third), "an advanced sheet must not be combined with unchanged gear")
+Stats(200)
+assert(Preview(jewelHand, third) == "direct 16.7")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")

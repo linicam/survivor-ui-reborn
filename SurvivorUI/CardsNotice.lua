@@ -38,6 +38,7 @@ end
 
 local FLAT_CARD = "Interface\\ChatFrame\\ChatFrameBackground"
 local PAPER, MUTED, GREEN = { 0.92, 0.90, 0.87 }, { 0.68, 0.66, 0.64 }, { 0.52, 0.91, 0.66 }
+local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local forecastLabels = {
 	projectile = "Est. damage per projectile",
 	demon = "Demon damage bonus",
@@ -90,7 +91,7 @@ end
 
 -- Use the localized native descriptions for unfamiliar modifiers. The right
 -- column shows the native offer, with the same precision as its wire values.
-local function ModifierRows(hand, card, label, detail, comparison)
+local function ModifierRows(hand, card, label, detail, comparison, omitDemonTotal)
 	if not card or comparison then return end
 	local model = SurvivorUI_RebornAnalysisModel
 	if hand.kind == "spell" then
@@ -105,11 +106,13 @@ local function ModifierRows(hand, card, label, detail, comparison)
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
 			local total, unit
-			if boost.before and boost.after then
+			local repeatedDemon = omitDemonTotal and card.key == "demonic_knowledge" and boost.code == "d"
+			if boost.before and boost.after and not repeatedDemon then
 				unit = string.find(name, "%", 1, true) and "%" or ""
 				total = boost.before..unit.." → "..boost.after..unit
 			end
-			rows[index] = { name = name, total = total, before = boost.before, after = boost.after, unit = unit }
+			rows[index] = { name = name, total = total, before = boost.before, after = boost.after, unit = unit,
+				improved = boost.amount > 0 }
 		end
 		return rows, false
 	end
@@ -131,7 +134,7 @@ local function ModifierRows(hand, card, label, detail, comparison)
 		if change.way ~= "=" and string.find(Plain(descriptions[index]), "("..SurvivorUI_T("At cap")..")", 1, true) then
 			total = total.."  ·  "..SurvivorUI_T("At cap")
 		end
-		rows[index] = { name = name, total = total }
+		rows[index] = { name = name, total = total, improved = change.way == "+" }
 	end
 	return rows, true
 end
@@ -161,7 +164,8 @@ local function MakeClassicSkin(button)
 		for _, piece in ipairs(group) do table.insert(chrome, piece) end
 	end
 	local skin = { panel = panel, contents = contents, chrome = chrome, rows = {}, Text = Text,
-		headerRule = Rule(), forecastRule = Rule(), columnLabel = Text(), metricLabel = Text(), metricValue = Text() }
+		headerRule = Rule(), forecastRule = Rule(), columnLabel = Text(), metricLabel = Text(), metricValue = Text(),
+		rarity = Text(), note = Text() }
 	Cards.skins[button] = skin
 	if button.rim[1] then
 		hooksecurefunc(button.rim[1], "SetAlpha", function()
@@ -177,7 +181,8 @@ local function MakeClassicSkin(button)
 	if button.HookScript then
 		button:HookScript("OnEnter", function()
 			local forecast = skin.forecast
-			if not (GameTooltip and (forecast or skin.fullTotals)) then return end
+			if not (GameTooltip and not button.saved and (forecast or skin.fullTotals)) then return end
+			if GameTooltip:IsShown() and not GameTooltip:IsOwned(button) then return end
 			GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
 			GameTooltip:SetText(forecast and SurvivorUI_T(forecastLabels[forecast.unit]) or button.title:GetText())
 			if forecast then
@@ -195,7 +200,7 @@ local function MakeClassicSkin(button)
 end
 
 -- Reposition native regions and paint supplemental rows inside their card.
-local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
+local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, omitDemonTotal)
 	local skin = Cards.skins[button]
 	if not enabled and not (skin and skin.original) then return end
 	local shortcut, banish = button.texts[1], button.banish
@@ -214,7 +219,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 			if original.spacing then region:SetSpacing(original.spacing) end
 			if original.justify then region:SetJustifyH(original.justify) end
 			-- Only these native text regions can be hidden by the skin.
-			if (region == button.label or region == button.detail or region == button.note) and original.shown then region:Show() end
+			if (region == button.label or region == button.detail or region == button.note
+				or region == button.rarityText) and original.shown then region:Show() end
 		end
 		for index, piece in ipairs(skin.chrome) do
 			if skin.shown[index] then piece:Show() end
@@ -265,22 +271,40 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 	Place(shortcut, "TOPRIGHT", -13, 14, 22)
 	Font(shortcut, 12, "RIGHT")
 	if hasBanish then Place(banish, "BOTTOM", 0, -12, width - 56) end
-	Place(button.rarityText, "TOPLEFT", 67, 13, width - 104)
-	Font(button.rarityText, 10, "LEFT")
-	Place(button.title, "TOPLEFT", 67, 30, width - 81)
+	local zh = SurvivorUI_Language and SurvivorUI_Language() == "zh"
+	local localizedRarity = zh and card and rarities[tonumber(card.rarity)] and card.mode ~= "gold"
+	local rarity = localizedRarity and skin.rarity or button.rarityText
+	local r, g, b = button.rarityText:GetTextColor()
+	if localizedRarity then skin.rarity:SetText(SurvivorUI_T(rarities[tonumber(card.rarity)])) end
+	On(skin.rarity, localizedRarity)
+	On(button.rarityText, not localizedRarity and skin.original[3].shown)
+	Place(rarity, "TOPLEFT", 67, 13, width - 104)
+	Font(rarity, 10, "LEFT", { r, g, b })
+	Place(button.title, "TOPLEFT", 67, 28, width - 81)
 	Font(button.title, 17, "LEFT")
-	local subtitle = 34 + Height(button.title)
+	local subtitle = 32 + Height(button.title)
 	Place(button.sub, "TOPLEFT", 67, subtitle, width - 87)
 	Font(button.sub, 11, "LEFT")
 	local bump = math.max(0, SurvivorUI_FONT_BUMP or 0)
-	local bodyY = math.max(107 + 4 * bump, subtitle + Height(button.sub) + 20)
+	local bodyY = math.max(97 + 4 * bump, subtitle + Height(button.sub) + 17)
 	Place(skin.headerRule, "TOPLEFT", 16, bodyY - 11, width - 32)
 
 	local note = not (spell and card and tonumber(card.new) == 0)
-	Place(button.note, "BOTTOMLEFT", 16, -footer, width - 32)
-	Font(button.note, 10, "LEFT")
-	On(button.note, note)
-	local noteHeight = note and Height(button.note) or 0
+	local displayNote, normalized = button.note, 0
+	if zh and note and card and not comparison and (tonumber(card.new) == 1 or card.mode == "new") then
+		local display
+		display, normalized = string.gsub(button.note:GetText() or "", "( · %d+) (%d+)$", "%1/%2")
+		if normalized > 0 then
+			displayNote = skin.note
+			skin.note:SetText(display)
+			skin.note:SetTextColor(button.note:GetTextColor())
+		end
+	end
+	Place(displayNote, "BOTTOMLEFT", 16, -footer, width - 32)
+	Font(displayNote, 10, "LEFT")
+	On(button.note, note and normalized == 0)
+	On(skin.note, normalized > 0)
+	local noteHeight = note and Height(displayNote) or 0
 	local available = height - footer - noteHeight - 10
 	local forecastY = height - 130 - 2 * bump
 	if noteHeight > 24 then forecastY = forecastY - (noteHeight - 24) end
@@ -290,7 +314,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 	button.label:SetSpacing(3)
 	button.detail:SetSpacing(4)
 	local rows, replacesDetail
-	if not nativeBody then rows, replacesDetail = ModifierRows(hand, card, button.label:GetText(), button.detail:GetText(), comparison) end
+	if not nativeBody then
+		rows, replacesDetail = ModifierRows(hand, card, button.label:GetText(), button.detail:GetText(), comparison, omitDemonTotal)
+	end
 	local maxRows = rows and table.getn(rows) or 0
 	local hasTotals
 	for _, row in ipairs(rows or {}) do if row.total then hasTotals = true; break end end
@@ -298,7 +324,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 	Font(skin.columnLabel, 9, "RIGHT", MUTED)
 	skin.columnLabel:SetText(SurvivorUI_T(spell and "Offered totals" or "Jewelry totals"))
 	On(skin.columnLabel, hasTotals)
-	if not nativeBody then bodyY = bodyY + 16 end
+	if not nativeBody and not comparison then bodyY = bodyY + 14 end
 	Place(button.label, "TOPLEFT", 16, bodyY, width - 32)
 	local fullTotals = {}
 	for index = 1, maxRows do
@@ -308,7 +334,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 			row = { label = skin.Text(), total = skin.Text() }
 			skin.rows[index] = row
 		end
-		Font(row.label, 12, "LEFT", PAPER)
+		Font(row.label, 12, "LEFT", spec.improved and GREEN or PAPER)
 		Font(row.total, 11, "RIGHT", MUTED)
 		row.label:SetText(spec.name)
 		row.total:SetText(spec.total)
@@ -328,7 +354,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 		Place(row.total, "TOPRIGHT", -16, bodyY, totalWidth)
 		row.label:Show()
 		On(row.total, spec.total)
-		bodyY = bodyY + math.max(Height(row.label), Height(row.total)) + 7
+		bodyY = bodyY + math.max(Height(row.label), Height(row.total)) + 6
 	end
 	for index = maxRows + 1, table.getn(skin.rows) do
 		skin.rows[index].label:Hide()
@@ -351,9 +377,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 	-- Optional values never move modifiers or force the native fallback.
 	forecast = not comparison and used <= forecastY - 8 and forecast or nil
 	if forecast and not forecastLabels[forecast.unit] then forecast = nil end
+	if forecast and forecast.unit == "demon" and rows and not omitDemonTotal then
+		return ClassicLayout(button, enabled, hand, card, forecast, nativeBody, true)
+	end
 	local previous = skin.forecast
 	local expanded = fullTotals[1] and table.concat(fullTotals, "\n") or nil
-	if skin.fullTotals ~= expanded or (previous and (not forecast or previous.unit ~= forecast.unit
+	if comparison or skin.fullTotals ~= expanded or (previous and (not forecast or previous.unit ~= forecast.unit
 		or previous.gain ~= forecast.gain or previous.before ~= forecast.before or previous.after ~= forecast.after)) then
 		skin.HideTip()
 	end
@@ -379,7 +408,6 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody)
 	end
 	for _, piece in ipairs(skin.chrome) do piece:Hide() end
 	button.crystalGlow:Hide()
-	local r, g, b = button.rarityText:GetTextColor()
 	skin.color = { r, g, b }
 	skin.panel:SetBackdropColor(0.042 + r * 0.048, 0.040 + g * 0.048, 0.047 + b * 0.048, 1)
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
@@ -480,8 +508,13 @@ local function HookCardCapHints()
 			end
 			hooksecurefunc(button, "Fit", Decorate)
 			refreshAnalysis[slot] = function()
-				if paintedHand and paintedHand == AZS_CARDS and AZSCardsFrame:IsShown()
-					and button:IsShown() then Decorate() end
+				if paintedHand and paintedHand == AZS_CARDS and AZSCardsFrame:IsShown() and button:IsShown() then
+					Decorate()
+				elseif Cards.skins[button] then
+					local skin = Cards.skins[button]
+					skin.HideTip()
+					skin.forecast, skin.fullTotals = nil, nil
+				end
 			end
 			Cards.refresh[slot] = function()
 				if button:IsShown() then button.Fit() end

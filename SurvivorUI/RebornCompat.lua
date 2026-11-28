@@ -756,14 +756,16 @@ local function CheckAbilityRun()
 	if lastRunId and run and run ~= lastRunId then SurvivorUI_RebornCheckRun() end
 end
 
-local function RefreshAbilitiesCache()
+local function RefreshAbilitiesCache(source)
 	local merged = {}
 	local byKey = {}
+	local observed = source and {} or nil
 	local function Add(entry, fromSpells)
 		local a = NormaliseAbility(entry, fromSpells)
 		if not a then
 			return
 		end
+		if observed and fromSpells == (source == "spells") then observed[a.key] = a.rank end
 		local keep = byKey[a.key]
 		if not keep then
 			byKey[a.key] = a
@@ -822,7 +824,7 @@ local function RefreshAbilitiesCache()
 	end
 	TrackRanks(merged)
 	if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Abilities(merged) end
-	if SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.Abilities(merged) end
+	if SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.Abilities(merged, observed, source == "abilities" and abilities ~= nil) end
 	-- Only a genuinely new AZS_ABILITIES snapshot may move the
 	-- racial cooldown sample; AZS_SPELLS-only refreshes reuse the
 	-- same stale cd and must keep the original timestamp.
@@ -1099,7 +1101,7 @@ local function RegisterAbilitiesHandler()
 	if AZS and AZS.On then
 		local ok, err = pcall(AZS.On, "AZSABILITIES", function()
 			CheckAbilityRun()
-			RefreshAbilitiesCache()
+			RefreshAbilitiesCache("abilities")
 			SurvivorUI_RebornDebug("AZSABILITIES received:", AZS_ABILITIES and table.getn(AZS_ABILITIES) or 0, "abilities")
 		end)
 		if ok then
@@ -1118,7 +1120,7 @@ local function RegisterAbilitiesHandler()
 			pcall(AZS.On, "AZSSPELLS", function()
 				if SurvivorUI_RebornProgression and SurvivorUI_RebornProgression.Live() then
 					CheckAbilityRun()
-					RefreshAbilitiesCache()
+					RefreshAbilitiesCache("spells")
 				end
 			end)
 			pcall(AZS.On, "AZSGEAR", function() ObserveEquipment("jewelry", AZS_GEAR) end)

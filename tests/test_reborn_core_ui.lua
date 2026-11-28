@@ -101,6 +101,13 @@ end
 local function Frame()
 	local self = { points = {}, shown = true, width = 248, height = 342, scripts = {}, registrations = {}, spacing = 3 }
 	function self:SetScript(event, fn) self.scripts[event] = fn end
+	function self:HookScript(event, after)
+		local before = self.scripts[event]
+		self.scripts[event] = function(...)
+			if before then before(...) end
+			after(...)
+		end
+	end
 	function self:RegisterEvent(event) self.registrations[event] = true end
 	function self:Show() self.shown = true end
 	function self:Hide() self.shown = false end
@@ -228,7 +235,7 @@ assert(VisibleCardText(card, "+65% damage"):GetJustifyH() == "LEFT"
 assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
 assert(not AZSCard4:IsShown() and card:GetWidth() == 248 and card:GetHeight() == 342)
 card.Fit()
-assert(card.label:GetText() == spellLabel and #card.texts[12] == 9, "repeated Fit must reuse the same rows")
+assert(card.label:GetText() == spellLabel and #card.texts[12] == 11, "repeated Fit must reuse the same rows")
 SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
@@ -308,6 +315,18 @@ do
 	SurvivorUI_ToggleClassicCards()
 	assert(VisibleCardText(card, "815") and VisibleCardText(card, "Est. damage per projectile"))
 	assert(card.detail:GetText() == "Native damage text")
+	GameTooltip = Frame()
+	function GameTooltip:SetOwner(owner) self.owner = owner end
+	function GameTooltip:IsOwned(owner) return self.owner == owner end
+	function GameTooltip:AddLine() end
+	local nativeIcon = Frame()
+	GameTooltip:SetOwner(nativeIcon)
+	GameTooltip:SetText("Original native spell description")
+	card.scripts.OnEnter()
+	assert(GameTooltip:IsOwned(nativeIcon) and GameTooltip:GetText() == "Original native spell description")
+	GameTooltip:Hide()
+	card.scripts.OnEnter()
+	assert(GameTooltip:IsShown() and GameTooltip:IsOwned(card))
 	local _, _, _, _, metricY = VisibleCardText(card, "815"):GetPoint(1)
 	local _, _, _, _, rowY = VisibleCardText(card, "65%"):GetPoint(1)
 	card.Fit()
@@ -315,6 +334,7 @@ do
 	card.saved = { card.detail:GetText() }
 	card.detail:SetText("Native Shift comparison")
 	card.Fit()
+	assert(not GameTooltip:IsShown(), "Shift dismisses the card's supplemental hover")
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
 	assert(card.detail:GetText() == "Native Shift comparison")
@@ -327,6 +347,17 @@ do
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
 	assert(VisibleCardText(card, "815") and select(5, VisibleCardText(card, "815"):GetPoint(1)) == metricY)
 	assert(select(5, VisibleCardText(card, "65%"):GetPoint(1)) == rowY)
+	card.scripts.OnEnter()
+	SurvivorUIDB.rebornDamagePreview = false
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(not GameTooltip:IsShown() and not VisibleCardText(card, "815"), "invalidation dismisses a visible forecast")
+	SurvivorUIDB.rebornDamagePreview = true
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	card.scripts.OnEnter()
+	AZS_CARDS = { kind = "none" }
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(not GameTooltip:IsShown(), "a new wire hand invalidates the outgoing hover even before the hand animates")
+	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	card.detail.stringHeight = 1000
 	card.Fit()
 	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "815"),
@@ -334,7 +365,41 @@ do
 	card.detail.stringHeight = nil
 	SurvivorUI_ToggleClassicCards()
 	assert(card.detail:GetText() == "Native damage text")
-	SurvivorUI_RebornDamage = nil
+	GameTooltip, SurvivorUI_RebornDamage = nil, nil
+end
+
+do
+	local translate = SurvivorUI_T
+	function SurvivorUI_Language() return "zh" end
+	function SurvivorUI_T(text) return text == "Rare" and "稀有" or text end
+	function SurvivorUI_TF(text, value) return (string.gsub(text, "{1}", tostring(value))) end
+	card.note:SetText("占用一个饰品栏位 · 1 2")
+	card.rarityText:SetText("稀 有")
+	Hand("jewel", 3, "Luck +8.4%", "", { mode = "new", rarity = 2 })
+	SurvivorUI_ToggleClassicCards()
+	assert(VisibleCardText(card, "稀有") and not card.rarityText:IsShown())
+	assert(VisibleCardText(card, "1/2") and not card.note:IsShown())
+	assert(card.note:GetText() == "占用一个饰品栏位 · 1 2" and card.rarityText:GetText() == "稀 有")
+	card.saved = { "", card.note:GetText() }
+	card.note:SetText("原生对比")
+	card.Fit()
+	assert(card.note:IsShown() and not VisibleCardText(card, "1/2"))
+	SurvivorUI_ToggleClassicCards()
+	assert(card.rarityText:IsShown() and card.note:IsShown() and card.note:GetText() == "原生对比")
+
+	SurvivorUI_RebornDamage = { Preview = function()
+		if SurvivorUIDB.rebornDamagePreview ~= false then return { unit = "demon", before = 227, after = 286 } end
+	end }
+	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:286 c10:11:20" })
+	SurvivorUI_ToggleClassicCards()
+	assert(VisibleCardText(card, "Demon damage bonus") and not VisibleCardText(card, "227% → 286%"))
+	assert(VisibleCardText(card, "11% → 20%"), "other totals remain visible")
+	SurvivorUIDB.rebornDamagePreview = false
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(VisibleCardText(card, "227% → 286%") and not VisibleCardText(card, "Demon damage bonus"))
+	SurvivorUI_ToggleClassicCards()
+	SurvivorUIDB.rebornDamagePreview, SurvivorUI_RebornDamage, SurvivorUI_Language, SurvivorUI_TF = nil, nil, nil, nil
+	SurvivorUI_T = translate
 end
 
 do

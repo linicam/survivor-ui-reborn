@@ -84,7 +84,8 @@ local function Context()
 		-- Caps describe the same hero build across Campaign and Endless.
 		-- The native stream separately announces changes to these limits.
 		local cap = scope and scope.run == run and scope.critCap or nil
-		scope = { run = run, endless = endless, level = level, active = active, tips = {}, ranks = {}, critCap = cap }
+		scope = { run = run, endless = endless, level = level, active = active, tips = {}, ranks = {},
+			pendingSkills = {}, pendingJewelry = {}, critCap = cap }
 		Invalidate()
 	elseif scope.level ~= level or scope.active ~= active then
 		scope.level, scope.active = level, active
@@ -109,6 +110,9 @@ local function Research(event, stats)
 		phase = event == "run" and AZS_RUN.ph or nil, buffs = scope.buffs, playerBuffs = scope.playerBuffs,
 		dmg = stats and Model.Number(stats.dmg), buff = stats and Model.Number(stats.buff),
 		crit = stats and Model.Number(stats.crit), critd = stats and Model.Number(stats.critd), cap = scope.critCap,
+		sheet = event == "stats" and (scope.stats and "accepted" or "waiting") or nil,
+		pendingSkill = next(scope.pendingSkills) ~= nil or nil,
+		pendingJewelry = next(scope.pendingJewelry) ~= nil or nil,
 	})
 end
 
@@ -121,9 +125,26 @@ local function Pack(row, fields)
 	return table.concat(parts)
 end
 
-local jewelryFields = { "slot", "bonus", "amount", "text", "icon" }
+local jewelryFields = { "slot", "name", "bonus", "amount", "text", "icon" }
 local itemFields = { "slot", "name", "icon" }
 local armorFields = { "slot", "name", "rarity", "stars", "set", "stats" }
+local skillOfferFields = { "key", "spell", "rank", "new" }
+local jewelryOfferFields = { "slot", "name", "icon", "mode", "detail", "effect" }
+local handFields = { "kind", "lvl", "rr", "bn", "src", "sl" }
+local function OfferSignature(hand)
+	local parts = { Pack(hand, handFields) }
+	local fields = hand.kind == "spell" and skillOfferFields or jewelryOfferFields
+	for _, card in ipairs(hand.cards or {}) do
+		table.insert(parts, Pack(card, fields))
+		table.insert(parts, Pack(card, { "rarity", "lines" }))
+	end
+	return table.concat(parts, "|")
+end
+
+local function Pending(current)
+	return next(current.pendingJewelry) or next(current.pendingSkills)
+end
+
 function Damage.Equipment(kind, rows)
 	local current = Context()
 	if not current then
@@ -149,40 +170,38 @@ function Damage.Equipment(kind, rows)
 	end
 	table.sort(parts)
 	local signature = table.concat(parts, "|")
+	local settled
+	local hadPending = next(current.pendingJewelry) ~= nil
+	if kind == "jewelry" then
+		for key, picked in pairs(current.pendingJewelry) do
+			if (items[key] and items[key] ~= picked.before) or (picked.reoffered and picked.gear == signature) then
+				current.pendingJewelry[key] = nil
+				settled = true
+			end
+		end
+	end
 	if current[kind] ~= signature then
 		if kind == "jewelry" then
 			-- A repeated pre-change sheet cannot confirm a known damage change.
 			-- Keep the last eligible denominator across intermediate packets.
-			local picked = current.pendingJewelry
-			local baseline = picked and current.gearBaseline
-			if picked and items[picked.key] and items[picked.key] ~= picked.before then
-				current.pendingJewelry = nil
-			end
-			current.gearBaseline = nil
-			if baseline then
-				for _, stat in ipairs(sheetFields) do
-					if current.pendingJewelry or baseline.bonuses[stat] ~= bonuses[stat] then
-						current.gearBaseline = baseline
-						break
-					end
-				end
+			if not hadPending and current.gearBaselineMatched then
+				current.gearBaseline, current.gearBaselineMatched = nil, nil
 			end
 			current.bonuses, current.jewelryItems = bonuses, items
-			current.stats = nil
-			Invalidate()
-		else
-			InvalidateStats(current)
 		end
+		InvalidateStats(current)
 		current[kind] = signature
 		Research(kind)
 		if kind == "armor" and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
 			SurvivorUI_RebornRecord("native_armor", { rows = rows })
 		end
 		RefreshCards()
+	elseif settled then
+		Research("jewelry_reobserved")
 	end
 end
 
-function Damage.Abilities(rows)
+function Damage.Abilities(rows, observed, complete)
 	local current = Context()
 	if not current then return end
 	local ranks, count, changed = {}, 0, false
@@ -195,26 +214,51 @@ function Damage.Abilities(rows)
 			end
 		end
 	end
+	local settled
+	for key, picked in pairs(current.pendingSkills) do
+		local rank = observed and Model.Number(observed[key])
+		local currentRank = rank and rank > 0 and ranks[key] == rank
+		local stillUnlearned = complete and picked.new and not picked.before and not rank and not ranks[key]
+		if (currentRank and rank >= picked.rank)
+			or (picked.reoffered and ((currentRank and rank == picked.before) or stillUnlearned)) then
+			current.pendingSkills[key] = nil
+			settled = true
+		end
+	end
 	if changed or current.rankCount ~= count then
 		current.ranks, current.rankCount = ranks, count
-		if current.pendingSkill and ranks[current.pendingSkill.key] == current.pendingSkill.rank then
-			current.pendingSkill = nil
-		end
 		InvalidateStats(current)
 		Research("abilities")
 		RefreshCards()
+	elseif settled then
+		Research("abilities_reobserved")
 	end
 end
 
 function Damage.CardPick(hand, card)
 	local current = Context()
-	if not current or not card then return end
-	if hand.kind == "jewel" and card.mode ~= "gold" then
-		current.gearBaseline = current.stats or current.gearBaseline
+	if not (current and current.active and card) then return end
+	if hand.kind == "jewel" and (card.mode == "new" or card.mode == "grow" or card.mode == "amulet" or card.mode == "empower")
+		and card.slot and card.slot ~= "" and card.name and card.name ~= "" then
 		local key = Pack(card, itemFields)
-		current.pendingJewelry = { key = key, before = current.jewelryItems and current.jewelryItems[key] }
-	elseif hand.kind == "spell" and card.key and not string.find(card.key, "^dash_") then
-		current.pendingSkill = { key = card.key, rank = Model.Number(card.rank) }
+		local before = current.jewelryItems and current.jewelryItems[key]
+		local offer = Pack(card, jewelryOfferFields)
+		local picked = current.pendingJewelry[key]
+		local signature = OfferSignature(hand)
+		if picked and picked.offer == offer and picked.hand == signature then return end
+		if current.stats and current.stats.buff == 0 and current.buffs == "" and current.playerBuffs == "" then
+			current.gearBaseline = current.stats
+		end
+		current.gearBaselineMatched = nil
+		current.pendingJewelry[key] = { offer = offer, before = before, gear = current.jewelry, hand = signature }
+	elseif hand.kind == "spell" and type(card.key) == "string" and card.key ~= "" and not string.find(card.key, "^dash_") then
+		local rank, before = Model.Number(card.rank), current.ranks[card.key]
+		local picked = current.pendingSkills[card.key]
+		if not rank or rank < 1 or rank % 1 ~= 0 or (before and rank <= before) then return end
+		local signature = OfferSignature(hand)
+		if picked and (rank < picked.rank or (rank == picked.rank and picked.hand == signature)) then return end
+		current.pendingSkills[card.key] = { rank = rank, before = before, hand = signature,
+			offer = Pack(card, skillOfferFields), new = tonumber(card.new) == 1 }
 	else
 		return
 	end
@@ -224,10 +268,36 @@ function Damage.CardPick(hand, card)
 	RefreshCards()
 end
 
+local function ObserveOffer()
+	local current, hand = Context(), AZS_CARDS
+	if current and Pending(current) and type(hand) == "table" then
+		for _, picked in pairs(current.pendingSkills) do picked.reoffered = nil end
+		for _, picked in pairs(current.pendingJewelry) do picked.reoffered = nil end
+		local skills = hand.kind == "spell"
+		local pending = skills and current.pendingSkills or current.pendingJewelry
+		if (skills or hand.kind == "jewel") and next(pending) then
+			local signature = OfferSignature(hand)
+			-- A close or a repeated wire hand is not a rejection. A distinct
+			-- hand still offering the same outcome can corroborate a later
+			-- native observation that the original state is unchanged.
+			for _, card in ipairs(hand.cards or {}) do
+				local key = skills and card.key or Pack(card, itemFields)
+				local picked = pending[key]
+				if picked and signature ~= picked.hand
+					and picked.offer == Pack(card, skills and skillOfferFields or jewelryOfferFields) then
+					picked.reoffered = true
+				end
+			end
+		end
+	end
+	visibleDirty = true
+	RefreshCards()
+end
+
 local function Fresh(current)
 	return current and current.active and current.level and current.stats and current.jewelry
 		and current.buffs == "" and current.playerBuffs == "" and current.stats.buff == 0
-		and not current.pendingJewelry and not current.pendingSkill
+		and not Pending(current)
 end
 
 function Damage.SpellTip(key, rank, text)
@@ -358,11 +428,11 @@ local function MatchingSheet(current, stats)
 	if not baseline then return true end
 	for _, stat in ipairs(sheetFields) do
 		local change = current.bonuses[stat] - baseline.bonuses[stat]
-		if change ~= 0 then
-			local before, after = baseline[stat], stats[stat]
+		local before, after = baseline[stat], stats[stat]
+		if change ~= 0 or (before and after) then
 			if not before or not after then return false end
 			local expected = before + change
-			if stat == "crit" then
+			if stat == "crit" and change ~= 0 then
 				local cap = current.critCap
 				if not cap or (before >= cap and change < 0) then return false end
 				expected = math.min(expected, cap)
@@ -378,12 +448,15 @@ local function ObserveStats()
 	if not current or type(AZS_RUNSTATS) ~= "table" then return end
 	local stats = { buff = Model.Number(AZS_RUNSTATS.buff), bonuses = current.bonuses }
 	for _, field in ipairs(sheetFields) do stats[field] = Model.Number(AZS_RUNSTATS[field]) end
-	local eligible = not current.pendingJewelry and not current.pendingSkill and current.buffs ~= nil
+	local eligible = not Pending(current) and current.buffs ~= nil
 		and current.playerBuffs ~= nil and current.jewelry ~= nil and stats.dmg ~= nil
 		and MatchingSheet(current, stats)
 	local previous = current.stats
 	current.stats = eligible and stats or nil
-	if eligible then current.critAwaitingStats = nil end
+	if eligible then
+		current.critAwaitingStats = nil
+		current.gearBaselineMatched = current.gearBaseline ~= nil or nil
+	end
 	if (previous ~= nil) ~= eligible or (previous and (stats.dmg ~= previous.dmg or stats.buff ~= previous.buff)) then
 		Invalidate()
 	elseif previous and (stats.crit ~= previous.crit or stats.critd ~= previous.critd) then
@@ -428,6 +501,9 @@ local function ObserveBuffs(field, rows, id)
 		InvalidateStats(current)
 		Research(field)
 		RefreshCards()
+	elseif SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() and current[field.."Repeat"] ~= revision then
+		current[field.."Repeat"] = revision
+		Research(field.."_repeat")
 	end
 end
 
@@ -454,5 +530,5 @@ if AZS and type(AZS.On) == "function" then
 	AZS.On("AZSBUFFS", function() ObserveBuffs("buffs", AZS_BUFFS, "spell") end)
 	AZS.On("AZSPLAYERBUFFS", function() ObserveBuffs("playerBuffs", AZS_PLAYER_BUFFS, "key") end)
 	AZS.On("AZSRUN", ObserveRun)
-	AZS.On("AZSCARDS", RefreshCards)
+	AZS.On("AZSCARDS", ObserveOffer)
 end
