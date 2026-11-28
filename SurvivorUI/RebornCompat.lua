@@ -1241,6 +1241,26 @@ function SurvivorUI_RebornAbilityTooltipLines(ability)
 	local progress = SurvivorUI_RebornProgression
 	local skill = progress and progress.Skill(ability.key)
 	local current = skill and skill.tipRank == tonumber(ability.rank) and skill.tip
+	if progress and progress.TooltipLines then
+		local rank = tonumber(ability.rank)
+		local text = current
+		if not text and live and live.run == SurvivorUI_RebornRunId() and live.rank == rank
+			and AZS_SPELLTIPS and AZS_SPELLTIPS[ability.key] == live.text then text = live.text end
+		if not text and (not ability.snapshotRank or ability.snapshotRank == rank) then text = ability.text end
+		local labels = TF("Rank {1}", ability.rank or 0)
+		if ability.passive then labels = labels.."  ·  "..T("Passive") end
+		table.insert(lines, { text = labels, kind = "rank" })
+		local effective = {}
+		if text and text ~= "" then table.insert(effective, { text = text, kind = "current" }) end
+		local cd = tonumber(ability.cdmax)
+		if cd and cd > 0 and not ability.passive then
+			local period = tonumber(string.match(text or "", "[Ee]very ([%d.]+) sec")
+				or string.match(text or "", "每([%d.]+)秒"))
+			if period ~= cd then table.insert(effective, { text = TF("Current cooldown: {1} s", cd), kind = "current" }) end
+		end
+		progress.TooltipLines(ability, lines, effective)
+		return lines
+	end
 	-- Reborn descriptions can contain live numbers. The ability-list
 	-- description can lag a rank behind the explicit current spell tip.
 	local olderBase = current and ability.snapshotRank and ability.snapshotRank < tonumber(ability.rank)
@@ -1278,7 +1298,6 @@ function SurvivorUI_RebornAbilityTooltipLines(ability)
 		table.insert(lines, { text = T("Passive"), kind = "passive" })
 	end
 	table.insert(lines, { text = TF("Rank {1}", ability.rank or 0), kind = "rank" })
-	if progress and progress.TooltipLines then progress.TooltipLines(ability, lines) end
 	return lines
 end
 

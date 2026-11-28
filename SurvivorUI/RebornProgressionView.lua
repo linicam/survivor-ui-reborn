@@ -28,7 +28,7 @@ local function Rarity(rarity)
 	return "|c"..color..T(RARITIES[rarity] or "Unknown rarity").."|r"
 end
 
-local function Modifiers(key, skill, seen, historyChoices)
+local function Modifiers(key, skill, historyChoices)
 	local parts, shown = {}, {}
 	local offered = skill.offered
 	if not offered then
@@ -45,7 +45,7 @@ local function Modifiers(key, skill, seen, historyChoices)
 		shown[code] = true
 		local total = skill.totals[code]
 		if total ~= nil then
-			if not seen or seen[code] ~= total then table.insert(parts, Boost(key, code, total)) end
+			table.insert(parts, Boost(key, code, total))
 		elseif offered[code] ~= nil then
 			table.insert(parts, TF("{1} (last offer)", Boost(key, code, offered[code])))
 		elseif skill.unknown[code] then
@@ -64,21 +64,23 @@ local function Count(skill)
 	return TF(complete and "{1} confirmed choices" or "{1} observed choices", skill and skill.count or 0)
 end
 
-function Progress.TooltipLines(ability, lines)
+function Progress.TooltipLines(ability, lines, effective)
 	local skill = Progress.Skill(ability.key)
-	if not skill or skill.rank ~= tonumber(ability.rank) then
+	if skill and skill.rank ~= tonumber(ability.rank) then skill = nil end
+	local totals = skill and Modifiers(ability.key, skill)
+	if totals and totals ~= "" then
+		table.insert(lines, { text = T("Run upgrades"), kind = "heading" })
+		table.insert(lines, { text = totals, kind = "modifier" })
+	end
+	if effective[1] then
+		table.insert(lines, { text = T("Current effective stats"), kind = "heading" })
+		for _, line in ipairs(effective) do table.insert(lines, line) end
+	end
+	if not skill then
 		table.insert(lines, { text = T("Skill upgrade history unavailable"), kind = "progression" })
 		return
 	end
-	-- Demonic Knowledge's current native text already reads out its three
-	-- card modifiers. Retain that text and avoid listing the same values again.
-	local seen = Progress.BondTotals(ability.key, skill.tip or ability.text)
-	local totals = Modifiers(ability.key, skill, seen)
-	if totals ~= "" then
-		table.insert(lines, { text = TF("Card modifiers: {1}", totals), kind = "progression" })
-	end
 	local count = Count(skill)
-	if skill.acquisitions > 0 then count = count..SEP..TF("{1} acquired · {2} enhanced", skill.acquisitions, skill.count - skill.acquisitions) end
 	if not skill.complete or skill.historyPartial then count = count..SEP..T("Partial history") end
 	table.insert(lines, { text = count, kind = "progression" })
 	local names = {}
@@ -100,7 +102,7 @@ function Progress.Enabled()
 end
 
 local window, history, context, chronological, collapsed, autoKey
-local WIDTH, HEIGHT, PAD = 474, 355, 12
+local WIDTH, HEIGHT, PAD = 500, 355, 12
 local FONT = { title = 16, detail = 11, row = 12 }
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local BORDER = { bgFile = FLAT, edgeFile = FLAT, edgeSize = 1,
@@ -128,20 +130,23 @@ end
 local function ChoiceDetail(choice)
 	local rows = {}
 	for _, affix in ipairs(choice.affixes or {}) do
-		local line = Boost(choice.key, affix.code, affix.amount)
-		local unit = string.find(line, "%", 1, true) and "%" or ""
-		if affix.before and affix.after then
-			line = line.." ("..TF("Offered {1} → {2}", affix.before..unit, affix.after..unit)..")"
-		end
-		if affix.applied ~= nil then
-			line = line..SEP..TF("Applied total {1}", affix.applied..unit)
-		else
-			line = line..SEP..T("Applied total unavailable")
-		end
-		table.insert(rows, line)
+		table.insert(rows, Boost(choice.key, affix.code, affix.amount))
 	end
 	if choice.affixesUnknown then table.insert(rows, T("Card modifiers unavailable")) end
-	return table.concat(rows, "\n")
+	return table.concat(rows, SEP)
+end
+
+-- Old history snapshots predate the learned kind field. Use native
+-- stable keys to identify non-class entries in those snapshots.
+local function OtherSkills()
+	local other = {}
+	for _, race in ipairs(AZS_GEN and AZS_GEN.races or {}) do
+		for _, racial in ipairs(race.racials or {}) do other[racial.key] = true end
+	end
+	for _, branch in ipairs(AZS_GEN and AZS_GEN.accountTree or {}) do
+		for _, talent in ipairs(branch.talents or {}) do other[talent.key] = true end
+	end
+	return other
 end
 
 local function Draw(reset)
@@ -160,7 +165,7 @@ local function Draw(reset)
 	scroll:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, -math.max(58, 45 + window.status:GetStringHeight()))
 	scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PAD - 16, PAD)
 	local index, top = 0, 0
-	local function Add(title, detail, icon, key)
+	local function Add(title, detail, icon, key, cells)
 		index = index + 1
 		local row = content.rows[index]
 		if not row then
@@ -199,41 +204,67 @@ local function Draw(reset)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
 		row:Show()
-		local height = math.max(23, row.title:GetStringHeight() + 10
-			+ (detail ~= "" and row.detail:GetStringHeight() + 2 or 0))
+		local height
+		if cells then
+			local x, widths = 7, chronological and { 38, 51, 126, 84 } or { 38, 51, 84 }
+			row.cells = row.cells or {}
+			height = 20
+			for column, value in ipairs(cells) do
+				local cell = row.cells[column] or Text(row)
+				row.cells[column] = cell
+				local width = widths[column] or row:GetWidth() - x - 2
+				cell:ClearAllPoints()
+				cell:SetPoint("TOPLEFT", row, "TOPLEFT", x, -3)
+				cell:SetWidth(width - 5)
+				Font(cell, FONT.detail)
+				cell:SetText(value)
+				cell:Show()
+				height = math.max(height, cell:GetStringHeight() + 6)
+				x = x + width
+			end
+		else
+			height = math.max(23, row.title:GetStringHeight() + 10
+				+ (detail ~= "" and row.detail:GetStringHeight() + 2 or 0))
+		end
+		for column = cells and table.getn(cells) + 1 or 1, table.getn(row.cells or {}) do row.cells[column]:Hide() end
 		row:SetHeight(height)
 		top = top + height + (key and 4 or 2)
 		return row.closed
 	end
 	local function AddChoice(choice, skill)
-		local selection = table.concat({ TF("Lv. {1}", choice.level or "—"), Clock(choice.time), Rarity(choice.rarity),
-			T(choice.type == "acquire" and "Acquisition" or "Enhancement") }, SEP)
-		local detail = ChoiceDetail(choice)
-		if chronological then
-			local name, icon = AbilityName(choice.key, skill)
-			local title = name..SEP..TF("Rank {1}", choice.rank)
-			Add(title, selection..(detail ~= "" and "\n"..detail or ""), icon)
-		else
-			Add(selection, detail)
-		end
+		local cells = { tostring(choice.level or "—"), Clock(choice.time) }
+		if chronological then table.insert(cells, (AbilityName(choice.key, skill))) end
+		table.insert(cells, Rarity(choice.rarity))
+		local effects = ChoiceDetail(choice)
+		table.insert(cells, effects ~= "" and effects or "—")
+		Add("", "", nil, nil, cells)
 	end
 	local choices, keys, groups = {}, {}, {}
 	if data then
+		local other = OtherSkills()
 		for _, choice in ipairs(data.choices) do
-			if choice.kind == "spell" then
+			local skill = data.skills[choice.key]
+			if choice.kind == "spell" and skill and (skill.kind == "class" or (not skill.kind and not other[choice.key])) then
 				table.insert(choices, choice)
 			end
 		end
 		table.sort(choices, function(a, b) return a.order < b.order end)
 		if not chronological then
 			for _, choice in ipairs(choices) do
+				if not groups[choice.key] then table.insert(keys, choice.key) end
 				groups[choice.key] = groups[choice.key] or {}
 				table.insert(groups[choice.key], choice)
 			end
 		end
-		for key in pairs(data.skills) do table.insert(keys, key) end
 		table.sort(keys, function(a, b) return AbilityName(a, data.skills[a]) < AbilityName(b, data.skills[b]) end)
 		autoKey = autoKey or (choices[table.getn(choices)] or {}).key
+		if choices[1] then
+			local columns = { T("Level"), T("Time") }
+			if chronological then table.insert(columns, T("Skill")) end
+			table.insert(columns, T("Rarity"))
+			table.insert(columns, T("Effects"))
+			Add("", "", nil, nil, columns)
+		end
 		if chronological then
 			for index = table.getn(choices), 1, -1 do
 				local choice = choices[index]
@@ -243,9 +274,9 @@ local function Draw(reset)
 			for _, key in ipairs(keys) do
 				local skill = data.skills[key]
 				local name, icon = AbilityName(key, skill)
-				local totals = Modifiers(key, skill, nil, groups[key])
+				local totals = Modifiers(key, skill, groups[key])
 				local detail = Count(skill)
-				if totals ~= "" then detail = detail..SEP..totals end
+				if totals ~= "" then detail = detail..SEP.."|cff72ea8c"..totals.."|r" end
 				if not skill.complete or skill.historyPartial then detail = detail..SEP..T("Partial history") end
 				local closed = Add(name..SEP..TF("Rank {1}", skill.rank), detail, icon, groups[key] and key)
 				if not closed then
@@ -253,7 +284,7 @@ local function Draw(reset)
 				end
 			end
 		end
-		if table.getn(keys) == 0 or (chronological and table.getn(choices) == 0) then
+		if not choices[1] then
 			Add(T("No confirmed skill upgrades yet"), "")
 		end
 	end
@@ -274,7 +305,7 @@ local function Create()
 	window:SetFrameStrata("DIALOG")
 	window:SetClampedToScreen(true)
 	window:SetBackdrop(BORDER)
-	window:SetBackdropColor(0.04, 0.04, 0.065, 0.97)
+	window:SetBackdropColor(0.04, 0.04, 0.065, 1)
 	window:SetBackdropBorderColor(0.61, 0.50, 0.27, 1)
 	window:EnableMouse(true)
 	window:SetMovable(true)
@@ -283,6 +314,7 @@ local function Create()
 	window:SetScript("OnDragStop", function() window:StopMovingOrSizing() end)
 	window:SetScript("OnHide", function() window:SetScript("OnUpdate", nil) end)
 	if UISpecialFrames then table.insert(UISpecialFrames, "SurvivorUIProgression") end
+	if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 	window.heading = Text(window)
 	window.heading:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, -11)
 	window.heading:SetTextColor(1, 0.82, 0.3)

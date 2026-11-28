@@ -33,7 +33,7 @@ local function Frame(kind, name, parent)
 	function frame:SetWidth(width) self.width = width end
 	function frame:SetHeight(height) self.height = height end
 	function frame:GetWidth() return self.width end
-	function frame:GetHeight() return self.kind == "ScrollFrame" and 285 or self.height end
+	function frame:GetHeight() return self.kind == "ScrollFrame" and 175 or self.height end
 	function frame:SetText(text) self.text = text end
 	function frame:GetText() return self.text end
 	function frame:SetFont(_, size) self.size = size end
@@ -353,6 +353,9 @@ function SurvivorUI_PieceTextStep() return 3 end
 dofile("SurvivorUI/RebornProgressionView.lua")
 -- Earlier snapshots can recover the preview from their saved choices.
 saved.progression.skills.shadow_bolt.offered = nil
+local inherited = saved.progression.skills.the_human_spirit
+assert(inherited and inherited.kind == "racial")
+table.insert(saved.progression.choices, { kind = "spell", key = "the_human_spirit", type = "enhance", order = 999 })
 progress.ShowHistory(saved, saved)
 local window = SurvivorUIProgression
 assert(window and UISpecialFrames[1] == "SurvivorUIProgression")
@@ -362,6 +365,7 @@ local bondHeader, shadowHeader
 for _, row in ipairs(window.content.rows) do
 	if row.key == "demonic_knowledge" then bondHeader = row end
 	if row.key == "shadow_bolt" then shadowHeader = row end
+	assert(row.key ~= "the_human_spirit" and row.key ~= "war_stomp")
 end
 assert(bondHeader and bondHeader.detail:GetText():find("-20% attack interval", 1, true))
 assert(not bondHeader.detail:GetText():find("28%", 1, true))
@@ -370,14 +374,14 @@ assert(shadowHeader.detail:GetText():find("+12% duration (last offer)", 1, true)
 if bondHeader.closed then bondHeader.scripts.OnClick() end
 local foundCap
 for _, row in ipairs(window.content.rows) do
-	if row:IsShown() and row.detail:GetText():find("Offered 13% → 28%", 1, true)
-		and row.detail:GetText():find("Applied total 20%", 1, true) then foundCap = true end
+	if row:IsShown() and row.cells and row.cells[4]:IsShown()
+		and row.cells[4]:GetText() == "-17% attack interval" then foundCap = true end
 end
 assert(foundCap and window.range > 0)
 window.sort.scripts.OnClick()
 assert(window.sort.text:GetText() == "Group by skill")
-assert(window.content.rows[1].title:GetText():find("Shadow Bolt", 1, true))
-assert(window.content.rows[1].detail:GetText():find("Enhancement", 1, true))
+assert(window.content.rows[2].cells[3]:GetText() == "Shadow Bolt")
+assert(window.content.rows[2].cells[5]:GetText():find("+12% duration", 1, true))
 arg1 = -1
 window.scroll.scripts.OnMouseWheel()
 assert(window.scroll:GetVerticalScroll() > 0)

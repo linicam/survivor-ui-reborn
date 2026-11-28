@@ -126,6 +126,7 @@ local function Build()
 		input:ClearFocus()
 		shade:Hide()
 	end)
+	if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(box) end
 end
 
 function SurvivorUI_Confirm(spec)

@@ -406,6 +406,18 @@ local function Row(index)
 			return
 		end
 		local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
+		local function AddTooltipLine(line)
+			local kind = line.kind
+			if kind == "heading" then
+				GameTooltip:AddLine(line.text, 1, 0.82, 0, 1)
+			elseif kind == "modifier" then
+				GameTooltip:AddLine(line.text, 0.45, 0.92, 0.55, 1)
+			elseif kind == "current" or kind == "base" then
+				GameTooltip:AddLine(line.text, 1, 1, 1, 1)
+			else
+				GameTooltip:AddLine(line.text, 0.7, 0.7, 0.7, 1)
+			end
+		end
 		-- The ability's lines from the Reborn compat layer, when the
 		-- snapshot knows it: base description, passive flag, rank.
 		local function RebornLines()
@@ -430,8 +442,7 @@ local function Row(index)
 			for i = 1, table.getn(lines) do
 				local line = lines[i]
 				if not (skipBase and line.kind == "base") then
-					local grey = line.kind ~= "base" and line.kind ~= "current"
-					GameTooltip:AddLine(line.text, grey and 0.7 or 1, grey and 0.7 or 1, grey and 0.7 or 1, 1)
+					AddTooltipLine(line)
 				end
 			end
 			return true
@@ -492,8 +503,7 @@ local function Row(index)
 			if plan then
 				for i = 1, table.getn(plan.lines) do
 					local line = plan.lines[i]
-					local grey = line.kind ~= "base" and line.kind ~= "current"
-					GameTooltip:AddLine(line.text, grey and 0.7 or 1, grey and 0.7 or 1, grey and 0.7 or 1, 1)
+					AddTooltipLine(line)
 				end
 			else
 				if this.passive then

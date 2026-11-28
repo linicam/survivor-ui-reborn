@@ -885,6 +885,7 @@ window:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUILastRuns")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 
 local function Font(parent, size, color, flags, justify)
 	local text = parent:CreateFontString(nil, "OVERLAY")
@@ -1190,7 +1191,7 @@ local function PhotoDone(result)
 	photo:UnregisterAllEvents()
 	shade:Hide()
 	PutBack()
-	window:SetFrameStrata("DIALOG")
+	window:SetFrameStrata(photo.strata or "DIALOG")
 	UIParent:Show()
 	for _, part in pairs(photo.hud) do
 		AZS_SetHudShown(part, true)
@@ -1226,6 +1227,7 @@ local function TakePhoto()
 	GameTooltip:Hide()
 	camera:Hide()
 	Enlarge()
+	photo.strata = window:GetFrameStrata()
 	window:SetFrameStrata("TOOLTIP")
 	window:Raise()
 	shade:Show()

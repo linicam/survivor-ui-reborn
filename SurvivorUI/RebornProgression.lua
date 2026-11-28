@@ -268,6 +268,10 @@ local function ObserveSkill(ability)
 		Changed()
 	end
 	local name, icon = ability.name, ability.icon
+	if ability.kind and skill.kind ~= ability.kind then
+		skill.kind = ability.kind
+		Changed()
+	end
 	if not skill.name and ability.spell and GetSpellInfo then
 		local spellName, _, spellIcon = GetSpellInfo(ability.spell)
 		name = name or (spellName and SurvivorUI_Native and SurvivorUI_Native(spellName)) or spellName

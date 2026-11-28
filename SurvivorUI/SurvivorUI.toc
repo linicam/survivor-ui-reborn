@@ -11,6 +11,7 @@
 Perf.lua
 SurvivorUI.lua
 RebornCompat.lua
+Popups.lua
 BuildInfo.lua
 RebornDiagnostics.lua
 LocaleData.lua

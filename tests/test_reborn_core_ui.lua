@@ -2,6 +2,38 @@
 -- by unchanged handler identities, and this suite sends no game commands.
 table.getn = table.getn or function(t) return #t end
 unpack = unpack or table.unpack
+do
+	local function Popup(strata, level)
+		local p = { scripts = {}, strata = strata, level = level }
+		function p:HookScript(event, fn) self.scripts[event] = fn end
+		function p:IsShown() return self.visible end
+		function p:GetFrameStrata() return self.strata end
+		function p:SetFrameStrata(value) self.strata = value end
+		function p:GetFrameLevel() return self.level end
+		function p:SetFrameLevel(value) self.level = value end
+		function p:Show() self.visible = true; if self.scripts.OnShow then self.scripts.OnShow() end end
+		function p:Hide() self.visible = false; if self.scripts.OnHide then self.scripts.OnHide() end end
+		return p
+	end
+	GameMenuFrame = Popup("FULLSCREEN_DIALOG", 60)
+	function ToggleGameMenu() if GameMenuFrame:IsShown() then GameMenuFrame:Hide() else GameMenuFrame:Show() end end
+	function SurvivorUI_RebornActive() return true end
+	dofile("SurvivorUI/Popups.lua")
+	local history, upgrades = Popup("DIALOG", 2), Popup("DIALOG", 2)
+	SurvivorUI_RegisterPopup(history)
+	SurvivorUI_RegisterPopup(upgrades)
+	ToggleGameMenu()
+	history:Show()
+	upgrades:Show()
+	assert(upgrades:GetFrameStrata() == "FULLSCREEN_DIALOG" and upgrades.level > history.level and history.level > GameMenuFrame.level)
+	ToggleGameMenu()
+	assert(not upgrades:IsShown() and history:IsShown() and GameMenuFrame:IsShown())
+	ToggleGameMenu()
+	assert(not history:IsShown() and GameMenuFrame:IsShown())
+	ToggleGameMenu()
+	assert(not GameMenuFrame:IsShown())
+	GameMenuFrame, ToggleGameMenu, SurvivorUI_RegisterPopup = nil, nil, nil
+end
 local Load = loadstring or load
 local function Read(path)
 	local file = assert(io.open(path, "rb"))
@@ -78,8 +110,11 @@ for slot = 1, 4 do
 		card[key]:SetPoint("CENTER", card, "CENTER", 0, 0)
 	end
 	card.rim, card.rimGlow = { Frame() }, { Frame() }
-	card.texts = { [10] = Frame() }
+	card.texts = { [1] = Frame(), [10] = Frame() }
+	card.texts[1]:SetPoint("CENTER", card.pennant, "CENTER", 0, 5)
 	card.banish, card.scripts.OnClick, card.scripts.OnKeyDown = Frame(), Noop, Noop
+	card.banish:SetHeight(24)
+	card.banish:SetPoint("TOP", card, "BOTTOM", 0, -5)
 	card.icon:SetWidth(60)
 	card.icon:SetHeight(60)
 	card.Fit = function()
@@ -119,7 +154,8 @@ end
 
 local spellLabel = "+65% damage\n+2 targets"
 Hand("spell", 3, spellLabel, "Native first-acquisition description", { lines = "d65:0:65t2:0:2", new = 1 })
-assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 40)
+assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 42)
+assert(card.texts[1]:GetPoint(1) == "TOPRIGHT" and card.banish:GetPoint(1) == "BOTTOM")
 assert(card.label:GetText():find("0% » 65%", 1, true) and card.label:GetText():find("0 » 2", 1, true))
 assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
 assert(not AZSCard4:IsShown() and card:GetWidth() == 268 and card:GetHeight() == 390)
@@ -129,6 +165,7 @@ SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
 assert(card.crystalGlow:IsShown() and card.scripts.OnClick == Noop and card.scripts.OnKeyDown == Noop)
+assert(card.texts[1]:GetPoint(1) == "CENTER" and card.banish:GetPoint(1) == "TOP")
 
 Hand("jewel", 4, "Luck +75.6%\nGold +63%", "Luck 20% » 75.6%", { mode = "grow" })
 assert(card.art:IsShown() and AZSCard4:IsShown() and not card.crystalGlow:IsShown())

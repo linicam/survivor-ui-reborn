@@ -40,25 +40,34 @@ end
 local function ClassicLayout(button, enabled, spell)
 	local skin = Cards.skins[button]
 	if not enabled and not (skin and skin.original) then return end
+	local shortcut, banish = button.texts[1], button.banish
 	local regions = { button.icon, button.title, button.rarityText, button.sub, button.label, button.detail, button.note }
+	if shortcut then table.insert(regions, shortcut) end
+	if banish then table.insert(regions, banish) end
 	if not skin then
 		local panel = CreateFrame("Frame", nil, button)
 		panel:SetAllPoints(button)
 		panel:SetFrameLevel(button:GetFrameLevel())
 		local flat = "Interface\\ChatFrame\\ChatFrameBackground"
-		panel:SetBackdrop({ bgFile = flat, edgeFile = flat, edgeSize = 1 })
+		panel:SetBackdrop({ bgFile = flat, edgeFile = flat, edgeSize = 2 })
 		panel:SetBackdropColor(0.05, 0.05, 0.07, 0.98)
+		local inner = CreateFrame("Frame", nil, panel)
+		inner:SetPoint("TOPLEFT", panel, "TOPLEFT", 3, -3)
+		inner:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -3, 3)
+		inner:SetBackdrop({ edgeFile = flat, edgeSize = 4 })
 		local chrome = { button.art, button.glow, button.pennant, button.rule, button.ruleRight, button.texts[10] }
 		for _, group in ipairs({ button.rim, button.rimGlow }) do
 			for _, piece in ipairs(group) do table.insert(chrome, piece) end
 		end
-		skin = { panel = panel, chrome = chrome }
+		skin = { panel = panel, inner = inner, chrome = chrome }
 		Cards.skins[button] = skin
 		if button.rim[1] then
 			hooksecurefunc(button.rim[1], "SetAlpha", function()
 				if skin.original and skin.color then
 					local c = skin.color
-					skin.panel:SetBackdropBorderColor(c[1], c[2], c[3], 0.65 + 0.35 * (button.rimFocus or 0))
+					local focus = button.rimFocus or 0
+					skin.panel:SetBackdropBorderColor(c[1], c[2], c[3], 0.85 + 0.15 * focus)
+					skin.inner:SetBackdropBorderColor(c[1], c[2], c[3], 0.14 + 0.20 * focus)
 				end
 			end)
 		end
@@ -102,15 +111,22 @@ local function ClassicLayout(button, enabled, spell)
 	local function Font(region, size)
 		region:SetFont(SurvivorUI_FONT or region:GetFont(), size + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
 	end
-	Place(button.icon, "TOPLEFT", button, "TOPLEFT", 15, -27, 40)
-	button.icon:SetHeight(40)
-	Place(button.rarityText, "TOP", button, "TOP", 23, -19, width - 78)
-	Place(button.title, "TOP", button.rarityText, "BOTTOM", 0, -4, width - 78)
-	Place(button.sub, "TOP", button.title, "BOTTOM", 0, -4, width - 78)
-	Place(button.label, "TOP", button, "TOP", 0, -88, width - 28)
-	Place(button.detail, "TOP", button.label, "BOTTOM", 0, -8, width - 28)
-	Place(button.note, "BOTTOM", button, "BOTTOM", 0, 16, width - 28)
-	Font(button.rarityText, 10)
+	local hasBanish = banish and banish:IsShown()
+	local footer = hasBanish and (banish:GetHeight() + 20) or 18
+	Place(button.icon, "TOPLEFT", button, "TOPLEFT", 14, -16, 42)
+	button.icon:SetHeight(42)
+	if shortcut then
+		Place(shortcut, "TOPRIGHT", button, "TOPRIGHT", -12, -13, 22)
+		Font(shortcut, 12)
+	end
+	if hasBanish then Place(banish, "BOTTOM", button, "BOTTOM", 0, 10, width - 48) end
+	Place(button.rarityText, "TOP", button, "TOP", 17, -13, width - 116)
+	Place(button.title, "TOP", button.rarityText, "BOTTOM", 0, -5, width - 116)
+	Place(button.sub, "TOP", button.title, "BOTTOM", 0, -4, width - 116)
+	Place(button.note, "BOTTOM", button, "BOTTOM", 0, footer, width - 26)
+	button.label:SetWidth(width - 28)
+	button.detail:SetWidth(width - 28)
+	Font(button.rarityText, 13)
 	Font(button.title, 15)
 	Font(button.sub, 10)
 	Font(button.label, 12)
@@ -118,19 +134,25 @@ local function ClassicLayout(button, enabled, spell)
 	button.label:SetSpacing(3)
 	button.detail:SetSpacing(3)
 	local function Height(region) return region.GetStringHeight and region:GetStringHeight() or region:GetHeight() end
-	local room = button:GetHeight() - 118 - Height(button.label) - Height(button.note)
+	local header = math.max(70, 30 + Height(button.rarityText) + Height(button.title) + Height(button.sub))
+	local room = button:GetHeight() - header - Height(button.label) - Height(button.note) - footer - 22
 	for size = 12, 9, -1 do
 		Font(button.detail, size)
 		if Height(button.detail) <= room then break end
 	end
-	if Height(button.detail) > room or Height(button.rarityText) + Height(button.title) + Height(button.sub) > 61 then
+	if Height(button.detail) > room then
 		return ClassicLayout(button, false, spell)
 	end
+	local top = header + math.min(56, math.floor((room - Height(button.detail)) / 2))
+	Place(button.label, "TOP", button, "TOP", 0, -top, width - 28)
+	Place(button.detail, "TOP", button.label, "BOTTOM", 0, -8, width - 28)
 	for _, piece in ipairs(skin.chrome) do piece:Hide() end
 	button.crystalGlow:Hide()
 	local r, g, b = button.rarityText:GetTextColor()
 	skin.color = { r, g, b }
-	skin.panel:SetBackdropBorderColor(r, g, b, 0.65 + 0.35 * (button.rimFocus or 0))
+	skin.panel:SetBackdropColor(0.035 + r * 0.105, 0.035 + g * 0.105, 0.045 + b * 0.105, 1)
+	skin.panel:SetBackdropBorderColor(r, g, b, 0.85 + 0.15 * (button.rimFocus or 0))
+	skin.inner:SetBackdropBorderColor(r, g, b, 0.14 + 0.20 * (button.rimFocus or 0))
 	skin.panel:Show()
 end
 

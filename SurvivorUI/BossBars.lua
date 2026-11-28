@@ -35,6 +35,7 @@ local MAX_BARS = 8              -- the most bars at once, unless chosen (bossBar
 local KINDS = {
 	final    = { order = 1, color = { 0.95, 0.25, 0.55 }, tag = "Final", group = "Boss" },
 	boss     = { order = 2, color = { 0.72, 0.32, 1.00 }, group = "Boss" },
+	rift     = { order = 2, color = { 0.72, 0.32, 1.00 }, group = "Boss" },
 	guardian = { order = 3, color = { 0.20, 0.75, 0.95 }, tag = "Guardian", group = "Guardian" },
 	-- The item qualities' order, each a little lighter: epic, rare, uncommon.
 	elite    = { order = 4, color = { 0.35, 1.00, 0.20 }, group = "Elite" },
@@ -683,7 +684,7 @@ local function FillDebuffs(bar, shape, group, id)
 	bar.name:SetWidth(BAR_WIDTH - (bar.valueRoom or VALUE_ROOM) - 8 - (bar.markRoom or 0) - inside)
 end
 
-local KIND_LABELS = { final = "Final boss", boss = "Boss", guardian = "Lair guardian", elite = "Elite" }
+local KIND_LABELS = { final = "Final boss", boss = "Boss", rift = "Boss", guardian = "Lair guardian", elite = "Elite" }
 
 local function Fill(bar, unit, shape)
 	local kind = Field(unit, "kind", 1) or "elite"
@@ -724,7 +725,7 @@ local function Fill(bar, unit, shape)
 
 	-- An enraged boss (state 1) wears its name in red.
 	bar.name:SetText(name)
-	if state == 1 and (kind == "boss" or kind == "final") then
+	if state == 1 and style.group == "Boss" then
 		bar.name:SetTextColor(1, 0.35, 0.35)
 	else
 		bar.name:SetTextColor(1, 1, 1)

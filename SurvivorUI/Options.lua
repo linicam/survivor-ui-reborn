@@ -173,6 +173,7 @@ panel:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUIOptions")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(panel) end
 
 local function Text(parent, size, color, flags)
 	local text = parent:CreateFontString(nil, "OVERLAY")
@@ -12269,6 +12270,7 @@ mini:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUIOptionsMini")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(mini) end
 
 -- Closed for good (not put away to show the window again): move mode ends
 -- and the tab's pieces lock again, as when the window closes.

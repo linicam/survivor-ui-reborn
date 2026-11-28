@@ -651,6 +651,7 @@ window:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUIGuide")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 local heading = Text(window, "GameFontNormalLarge")
 heading:SetPoint("TOP", window, "TOP", 0, -10)
 heading:SetText(SurvivorUI_T("Guide"))
