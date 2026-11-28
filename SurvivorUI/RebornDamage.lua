@@ -4,9 +4,9 @@ local Damage = {}
 SurvivorUI_RebornDamage = Damage
 
 local Model = SurvivorUI_RebornAnalysisModel
-local statsRun, buffsRun, tips
+local statsRun, buffsRun, tips, lastVisibleContext
 local function Reset()
-	statsRun, buffsRun, tips = nil, nil, {}
+	statsRun, buffsRun, tips, lastVisibleContext = nil, nil, {}, nil
 end
 Reset()
 SurvivorUI_RebornRegisterReset(Reset)
@@ -37,6 +37,23 @@ local function Context()
 		critd = stats and Model.Number(stats.critd), buffs = buffsRun == run and Buffs() or nil }
 end
 
+local function RefreshCards(changedTip)
+	local analysis = SurvivorUI_RebornAnalysis
+	if not (analysis and analysis.RefreshCardDisplay and AZSCardsFrame and AZSCardsFrame:IsShown()
+		and SurvivorUI_ClassicCardsOn and SurvivorUI_ClassicCardsOn()) then
+		lastVisibleContext = nil
+		return
+	end
+	local current = Context()
+	local gear = SurvivorUI_RebornEquipmentObservations()
+	local previous = lastVisibleContext
+	if current then current.jewelry, current.armor = gear and gear.jewelry, gear and gear.armor end
+	lastVisibleContext = current
+	if changedTip or not current or not previous or current.run ~= previous.run or current.level ~= previous.level
+		or current.dmg ~= previous.dmg or current.buffs ~= previous.buffs or current.buff ~= previous.buff
+		or current.jewelry ~= previous.jewelry or current.armor ~= previous.armor then analysis.RefreshCardDisplay() end
+end
+
 local function Research()
 	if not (SurvivorUI_RebornRecording and SurvivorUI_RebornRecording()) then return end
 	local context = Context()
@@ -58,9 +75,12 @@ function Damage.SpellTip(key, rank, text)
 	local context = Context()
 	local amount = Projectile(text)
 	local gear = SurvivorUI_RebornEquipmentObservations()
+	local previous = tips[key]
 	tips[key] = context and rank and amount and gear and { context = context, rank = rank, amount = amount,
 		text = text, jewelry = gear.jewelry, armor = gear.armor } or nil
+	RefreshCards(not previous or previous.text ~= text or previous.rank ~= rank)
 end
+Damage.Refresh = RefreshCards
 
 local function DirectBoost(card)
 	local found
@@ -150,8 +170,12 @@ end
 
 if AZS and type(AZS.On) == "function" then
 	AZS.On("AZSZONE", Reset)
-	AZS.On("AZSSTATS", function() statsRun = Run(); Research() end)
-	AZS.On("AZSBUFFS", function() buffsRun = Run(); Research() end)
-	AZS.On("AZSPLAYERBUFFS", Research)
-	AZS.On("AZSRUN", Research)
+	local function Observe()
+		Research()
+		RefreshCards()
+	end
+	AZS.On("AZSSTATS", function() statsRun = Run(); Observe() end)
+	AZS.On("AZSBUFFS", function() buffsRun = Run(); Observe() end)
+	AZS.On("AZSPLAYERBUFFS", Observe)
+	AZS.On("AZSRUN", Observe)
 end

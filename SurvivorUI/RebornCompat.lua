@@ -430,6 +430,7 @@ local function ObserveEquipment(kind, rows)
 			jewelryCache = nil
 			if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Gear(snapshot) end
 		end
+		if (kind == "jewelry" or kind == "armor") and SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.Refresh() end
 	end
 end
 

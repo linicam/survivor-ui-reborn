@@ -453,7 +453,13 @@ assert(damage.Preview({ kind = "jewel" }, jewelCard) == "Est. direct damage incr
 assert(damage.Preview({ kind = "jewel" }, Jewel(amulet, "empower", "伤害+5%", "伤害=42%=47%=+", 0)) == nil)
 assert(damage.Preview({ kind = "jewel" }, Jewel(ring, "grow", "", "暴击=25%=50%=+", 2)) == nil)
 AZS_BUFFS = { { spell = 47241, stacks = 1 } }
+local refreshed = 0
+SurvivorUI_RebornAnalysis = { RefreshCardDisplay = function() refreshed = refreshed + 1 end }
+function SurvivorUI_ClassicCardsOn() return true end
+AZSCardsFrame = { IsShown = function() return true end }
 Emit("AZSBUFFS")
+Emit("AZSBUFFS")
+assert(refreshed == 1)
 assert(damage.Preview(spellHand, card) == nil and damage.Preview({ kind = "jewel" }, jewelCard) == nil)
 AZS_BUFFS = {}
 Emit("AZSBUFFS")
