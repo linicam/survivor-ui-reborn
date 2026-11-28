@@ -532,6 +532,7 @@ local function BuildCopyBox()
 	if UISpecialFrames then
 		table.insert(UISpecialFrames, "SurvivorUIChatCopy")
 	end
+	if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(copyBox) end
 end
 
 local function ShowCopy()

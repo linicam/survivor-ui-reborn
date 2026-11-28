@@ -485,6 +485,7 @@ function P.Build()
 	if UISpecialFrames then
 		table.insert(UISpecialFrames, "SurvivorUIPerf")
 	end
+	if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 
 	local title = Text(window, 12)
 	title:SetPoint("TOPLEFT", window, "TOPLEFT", 10, -8)

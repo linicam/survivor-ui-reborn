@@ -49,6 +49,18 @@ local function Section(source, first, last)
 end
 
 local function Noop() end
+do
+	local source = Read("SurvivorUI/BossBars.lua")
+	local wanted = assert(Load(Section(source, "local KINDS =", "local function Settings()")
+		..Section(source, "local function Field(", "-- 950, 1.2k")
+		..Section(source, "local function Wanted(", "-- The kinds in their order")
+		.."return Wanted"))()
+	local shape = { kinds = { Boss = { on = true } } }
+	assert(wanted({ kind = "boss", hp = 100 }, shape))
+	assert(wanted({ kind = "rift", hp = 12270960 }, shape))
+	shape.kinds.Boss.on = false
+	assert(not wanted({ kind = "rift", hp = 12270960 }, shape))
+end
 local function Frame()
 	local self = { points = {}, shown = true, width = 268, height = 390, scripts = {}, registrations = {}, spacing = 3 }
 	function self:SetScript(event, fn) self.scripts[event] = fn end
