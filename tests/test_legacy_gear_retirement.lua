@@ -76,8 +76,10 @@ assert(not options:find("Open Gear & Difficulty", 1, true))
 assert(not options:find("Enable Gear & Difficulty", 1, true))
 
 -- The general recorder still starts and reads native run jewelry without the legacy callback.
-dofile("SurvivorUI/RebornDiagnostics.lua")
 assert(not handlers.AZSARMOR and not handlers.AZSHELLO)
+dofile("SurvivorUI/RebornDiagnostics.lua")
+-- The recorder's own handshake listener stamps the game build; the legacy armor listener stays absent.
+assert(not handlers.AZSARMOR and handlers.AZSHELLO)
 local id = assert(SurvivorUI_RebornRecordStart())
 AZS_GEAR = { { slot = "ring", name = "Test jewelry", amount = 1 } }
 handlers.AZSGEAR("test")

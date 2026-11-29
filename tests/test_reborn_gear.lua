@@ -1069,6 +1069,12 @@ P.Search = originalSearch
 WorldEvent()
 
 -- Load the real recorder for the native feed and late-start integration.
+-- The native router keeps every handler of a prefix in registration order;
+-- the recorder adds its own AZSHELLO listener beside the planner's.
+AZS.On = function(event, fn)
+	local prior = handlers[event]
+	handlers[event] = prior and function(...) prior(...); fn(...) end or fn
+end
 dofile("SurvivorUI/RebornDiagnostics.lua")
 local function GearEvents(trigger)
 	local db = SurvivorUIRebornDiagnostics
