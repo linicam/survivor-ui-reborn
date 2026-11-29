@@ -212,7 +212,8 @@ end
 -- cache's without (a boss gives no hoard: read again in the 0.143 exe).
 -- Reborn 0.8.3 keeps the same weights for spell cards, rings and trinkets
 -- (its cards.toml), but deals each amulet at its own fixed rarity and does
--- not publish a hoard's bonus: Reborn shows the first column only.
+-- not publish a hoard's bonus: Reborn shows the first column only. The Guide's
+-- Luck page reads the same odds (SurvivorUI_CardOdds).
 
 local RARITIES = {
 	{ name = "Common", color = { 0.62, 0.62, 0.62 } },
@@ -431,7 +432,7 @@ card.hoard:SetPoint("TOPLEFT", card.jewelry, "BOTTOMLEFT", 0, -8)
 card.hoard:SetWidth(CARD_WIDTH - 20)
 card.hoard:SetText(SurvivorUI_T("Guardian hoards: |cff59e68c+25%|r native luck on their jewelry."))
 card.reborn = CardText(9, 0.6, 0.6, 0.6)
-card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: amulets have a fixed rarity each, and a guardian hoard's own luck is not included."))
+card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: for spell, ring and trinket cards. Amulets have a fixed rarity each, a guardian hoard's own bonus is not included, and permanent gear drops have odds of their own."))
 
 local function Percent(value)
 	return string.format("%.1f%%", value * 100)
@@ -530,6 +531,10 @@ local function FillSides(luck, level)
 	local barred = look == "fill" or look == "tag"
 	local columns = Reborn() and 1 or 2
 	if columns == 1 then sides[2]:Hide() end
+	-- Reborn's one column is titled as the card's; the side grows to hold the
+	-- title (it was cropped at a larger font, PR 11 review F1).
+	sides[1].head:SetText(SurvivorUI_T(columns == 1 and COLUMNS[1].head or SIDE_HEADS[1]))
+	sides[1]:SetWidth(math.max(90, math.ceil(sides[1].head:GetStringWidth())))
 	for index = 1, columns do
 		-- The title over the bars' middle, or at the numbers' side.
 		local head, justify = sides[index].head, sides[index].justify
@@ -583,7 +588,7 @@ local function FillCard(only)
 	local m = 1 + luck + LevelBonus(level)
 	-- The luck the cards roll with: the hero's, and the level's (1% a level,
 	-- 30% at most).
-	card.title:SetText(SurvivorUI_TF("Luck: {1} + {2} (from Lv. {3})", string.format("%.0f%%", luck * 100),
+	card.title:SetText(SurvivorUI_TF("Luck {1} + level {2} (Lv. {3})", string.format("%.0f%%", luck * 100),
 		string.format("%.0f%%", LevelBonus(level) * 100), level))
 	-- Wide enough for the title at a larger font or in a longer language.
 	local width = math.max(only and SINGLE_WIDTH or CARD_WIDTH, math.ceil(card.title:GetStringWidth()) + 20)
@@ -704,8 +709,10 @@ local function FillLuck(level)
 		card:Hide()
 		return
 	end
-	-- The hero's luck and the level's, summed: what the cards roll with.
-	panel.luck:SetText("|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%", (luck + LevelBonus(level)) * 100)).."|r")
+	-- The hero's luck and the level's, summed: what the cards roll with. Reborn
+	-- shows the character sheet's Luck alone, the level's part on the card.
+	panel.luck:SetText("|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%",
+		(Reborn() and luck or luck + LevelBonus(level)) * 100)).."|r")
 	SetRibbon(panel.ribbon, Odds(1 + luck + LevelBonus(level)), WIDTH)
 	panel.luck:Show()
 	-- The ribbon of the odds under the bar, when chosen (XP bar tab).

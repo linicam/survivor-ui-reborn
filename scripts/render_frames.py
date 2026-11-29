@@ -2,6 +2,8 @@
 """Draw a frame dump from tests/render_*.lua as a PNG (host render).
 
 Usage: python3 scripts/render_frames.py <dump.json> <output.png> [--title TEXT]
+Backdrops are drawn flat with a one-pixel edge; textures are drawn as their
+vertex color.
 
 Needs Pillow (scripts/requirements-visual.txt). zhCN uses the shipped Noto
 Sans SC; other locales use the shipped Noto Sans in place of the client's
@@ -108,6 +110,11 @@ def draw_text(draw, region, x, y, w, font_path):
     for index, line in enumerate(lines):
         line_width = sum(length(t) for t, _ in line)
         justify = region.get("justify") or "CENTER"
+        # A string of its own width grows from its anchor: the host's
+        # estimated width can be narrower than the drawn glyphs.
+        anchor = region.get("anchor") or ""
+        if not region.get("wrap") and anchor != "CENTER":
+            justify = "LEFT" if anchor.endswith("LEFT") else "RIGHT" if anchor.endswith("RIGHT") else justify
         if justify == "LEFT":
             cx = x
         elif justify == "RIGHT":

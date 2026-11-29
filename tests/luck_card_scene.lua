@@ -4,9 +4,8 @@
 table.getn = table.getn or function(t) return #t end
 math.mod = math.mod or math.fmod
 
-local Frames = dofile("tests/support/frames.lua").Install()
-
 return function(options)
+	local Frames = dofile("tests/support/frames.lua").Install()
 	local words = options.locale == "zhCN" and SurvivorUI_WORDS and SurvivorUI_WORDS.zh or {}
 	SurvivorUI_T = function(text) return words[text] or text end
 	SurvivorUI_TF = function(text, ...)

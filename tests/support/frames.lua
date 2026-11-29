@@ -8,7 +8,8 @@
 -- rendered frame shows the layout logic, not the client's exact metrics.
 -- Unknown methods are accepted and do nothing.
 
-local Frames = { regions = {}, width = 1280, height = 720 }
+-- fontBump raises every font set, for a page that takes no font bump of its own.
+local Frames = { regions = {}, width = 1280, height = 720, fontBump = 0 }
 
 local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
 -- Approximates the client's line advance; the real value depends on the face.
@@ -166,7 +167,7 @@ function methods:SetText(value) self.text = value end
 function methods:SetSpacing(value) self.spacing = value end
 function methods:GetSpacing() return self.spacing or 0 end
 function methods:GetText() return self.text end
-function methods:SetFont(path, size, flags) self.fontPath, self.fontSize, self.fontFlags = path, size, flags; return true end
+function methods:SetFont(path, size, flags) self.fontPath, self.fontSize, self.fontFlags = path, size and size + Frames.fontBump, flags; return true end
 function methods:GetFont() return self.fontPath, self.fontSize, self.fontFlags end
 function methods:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a or 1 } end
 function methods:GetTextColor() local c = self.textColor or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
@@ -300,6 +301,7 @@ function Frames.Dump(root)
 			table.insert(out, { kind = region.kind, layer = region.layer, order = region.order, strata = strata, level = level,
 				x = left - rl, y = rt - top, w = right - left, h = top - bottom,
 				text = region.kind == "FontString" and region.text or nil, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
+				anchor = region.kind == "FontString" and not region.width and #region.points == 1 and region.points[1][1] or nil,
 				color = region.kind == "FontString" and region.textColor or region.color, texture = region.texture,
 				lines = Frames.metrics and region.kind == "FontString" and Layout(region) or nil,
 				lineHeight = Frames.metrics and region.kind == "FontString" and (region.fontSize or 12) * LINE_HEIGHT
@@ -315,6 +317,22 @@ function Frames.Dump(root)
 		return a.order < b.order
 	end)
 	return out
+end
+
+-- A labelled dump of `root` for scripts/render_frames.py, widened to take in
+-- the shown regions of `extra` laid out beside it.
+function Frames.Group(label, root, extra)
+	local left, bottom, right, top = Frames.Rect(root)
+	for _, other in ipairs(extra or {}) do
+		if other:IsShown() then
+			local l, b, r, t = Frames.Rect(other)
+			left, bottom, right, top = math.min(left, l), math.min(bottom, b), math.max(right, r), math.max(top, t)
+		end
+	end
+	local regions = Frames.Dump(root)
+	local rl, _, _, rt = Frames.Rect(root)
+	for _, item in ipairs(regions) do item.x, item.y = item.x + rl - left, item.y + top - rt end
+	return { label = label, w = right - left, h = top - bottom, regions = regions }
 end
 
 local function Encode(value)

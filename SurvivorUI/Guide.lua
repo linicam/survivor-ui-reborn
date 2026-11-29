@@ -7,7 +7,7 @@
 -- SurvivorUI_T, the game's names through SurvivorUI_Native (Locale.lua).
 --
 -- The rules, read in the game's 0.131 exe (game\mod.rs, game\upgrades.rs):
---   Luck: as in XpBar.lua. At m = 1 the weights add up to 100.
+--   Luck: XpBar.lua's SurvivorUI_CardOdds. At m = 1 the weights add up to 100.
 --   A hit = the spell's own number x Damage x Crit Dmg if it crits x the
 --     enemy's bonuses. Inside each, added; from one to the next, multiplied.
 --   Damage adds level, gear, jewelry, talents and the buffs that last a while
@@ -80,7 +80,7 @@ local YELLOW = { 1, 0.85, 0.3 }
 local TEAL = { 0.3, 0.9, 0.85 }
 local ORANGE = { 1, 0.5, 0.15 }
 local GREY = { 0.55, 0.55, 0.55 }
--- Common to Legendary, as CardOdds gives them.
+-- Common to Legendary, as SurvivorUI_CardOdds gives them.
 local RARITIES = {
 	{ "Common", { 0.62, 0.62, 0.62 } },
 	{ "Uncommon", { 0.12, 1, 0 } },
@@ -586,20 +586,6 @@ local function Rule(parent)
 	return rule
 end
 
--- Common to Legendary, 0 to 1, and their weights, for a roll with the given m.
-local function CardOdds(m)
-	local weights = { 60, 25 * m, 10 * m * m, 4 * m * m * m, m * m * m * m }
-	local total = 0
-	for index = 1, 5 do
-		total = total + weights[index]
-	end
-	local odds = {}
-	for index = 1, 5 do
-		odds[index] = weights[index] / total
-	end
-	return odds, weights
-end
-
 local function FlatButton(parent, label, width)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetWidth(width)
@@ -970,7 +956,7 @@ end
 
 -- A card's legendary at a Luck, level 30 and up, as the page writes a share.
 function LADDER.Legendary(luck)
-	local odds = CardOdds(1.3 + luck)
+	local odds = SurvivorUI_CardOdds(30, luck)
 	return string.format("%.0f%%", odds[5] * 100)
 end
 
@@ -1058,7 +1044,7 @@ end
 -- A row's numbers for a Luck, at level 30 and up (m = 1.3 + Luck). A count
 -- shows on its color from 5 cards.
 function LADDER.Fill(row, luck, label)
-	local odds = CardOdds(1.3 + luck)
+	local odds = SurvivorUI_CardOdds(30, luck)
 	local counts = Hundred(odds)
 	row.luck:SetText(label)
 	local done, x = 0, 16 + LADDER.label
@@ -1122,9 +1108,9 @@ local function BuildLuck(page)
 	local luck = Try(page, 8, page.y, 360, SurvivorUI_T("Your Luck"), 0, 3, 0.05, Signed, function(value) try.luck = value end)
 	MyHero(page, 400, page.y + 4)
 	page.y = page.y - 34
-	Tip(page, SurvivorUI_T("|cffffd100Level|r counts as 1% Luck a level, up to 30%. |cffffd100Luck has no cap.|r"))
+	Tip(page, SurvivorUI_T("|cffffd100Level|r adds 1% a level to the roll, up to 30% at level 30, apart from your Luck. |cffffd100Luck has no cap.|r"))
 	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
-		Tip(page, SurvivorUI_T("Reborn 0.8.3: spell cards, rings and trinkets. |cffffd100Amulets|r have a fixed rarity each; a guardian hoard's own luck is not included."))
+		Tip(page, SurvivorUI_T("Reborn 0.8.3: for spell, ring and trinket cards. Amulets have a fixed rarity each, a guardian hoard's own bonus is not included, and permanent gear drops have odds of their own."))
 	else
 		Tip(page, SurvivorUI_T("|cffffd100Amulets|r roll with +50% Luck. |cffffd100A guardian's hoard|r adds +25%."))
 	end

@@ -1,5 +1,7 @@
 -- Reborn Luck odds: the 0.8.3 rarity weights for spell cards, rings and
--- trinkets, and no amulet or hoard odds. Run: lua tests/test_reborn_luck.lua
+-- trinkets, and no amulet or hoard odds, on the XP bar, its Luck card and the
+-- Guide's Luck page, with their layout in enUS and zhCN at a normal and a
+-- larger font. Run: lua tests/test_reborn_luck.lua
 local passed, failed = 0, 0
 local function check(name, condition, detail)
 	if condition then
@@ -15,6 +17,7 @@ local function near(name, got, want)
 end
 
 local Scene = dofile("tests/luck_card_scene.lua")
+local GuideScene = dofile("tests/guide_luck_scene.lua")
 
 -- cards.toml (0.8.3): 60 : 25x : 10x^2 : 4x^3 : x^4, x = 1 + luck + min(level/100, 0.3).
 local function Expected(x)
@@ -72,6 +75,73 @@ check("original card: amulets roll with half again", originalCard.rows[5].cells[
 	== string.format("%.1f%%", Expected(1 + 0.2 + 0.1 + 0.5)[5] * 100))
 check("original card: sources and hoards", originalCard.sourceHead:IsShown() and originalCard.hoard:IsShown())
 check("original card: no Reborn note", not originalCard.reborn:IsShown())
+
+-- The first shown region under `root` outside `box` (default: root), as laid
+-- out; `across` checks the width only.
+local function Outside(frames, root, box, across)
+	local left, bottom, right, top = frames.Rect(box or root)
+	for _, item in ipairs(frames.Dump(root)) do
+		local x, y = left + item.x, top - item.y
+		if x < left - 0.5 or x + item.w > right + 0.5 or not across and (y > top + 0.5 or y - item.h < bottom - 0.5) then
+			return item.text or item.kind
+		end
+	end
+end
+local function Texts(frames, root)
+	local all = {}
+	for _, item in ipairs(frames.Dump(root)) do table.insert(all, item.text or "") end
+	return table.concat(all, "\n")
+end
+
+local REBORN_NOTE = "Reborn 0.8.3: for spell, ring and trinket cards. Amulets have a fixed rarity each, a guardian hoard's own bonus is not included, and permanent gear drops have odds of their own."
+check("reborn bar: the character's Luck alone", scene.panel.luck:GetText() == "|cff59e68cLuck +109%|r", scene.panel.luck:GetText())
+check("reborn card: the level's part named apart", card.title:GetText() == "Luck 109% + level 30% (Lv. 30)", card.title:GetText())
+check("reborn card: the shared scope note", card.reborn:GetText() == REBORN_NOTE)
+check("reborn bar: the side named as the card's column", scene.sides[1].head:GetText() == "SPELLS, RINGS, TRINKETS")
+check("original bar: the hero's and the level's Luck summed", original.panel.luck:GetText() == "|cff59e68cLuck +30%|r",
+	original.panel.luck:GetText())
+
+dofile("SurvivorUI/Locale_zh.lua")
+for _, locale in ipairs({ "enUS", "zhCN" }) do
+	for _, bump in ipairs({ 0, 2 }) do
+		local label = locale .. " +" .. bump
+		local luck = Scene({ reborn = true, locale = locale, bump = bump })
+		luck.Update()
+		luck.HoverBar()
+		check(label .. " card: everything inside the card", not Outside(luck.frames, luck.card), Outside(luck.frames, luck.card))
+		-- The side's title stands a little over its top on purpose.
+		check(label .. " bar: the side's odds as wide as it", not Outside(luck.frames, luck.sides[1], nil, true),
+			Outside(luck.frames, luck.sides[1], nil, true))
+		local cardText = Texts(luck.frames, luck.card) .. Texts(luck.frames, luck.sides[1])
+		local guide = GuideScene({ reborn = true, locale = locale, bump = bump, luck = 1.09 })
+		local frames, page = guide.frames, guide.page
+		check(label .. " guide: the Luck page opens", page and guide.ladder and page:IsShown())
+		check(label .. " guide: the page inside the window", not Outside(frames, guide.window, guide.window), Outside(frames, guide.window))
+		check(label .. " guide: everything inside the page", not Outside(frames, page), Outside(frames, page))
+		check(label .. " guide: the ladder holds its rows", not Outside(frames, guide.ladder), Outside(frames, guide.ladder))
+		check(label .. " guide: the words end above the page's foot", -page.y <= page:GetHeight(), tostring(page.y))
+		local lines = {}
+		for _, region in ipairs(frames.regions) do
+			if region.parent == page and region.kind == "FontString" and region.width and region:IsVisible() then table.insert(lines, region) end
+		end
+		local apart = true
+		for index = 2, table.getn(lines) do
+			local _, bottom = frames.Rect(lines[index - 1])
+			local _, _, _, top = frames.Rect(lines[index])
+			if top > bottom + 0.5 then apart = lines[index].text end
+		end
+		check(label .. " guide: the page's lines do not overlap", apart == true, apart)
+		local guideText = Texts(frames, page)
+		local words = locale == "zhCN" and SurvivorUI_WORDS.zh or {}
+		check(label .. " guide: the card's scope note", string.find(guideText, words[REBORN_NOTE] or REBORN_NOTE, 1, true) ~= nil)
+		check(label .. " guide: the shared odds", string.find(guideText, string.format("%.0f%%",
+			(1 - (1 - SurvivorUI_CardOdds(30, 1.09)[5]) ^ 3) * 100), 1, true) ~= nil)
+		check(label .. " guide: no amulet or hoard odds", not string.find(guideText, "+50%", 1, true) and not string.find(guideText, "+25%", 1, true))
+		if locale == "zhCN" then
+			check(label .. ": amulets are 护符, as the game says", not string.find(guideText .. cardText, "项链", 1, true))
+		end
+	end
+end
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
