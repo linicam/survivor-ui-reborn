@@ -652,8 +652,8 @@ local function BossLine(index)
 end
 
 -- Endless mode's bosses slain: the run's (the game's bk) less those slain as
--- it began, as seen then; after a reload in endless mode, not seen, the
--- zone's bosses stand for those, every one slain for the victory.
+-- it began, as seen then. The original client's victory requires the
+-- scheduled bosses. In Reborn an Endless-only reload has no baseline.
 local endlessFrom                 -- the bosses slain as endless mode began
 local runSeen                     -- the run seen before endless mode
 local campaignBosses, campaignFrozen = {}, nil
@@ -663,6 +663,7 @@ local function EndlessSlain(game)
 		return nil
 	end
 	if not endlessFrom then
+		if not runSeen and SurvivorUI_RebornActive and SurvivorUI_RebornActive() then return nil end
 		endlessFrom = runSeen and Num(game.bk) or Num(game.bt)
 	end
 	return math.max(0, Num(game.bk) - endlessFrom)
@@ -1135,6 +1136,7 @@ local function Draw(game, phase)
 	if lastSeconds and seconds + 3 < lastSeconds then
 		bossSeenUp, bossKilled = {}, {}
 		campaignBosses, campaignFrozen = {}, nil
+		endlessFrom, runSeen = nil, nil
 	end
 	-- Reborn: a new run id means a new run even when the clock does not
 	-- rewind cleanly. The reset watcher fires once per transition
@@ -1143,7 +1145,7 @@ local function Draw(game, phase)
 		resetRegistered = true
 		SurvivorUI_RebornRegisterReset(function()
 			bossSeenUp, bossKilled = {}, {}
-			endlessFrom = nil
+			endlessFrom, runSeen = nil, nil
 			campaignBosses, campaignFrozen = {}, nil
 		end)
 	end
