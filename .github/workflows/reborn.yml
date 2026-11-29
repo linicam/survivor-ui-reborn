@@ -43,6 +43,13 @@ jobs:
           lua tests/test_reborn_progression.lua
           lua tests/test_reborn_gear.lua
           lua tests/test_legacy_gear_retirement.lua
+          lua tests/test_reborn_luck.lua
+
+      - name: Diagnostics helper regressions
+        shell: pwsh
+        run: |
+          ./tests/test_installation_manifest.ps1
+          ./tests/test_large_payload_chunking.ps1
 
       - name: Replay fixtures
         run: |

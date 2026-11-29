@@ -1083,10 +1083,6 @@ end
 
 local function BuildLuck(page)
 	local title = Title(page, SurvivorUI_T("Luck: better cards"))
-	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
-		Para(page, SurvivorUI_T("Reborn rarity probabilities are unavailable."), 1)
-		return
-	end
 	local why = Tinted(page, YELLOW, 0, 0, 18, 18)
 	why:ClearAllPoints()
 	why:SetPoint("LEFT", title, "RIGHT", 8, 0)
@@ -1127,7 +1123,11 @@ local function BuildLuck(page)
 	MyHero(page, 400, page.y + 4)
 	page.y = page.y - 34
 	Tip(page, SurvivorUI_T("|cffffd100Level|r counts as 1% Luck a level, up to 30%. |cffffd100Luck has no cap.|r"))
-	Tip(page, SurvivorUI_T("|cffffd100Amulets|r roll with +50% Luck. |cffffd100A guardian's hoard|r adds +25%."))
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		Tip(page, SurvivorUI_T("Reborn 0.8.3: spell cards, rings and trinkets. |cffffd100Amulets|r have a fixed rarity each; a guardian hoard's own luck is not included."))
+	else
+		Tip(page, SurvivorUI_T("|cffffd100Amulets|r roll with +50% Luck. |cffffd100A guardian's hoard|r adds +25%."))
+	end
 
 	-- The hero's row in its place on the ladder, over a step of the same Luck.
 	local function Place(row, slot)

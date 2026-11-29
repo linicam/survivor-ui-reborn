@@ -210,6 +210,9 @@ end
 -- its own. Rings and trinkets roll as the cards do; amulets with half again
 -- (m + 0.5); the jewelry of a guardian's hoard with 0.25 more, a bought
 -- cache's without (a boss gives no hoard: read again in the 0.143 exe).
+-- Reborn 0.8.3 keeps the same weights for spell cards, rings and trinkets
+-- (its cards.toml), but deals each amulet at its own fixed rarity and does
+-- not publish a hoard's bonus: Reborn shows the first column only.
 
 local RARITIES = {
 	{ name = "Common", color = { 0.62, 0.62, 0.62 } },
@@ -239,8 +242,11 @@ end
 
 -- For others (the odds of a spell card now): Common to Legendary, 0 to 1.
 function SurvivorUI_CardOdds(level, luck)
-	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then return nil end
 	return Odds(1 + luck + LevelBonus(level))
+end
+
+local function Reborn()
+	return SurvivorUI_RebornActive and SurvivorUI_RebornActive() or false
 end
 
 local function Luck()
@@ -424,6 +430,8 @@ card.hoard = CardText(9, WARNING[1], WARNING[2], WARNING[3])
 card.hoard:SetPoint("TOPLEFT", card.jewelry, "BOTTOMLEFT", 0, -8)
 card.hoard:SetWidth(CARD_WIDTH - 20)
 card.hoard:SetText(SurvivorUI_T("Guardian hoards: |cff59e68c+25%|r native luck on their jewelry."))
+card.reborn = CardText(9, 0.6, 0.6, 0.6)
+card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: amulets have a fixed rarity each, and a guardian hoard's own luck is not included."))
 
 local function Percent(value)
 	return string.format("%.1f%%", value * 100)
@@ -520,9 +528,12 @@ local function FillSides(luck, level)
 	local m = 1 + luck + LevelBonus(level)
 	local look = Settings().xpBarOddsLook
 	local barred = look == "fill" or look == "tag"
-	for index = 1, 2 do
+	local columns = Reborn() and 1 or 2
+	sides[2]:Hide()
+	for index = 1, columns do
 		-- The title over the bars' middle, or at the numbers' side.
 		local head, justify = sides[index].head, sides[index].justify
+		head:SetText(SurvivorUI_T(columns == 1 and COLUMNS[1].head or SIDE_HEADS[index]))
 		head:ClearAllPoints()
 		if barred then
 			head:SetJustifyH("CENTER")
@@ -566,38 +577,19 @@ end
 
 local function FillCard(only)
 	card.only = only
-	local width = only and SINGLE_WIDTH or CARD_WIDTH
-	card:SetWidth(width)
-	card.cap:SetWidth(width - 20)
+	local reborn = Reborn()
+	if reborn then only = 1 end
 	local luck, estimate = Luck() or 0, SurvivorUI_XpEstimate()
 	local level = estimate and estimate.lvl or tonumber(AZS_RUN and AZS_RUN.lvl) or 1
 	local m = 1 + luck + LevelBonus(level)
-	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
-		card:SetWidth(SINGLE_WIDTH)
-		card.cap:SetWidth(SINGLE_WIDTH - 20)
-		card.title:SetText(SurvivorUI_TF("Luck {1}", string.format("%+.0f%%", luck * 100)))
-		card.cap:SetText(SurvivorUI_T("Reborn rarity probabilities are unavailable."))
-		for _, head in ipairs(card.heads) do head:Hide() end
-		for _, row in ipairs(card.rows) do
-			row.name:Hide()
-			for _, cell in ipairs(row.cells) do cell.track:Hide(); cell.bar:Hide(); cell.text:Hide() end
-		end
-		for _, source in ipairs(card.sources) do
-			source:Hide()
-			if source.value then source.value:Hide() end
-		end
-		card.three:Hide()
-		card.amulets:Hide()
-		card.sourceHead:Hide()
-		card.jewelry:Hide()
-		card.hoard:Hide()
-		card:SetHeight(25 + card.title:GetHeight() + card.cap:GetHeight())
-		return
-	end
 	-- The luck the cards roll with: the hero's, and the level's (1% a level,
 	-- 30% at most).
 	card.title:SetText(SurvivorUI_TF("Luck: {1} + {2} (from Lv. {3})", string.format("%.0f%%", luck * 100),
 		string.format("%.0f%%", LevelBonus(level) * 100), level))
+	-- Wide enough for the title at a larger font or in a longer language.
+	local width = math.max(only and SINGLE_WIDTH or CARD_WIDTH, math.ceil(card.title:GetStringWidth()) + 20)
+	card:SetWidth(width)
+	card.cap:SetWidth(width - 20)
 	local rowTop = math.min(ROW_TOP, -(9 + card.title:GetHeight() + 3 + card.cap:GetHeight() + 20))
 	for rarity = 1, 5 do
 		card.rows[rarity].name:SetPoint("LEFT", card, "TOPLEFT", 10, rowTop - (rarity - 1) * ROW_STEP - 7)
@@ -646,8 +638,14 @@ local function FillCard(only)
 	end
 	Shown(card.jewelry, whole)
 	Shown(card.hoard, whole)
+	card.reborn:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
+	card.reborn:SetWidth(width - 20)
+	Shown(card.reborn, reborn)
 	-- A wrapped text is as tall as its lines, as in the confirm box.
 	local height = -under + note:GetHeight() + 10
+	if reborn then
+		height = height + 6 + card.reborn:GetHeight()
+	end
 	if whole then
 		height = height - 2 + 8 + card.sourceHead:GetHeight()
 		for index = 1, table.getn(card.sources) do
@@ -699,19 +697,6 @@ end
 -- (a game before AZS_STATS) or switched off (XP bar tab).
 local function FillLuck(level)
 	local luck = Luck()
-	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
-		for _, side in ipairs(sides) do side:Hide() end
-		panel.ribbon:Hide()
-		Shown(panel.luck, luck and LuckOn())
-		Shown(hover, luck and LuckOn())
-		if luck and LuckOn() then
-			panel.luck:SetText("|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%", luck * 100)).."|r")
-			if card:IsShown() then FillCard() end
-		else
-			card:Hide()
-		end
-		return
-	end
 	FillSides(luck, level)
 	if not (luck and LuckOn()) then
 		panel.luck:Hide()

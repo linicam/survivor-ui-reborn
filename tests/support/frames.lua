@@ -1,0 +1,235 @@
+-- A host stand-in for the client's frame API with enough geometry to lay out
+-- and inspect a window: anchors, sizes, visibility, text and colors. Text is
+-- measured approximately (Latin 0.55 em, CJK 1 em, 1.25 em lines), so a
+-- rendered frame shows the layout logic, not the client's exact glyph metrics.
+-- Unknown methods are accepted and do nothing.
+
+local Frames = { regions = {}, width = 1280, height = 720 }
+
+local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
+
+local function Plain(text)
+	text = string.gsub(tostring(text or ""), "|c%x%x%x%x%x%x%x%x", "")
+	return (string.gsub(text, "|r", ""))
+end
+
+local function LineWidth(text, size)
+	local width = 0
+	for char in string.gmatch(text, "[\1-\127\194-\244][\128-\191]*") do
+		width = width + (string.len(char) >= 3 and size or size * 0.55)
+	end
+	return width
+end
+
+local function WrappedLines(region)
+	local size = region.fontSize or 12
+	local lines = 0
+	for line in string.gmatch(Plain(region.text) .. "\n", "([^\n]*)\n") do
+		local width = LineWidth(line, size)
+		if region.width and region.width > 0 and width > region.width then
+			lines = lines + math.ceil(width / region.width)
+		else
+			lines = lines + 1
+		end
+	end
+	return lines
+end
+
+local methods = {}
+local function Noop() end
+
+function methods:Show() self.shown = true end
+function methods:Hide() self.shown = false end
+function methods:IsShown() return self.shown end
+function methods:IsVisible()
+	local node = self
+	while node do
+		if not node.shown then return false end
+		node = node.parent
+	end
+	return true
+end
+function methods:SetWidth(value) self.width = value end
+function methods:SetHeight(value) self.height = value end
+function methods:SetSize(width, height) self.width, self.height = width, height end
+function methods:GetWidth()
+	if self.width then return self.width end
+	if self.kind == "FontString" then return self:GetStringWidth() end
+	local left, _, right = Frames.Rect(self)
+	return left and right - left or 0
+end
+function methods:GetHeight()
+	if self.kind == "FontString" and not self.height then
+		if Plain(self.text) == "" then return 0 end
+		return WrappedLines(self) * (self.fontSize or 12) * 1.25
+	end
+	if self.height then return self.height end
+	local _, bottom, _, top = Frames.Rect(self)
+	return bottom and top - bottom or 0
+end
+function methods:GetStringWidth()
+	local widest = 0
+	for line in string.gmatch(Plain(self.text) .. "\n", "([^\n]*)\n") do
+		widest = math.max(widest, LineWidth(line, self.fontSize or 12))
+	end
+	return widest
+end
+function methods:GetStringHeight() return self:GetHeight() end
+function methods:SetText(value) self.text = value end
+function methods:GetText() return self.text end
+function methods:SetFont(path, size, flags) self.fontPath, self.fontSize, self.fontFlags = path, size, flags; return true end
+function methods:GetFont() return self.fontPath, self.fontSize, self.fontFlags end
+function methods:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a or 1 } end
+function methods:GetTextColor() local c = self.textColor or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
+function methods:SetJustifyH(value) self.justifyH = value end
+function methods:GetJustifyH() return self.justifyH or "CENTER" end
+function methods:SetTexture(path) self.texture = path end
+function methods:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+function methods:SetAlpha(value) self.alpha = value end
+function methods:GetAlpha() return self.alpha or 1 end
+function methods:ClearAllPoints() self.points = {} end
+function methods:SetPoint(point, relative, relativePoint, x, y)
+	if type(relative) == "number" then
+		relative, relativePoint, x, y = nil, nil, relative, relativePoint
+	elseif type(relativePoint) == "number" then
+		relativePoint, x, y = nil, relativePoint, x
+	end
+	if type(relative) == "string" then relative = _G[relative] end
+	table.insert(self.points, { point, relative or self.parent or Frames.UIParent, relativePoint or point, x or 0, y or 0 })
+end
+function methods:SetAllPoints(relative)
+	relative = relative or self.parent
+	self.points = {}
+	self:SetPoint("TOPLEFT", relative, "TOPLEFT", 0, 0)
+	self:SetPoint("BOTTOMRIGHT", relative, "BOTTOMRIGHT", 0, 0)
+end
+function methods:GetNumPoints() return #self.points end
+function methods:GetPoint(index) local p = self.points[index or 1]; if p then return p[1], p[2], p[3], p[4], p[5] end end
+function methods:SetScript(event, handler) self.scripts[event] = handler end
+function methods:GetScript(event) return self.scripts[event] end
+function methods:HookScript(event, after)
+	local before = self.scripts[event]
+	self.scripts[event] = function(...) if before then before(...) end; after(...) end
+end
+function methods:GetParent() return self.parent end
+function methods:GetName() return self.name end
+function methods:GetEffectiveScale() return 1 end
+function methods:GetScale() return 1 end
+function methods:GetFrameLevel() return self.level or 1 end
+function methods:SetFrameLevel(value) self.level = value end
+function methods:SetBackdrop(backdrop) self.backdrop = backdrop end
+function methods:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a or 1 } end
+function methods:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a or 1 } end
+function methods:SetStatusBarColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+function methods:SetMinMaxValues(low, high) self.range = { low, high } end
+function methods:SetValue(value) self.value = value end
+function methods:GetBottom() local _, bottom = Frames.Rect(self); return bottom end
+function methods:GetTop() local _, _, _, top = Frames.Rect(self); return top end
+function methods:GetLeft() return (Frames.Rect(self)) end
+function methods:GetRight() local _, _, right = Frames.Rect(self); return right end
+
+local function NewRegion(kind, parent, name, layer)
+	local region = setmetatable({ kind = kind, parent = parent, name = name, layer = LAYERS[layer or "ARTWORK"] or 3,
+		shown = true, points = {}, scripts = {}, order = #Frames.regions + 1 }, {
+		__index = function(_, key)
+			if methods[key] then return methods[key] end
+			if type(key) == "string" and string.find(key, "^%u") then return Noop end
+		end,
+	})
+	table.insert(Frames.regions, region)
+	if name then _G[name] = region end
+	return region
+end
+
+function methods:CreateFontString(name, layer) return NewRegion("FontString", self, name, layer) end
+function methods:CreateTexture(name, layer) return NewRegion("Texture", self, name, layer) end
+
+function Frames.CreateFrame(kind, name, parent)
+	return NewRegion(kind or "Frame", parent, name, "BACKGROUND")
+end
+
+Frames.UIParent = NewRegion("Frame", nil, "UIParent")
+Frames.UIParent.root = true
+
+-- Left, bottom, right, top in UIParent units (y up), or nil when unanchored.
+function Frames.Rect(region, depth)
+	if region.root then return 0, 0, Frames.width, Frames.height end
+	depth = (depth or 0) + 1
+	if depth > 40 or #region.points == 0 then return nil end
+	local left, right, top, bottom, centerX, centerY
+	for _, p in ipairs(region.points) do
+		local rl, rb, rr, rt = Frames.Rect(p[2], depth)
+		if not rl then return nil end
+		local ax = string.find(p[3], "LEFT") and rl or string.find(p[3], "RIGHT") and rr or (rl + rr) / 2
+		local ay = string.find(p[3], "TOP") and rt or string.find(p[3], "BOTTOM") and rb or (rb + rt) / 2
+		ax, ay = ax + p[4], ay + p[5]
+		if string.find(p[1], "LEFT") then left = ax elseif string.find(p[1], "RIGHT") then right = ax else centerX = ax end
+		if string.find(p[1], "TOP") then top = ay elseif string.find(p[1], "BOTTOM") then bottom = ay else centerY = ay end
+	end
+	local width = (left and right) and right - left or region.width or (region.kind == "FontString" and region:GetStringWidth()) or 0
+	local height = (top and bottom) and top - bottom or region.height or (region.kind == "FontString" and region:GetHeight()) or 0
+	if not left then left = right and right - width or (centerX or 0) - width / 2 end
+	if not right then right = left + width end
+	if not bottom then bottom = top and top - height or (centerY or 0) - height / 2 end
+	if not top then top = bottom + height end
+	return left, bottom, right, top
+end
+
+-- Every visible, anchored region inside `root`, in draw order, with its
+-- rectangle relative to the root's top-left corner (y down).
+function Frames.Dump(root)
+	local rl, _, _, rt = Frames.Rect(root)
+	local out = {}
+	for _, region in ipairs(Frames.regions) do
+		local node, inside = region, false
+		while node do
+			if node == root then inside = true end
+			node = node.parent
+		end
+		local left, bottom, right, top = Frames.Rect(region)
+		if inside and left and region:IsVisible() and (region.kind ~= "FontString" or Plain(region.text) ~= "") then
+			table.insert(out, { kind = region.kind, layer = region.layer, order = region.order,
+				x = left - rl, y = rt - top, w = right - left, h = top - bottom,
+				text = region.text, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
+				color = region.kind == "FontString" and region.textColor or region.color, texture = region.texture })
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.layer ~= b.layer then return a.layer < b.layer end
+		return a.order < b.order
+	end)
+	return out
+end
+
+local function Encode(value)
+	local kind = type(value)
+	if kind == "table" then
+		if value[1] ~= nil or next(value) == nil then
+			local parts = {}
+			for _, item in ipairs(value) do table.insert(parts, Encode(item)) end
+			return "[" .. table.concat(parts, ",") .. "]"
+		end
+		local keys = {}
+		for key in pairs(value) do table.insert(keys, key) end
+		table.sort(keys)
+		local parts = {}
+		for _, key in ipairs(keys) do table.insert(parts, string.format("%q:%s", key, Encode(value[key]))) end
+		return "{" .. table.concat(parts, ",") .. "}"
+	elseif kind == "string" then
+		return '"' .. string.gsub(value, '[%c"\\]', function(c) return string.format("\\u%04x", string.byte(c)) end) .. '"'
+	elseif kind == "number" then
+		return string.format("%.3f", value)
+	elseif kind == "boolean" then
+		return tostring(value)
+	end
+	return "null"
+end
+Frames.Encode = Encode
+
+function Frames.Install()
+	_G.CreateFrame = Frames.CreateFrame
+	_G.UIParent = Frames.UIParent
+	return Frames
+end
+
+return Frames
