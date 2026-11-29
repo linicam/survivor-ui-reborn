@@ -8,6 +8,7 @@ math.mod = math.mod or math.fmod
 
 return function(options)
 	local Frames = dofile("tests/support/frames.lua").Install()
+	Frames.UseFontMetrics(options.locale)
 	Frames.fontBump = options.bump or 0
 	local words = options.locale == "zhCN" and SurvivorUI_WORDS and SurvivorUI_WORDS.zh or nil
 	SurvivorUI_T = function(text) return words and words[text] or text end

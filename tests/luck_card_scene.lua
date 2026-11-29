@@ -6,6 +6,7 @@ math.mod = math.mod or math.fmod
 
 return function(options)
 	local Frames = dofile("tests/support/frames.lua").Install()
+	Frames.UseFontMetrics(options.locale)
 	local words = options.locale == "zhCN" and SurvivorUI_WORDS and SurvivorUI_WORDS.zh or {}
 	SurvivorUI_T = function(text) return words[text] or text end
 	SurvivorUI_TF = function(text, ...)
