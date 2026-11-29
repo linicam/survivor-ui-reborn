@@ -93,11 +93,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("jewelry-upgrades")
 		local ring = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(ring, zh and "伤害 +10.3%" or "Damage +10.3%"), locale .. ": ring growth shows the selected delta")
-		Check(Find(ring, zh and "本件累计 184.3% → 194.6%" or "Item total 184.3% → 194.6%"), locale .. ": item total labelled")
+		Check(Find(ring, zh and "首饰累计 184.3% → 194.6%" or "Jewelry total 184.3% → 194.6%"), locale .. ": growth total is the worn-jewelry total")
 		Check(Find(ring, "251% → 261.3%") and Find(ring, "+2.93%"), locale .. ": character sheet and relative gain")
 		Check(Find(ring, zh and "强化你佩戴的戒指" or "Improves your worn ring"), locale .. ": growth note as subtitle")
 		local trinket = scene.frames.Dump(scene.native.buttons[2])
-		Check(Find(trinket, zh and "首饰合计 42.3% → 57%" or "Jewelry total 42.3% → 57%"), locale .. ": acquisition total is the jewelry aggregate")
+		Check(Find(trinket, zh and "首饰累计 42.3% → 57%" or "Jewelry total 42.3% → 57%"), locale .. ": acquisition total is the jewelry aggregate")
 		Check(Find(trinket, "1/2") and not Find(trinket, "1 2"), locale .. ": occupancy uses a slash")
 		Check(not Find(trinket, zh and "冷却时间" or "Cooldown -14.7%"), locale .. ": duplicate native line removed")
 
@@ -112,7 +112,28 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(remake and remake.size <= 13 + bump, locale .. ": replacing amulet lines are effects, not selected deltas")
 		local empower = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(empower, zh and "冷却缩减 +6%" or "Cooldown reduction +6%"), locale .. ": empower shows the delta, not the next-rank total")
-		Check(not Find(empower, "18%" .. (zh and "" or "")) or Find(empower, "12% → 18%"), locale .. ": next-rank total only as item total")
+		Check(Find(empower, zh and "首饰累计 12% → 18%" or "Jewelry total 12% → 18%"), locale .. ": empower total is the worn-jewelry total")
+
+		scene.Show("jewelry-upgrades")
+		local replacing = scene.frames.Dump(scene.native.buttons[3])
+		local lost = Find(replacing, zh and "移动速度 −8%" or "Movement speed −8%")
+		local gained = Find(replacing, zh and "伤害 +16%" or "Damage +16%")
+		Check(lost and gained and lost.size < gained.size and lost.color[1] > lost.color[2], locale .. ": replacement losses are shown, smaller and in warning color")
+		Check(Find(replacing, zh and "暴击几率 +4%" or "Critical chance +4%").size < gained.size, locale .. ": replaced amulet's own line is an effect")
+
+		scene.Show("recorded-wire")
+		local kelp = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(kelp, zh and "等级 1 → 2" or "Rank 1 → 2") and not Find(kelp, zh and "首饰累计 1 → 2" or "Jewelry total 1 → 2"), locale .. ": empower rank is identity, not a row")
+		Check(Find(kelp, zh and "幸运 +18%" or "Luck +18%") and Find(kelp, zh and "首饰累计 78.1% → 96.1%" or "Jewelry total 78.1% → 96.1%"), locale .. ": empower delta and worn total")
+		Check(Find(kelp, zh and "强化你佩戴的护符" or "Empowers your worn amulet"), locale .. ": empower note stays at the foot")
+		local mark = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(mark, zh and "幸运 +2.2%" or "Luck +2.2%") and Find(mark, "115.1% → 117.3%"), locale .. ": aggregate growth")
+		local storm = scene.frames.Dump(scene.native.buttons[3])
+		local remake = Find(storm, zh and "重塑：灼热之痛, 目标 +4, 伤害 +20%, 30%几率再次攻击" or "Remakes: Searing Pain, Targets +4, Damage +20%, 30% chance to strike again")
+		Check(remake and remake.size <= 13 + bump, locale .. ": a remade spell's lines stay one effect in native order")
+		local talisman = scene.frames.Dump(scene.native.buttons[4])
+		Check(Find(talisman, zh and "冷却缩减 +16.3%" or "Cooldown reduction +16.3%") and not Find(talisman, "16.4"), locale .. ": a rounded duplicate line is matched")
+		Check(Find(talisman, zh and "距上限 11.4" or "11.4 pp to cap"), locale .. ": the card value hint stays visible")
 
 		scene.Show("jewelry-critical")
 		local capped = scene.frames.Dump(scene.native.buttons[2])
@@ -171,6 +192,18 @@ if root and root ~= "" then
 			Check(tonumber(values[index]) == stand[key], "stand-in " .. key .. " matches native " .. tostring(values[index]))
 		end
 	end
+	local fonts = {
+		{ "AzFont%(number, (%d+),", "number" }, { "AzFont%(rarity, (%d+),", "rarity" }, { "AzFont%(sub, (%d+),", "sub" },
+		{ "AzFont%(detail, (%d+), GameFontHighlight%);%s+detail:SetTextColor", "detail" },
+		{ "AzFont%(text, (%d+), GameFontHighlight%);%s+text:SetTextColor%(1, 1, 1%)", "label" },
+		{ "AzFont%(note, (%d+),", "note" }, { "AzFont%(text, (%d+), GameFontNormal%)", "banish" },
+	}
+	for _, entry in ipairs(fonts) do
+		local size = tonumber(string.match(source, entry[1]))
+		Check(size == stand.FONTS[entry[2]], "stand-in " .. entry[2] .. " font matches native " .. tostring(size))
+	end
+	local inset = tonumber(string.match(source, "b%.banish:SetWidth%(CARD_W %- (%d+)%)"))
+	Check(inset == stand.BANISH_INSET, "stand-in Banish width matches native " .. tostring(inset))
 	print("Checked the stand-in against " .. root .. "/Cards.lua")
 end
 

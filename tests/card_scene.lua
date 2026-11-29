@@ -44,7 +44,11 @@ return function(options)
 
 	local native = dofile("tests/support/native_cards.lua")(Frames, locale)
 	GameTooltip = dofile("tests/support/tooltip.lua")()
-	local forecasts = {}
+	local forecasts, hints = {}, {}
+	SurvivorUI_RebornAnalysis = {
+		WantsCardHints = function() return next(hints) ~= nil end,
+		CardText = function(slot) return hints[slot] end,
+	}
 	SurvivorUI_RebornDamage = { Preview = function(hand, offer)
 		for slot, card in ipairs(hand.cards) do
 			if card == offer then return forecasts[slot] end
@@ -63,7 +67,7 @@ return function(options)
 		GameTooltip:Hide()
 		GameTooltip.owner = nil
 		AZS_GEAR = spec.gear or {}
-		forecasts = spec.forecasts or {}
+		forecasts, hints = spec.forecasts or {}, spec.hints or {}
 		native.Fill(spec.hand)
 		if spec.shift then native.ShowCompare(true) end
 		if spec.hover then

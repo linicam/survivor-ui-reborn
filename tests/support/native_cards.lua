@@ -253,7 +253,6 @@ return function(Frames, locale)
 			end
 			local rgb = Native.RARITY_RGB[c and c.rarity or 0] or Native.RARITY_RGB[0]
 			b.rarityText:SetTextColor(rgb[1], rgb[2], rgb[3])
-			b.art:Show()
 			if c and not jewel then b.crystalGlow:Show() else b.crystalGlow:Hide() end
 			if c then
 				b.icon:SetTexture("Interface\\Icons\\" .. (c.icon or "INV_Misc_QuestionMark"))

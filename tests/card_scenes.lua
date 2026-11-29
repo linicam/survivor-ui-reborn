@@ -79,7 +79,8 @@ return function(locale)
 				note = T("Takes a trinket slot · 1 2", "占用一个饰品栏位 · 1 2") },
 			{ mode = "amulet", slot = "amulet", rarity = 1, name = T("Prestor's Talisman of Connivance", "普瑞斯托的诡计护符"),
 				icon = "INV_Jewelry_Necklace_17", effect = T("Damage +16%, Critical chance +4%", "伤害+16%, 暴击几率+4%"),
-				detail = damage .. "=73.9%=89.9%=+", note = T("You can only wear one amulet", "你一次只能佩戴一个护符") },
+				detail = damage .. "=73.9%=89.9%=+^" .. cooldown .. "=54.3%=42.3%=-^" .. T("Movement speed", "移动速度") .. "=8%=0%=-",
+				note = T("Replaces Amulet of the Moon for good", "永久替换：暗月护符") },
 		} },
 		forecasts = { { unit = "direct", gain = 2.93, stat = "dmg", statBefore = 251, statAfter = 261.3 } },
 	})
@@ -153,6 +154,34 @@ return function(locale)
 			{ unit = "demon", before = 1234567, after = 2037036 },
 			{ unit = "projectile", before = 1876543210, after = 3096296296 },
 		},
+	})
+	-- Wire shapes from Sessions 033 and 037: an empower that starts with the
+	-- amulet's rank, a growth whose total includes the amulet, a remade spell
+	-- with no amulet worn, and a rounded cooldown line with the card value hint.
+	Scene({
+		name = "recorded-wire", label = T("Recorded wire shapes", "录制数据形状"), closeups = { 1, 2, 3, 4 },
+		gear = {
+			{ slot = "trinket", name = T("Mark of the Chosen", "天选者印记"), rarity = 2, text = T("Luck +67.1%", "幸运+67.1%") },
+			{ slot = "ring", name = T("Quick Strike Ring", "迅击之戒"), rarity = 0, text = T("Cooldown -27.2%", "冷却时间-27.2%") },
+		},
+		hand = { kind = "jewel", bn = 1, cards = {
+			{ mode = "empower", slot = "amulet", rarity = 0, name = T("Pristine Enchanted South Seas Kelp", "原始的附魔南海海藻"),
+				icon = "INV_Misc_Herb_Seaweed", effect = T("Luck +48%, Gold +40%", "幸运+48%, 金币+40%"),
+				detail = T("Rank", "等级") .. "=1=2=+^" .. T("Gold", "金币") .. "=25%=40%=+^" .. T("Luck", "幸运") .. "=78.1%=96.1%=+",
+				note = T("Empowers your worn amulet", "强化你佩戴的护符") },
+			{ mode = "grow", slot = "trinket", rarity = 2, name = T("Mark of the Chosen", "天选者印记"), icon = "INV_Jewelry_Talisman_08",
+				effect = T("Luck +2.2%", "幸运+2.2%"), detail = T("Luck", "幸运") .. "=115.1%=117.3%=+",
+				note = T("Improves your worn trinket", "强化你佩戴的饰品") },
+			{ mode = "amulet", slot = "amulet", rarity = 4, name = T("Stormcaller's Talisman: Searing Pain", "风暴召唤者护符: 灼热之痛"),
+				icon = "INV_Jewelry_Necklace_AhnQiraj_02",
+				effect = T("Remakes: Searing Pain, Targets +4, Damage +20%, 30% chance to strike again",
+					"重塑：灼热之痛, 目标+4, 伤害+20%, 30%几率再次攻击"),
+				note = T("You can only wear one amulet", "你一次只能佩戴一个护符") },
+			{ mode = "new", slot = "trinket", rarity = 1, name = T("Talisman of Ephemeral Power", "短暂能量护符"), icon = "INV_Misc_StoneTablet_11",
+				effect = T("Cooldown -16.4%", "冷却时间-16.4%"), detail = cooldown .. "=42.3%=58.6%=+",
+				note = T("Takes a trinket slot · 1 2", "占用一个饰品栏位 · 1 2") },
+		} },
+		hints = { [4] = T("Cooldown reduction preview +16.3 pp · 11.4 pp to cap", "冷却缩减预览 +16.3 个百分点 · 距上限 11.4 个百分点") },
 	})
 	Scene({
 		name = "shift-compare", label = T("Shift comparison with hover", "按住 Shift 比较并悬停"), base = "jewelry-upgrades",

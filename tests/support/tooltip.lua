@@ -59,7 +59,7 @@ return function()
 		self:SetHeight(y + PAD - 3)
 		self:ClearAllPoints()
 		if self.anchor == "ANCHOR_RIGHT" and self.owner then
-			self:SetPoint("TOPLEFT", self.owner, "TOPRIGHT", 4, 0)
+			self:SetPoint("BOTTOMLEFT", self.owner, "TOPRIGHT", 0, 0)
 		else
 			self:SetPoint("BOTTOM", self.owner or UIParent, "TOP", 0, 4)
 		end
