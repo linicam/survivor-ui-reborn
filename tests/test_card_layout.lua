@@ -207,7 +207,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local effective = Find(meta, zh and "有效冷却" or "Effective cooldown")
 		Check(cdRow and effective and effective.y > cdRow.y and Find(meta, zh and "24.9 → 21.6 秒" or "24.9 → 21.6 s"),
 			locale .. ": the effective cooldown sits under the cooldown change")
-		Check(Find(meta, zh and "有效覆盖率" or "Effective coverage") and Find(meta, "48.2% → 55.6%"), locale .. ": coverage under the cooldown change")
+		Check(Find(meta, zh and "连续战斗覆盖率" or "Coverage in continuous play") and Find(meta, "48.2% → 55.6%"), locale .. ": coverage under the cooldown change")
 		Check(Find(meta, zh and "理论施放频率" or "Theoretical cast rate") and Find(meta, "+15%") and not Find(meta, "15.28"),
 			locale .. ": theoretical cast rate in whole percents")
 		scene.native.buttons[1].scripts.OnEnter(scene.native.buttons[1])
@@ -217,7 +217,9 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("growth-jewelry")
 		local quick = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(quick, zh and "人物冷却缩减" or "Hero cooldown reduction") and Find(quick, "40% → 48.3%")
-			and Find(quick, "+16%"), locale .. ": cooldown jewelry shows the hero's reduction and cast rate")
+			and Find(quick, "+16%") and Find(quick, zh and "施放频率最多提升" or "Cast rate, up to"),
+			locale .. ": cooldown jewelry shows the hero's reduction and an upper-bound cast rate")
+		Check(not Find(quick, zh and "理论施放频率" or "Theoretical cast rate"), locale .. ": a character-wide rate is not presented as every spell's")
 		local insignia = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(insignia, zh and "每颗经验球经验" or "Experience per orb") and Find(insignia, "+7.12%"), locale .. ": experience per orb")
 

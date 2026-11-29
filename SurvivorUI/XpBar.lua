@@ -548,7 +548,7 @@ card.outlookValues = CardText(9, 1.00, 0.82, 0.00)
 card.outlookValues:SetJustifyH("RIGHT")
 card.outlookNote = CardText(8, 0.6, 0.6, 0.6)
 card.reborn = CardText(9, 0.6, 0.6, 0.6)
-card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: spell, ring and trinket cards. Amulets have fixed rarities, and a guardian hoard's bonus is not included. Luck's effect on permanent gear drops is not established."))
+card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: upgrade, ring and trinket cards; new spells roll one rarity lower. Amulets have fixed rarities; a hoard's bonus is excluded. Luck's effect on gear drops is not established."))
 
 local function Percent(value)
 	return string.format("%.1f%%", value * 100)
@@ -844,7 +844,8 @@ local function FillLuck(level)
 	local odds = Odds(1 + luck + LevelBonus(level))
 	local text = "|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%",
 		(Reborn() and luck or luck + LevelBonus(level)) * 100)).."|r"
-	if Reborn() then
+	-- The side odds already show the Legendary chance; the center repeats it only without them.
+	if Reborn() and not SidesOn() then
 		local legendary = "|cffff8000"..SurvivorUI_TF("Legendary {1}", Percent(odds[5])).."|r"
 		panel.luck:SetText(text.."  "..legendary)
 		-- Centered between the level and the share: the Legendary chance alone

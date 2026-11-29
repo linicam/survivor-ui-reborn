@@ -1128,7 +1128,7 @@ local function BuildLuck(page)
 		-- Room for the widest numbers the slider gives.
 		page.outlook = Words(page, 0, page.y, PAGE_WIDTH, Outlook(3), SMALL + 1)
 		page.y = page.y - page.outlook:GetHeight() - 6
-		Tip(page, SurvivorUI_T("Reborn 0.8.3: spell, ring and trinket cards. Amulets have fixed rarities, and a guardian hoard's bonus is not included. Luck's effect on permanent gear drops is not established."))
+		Tip(page, SurvivorUI_T("Reborn 0.8.3: upgrade, ring and trinket cards; new spells roll one rarity lower. Amulets have fixed rarities; a hoard's bonus is excluded. Luck's effect on gear drops is not established."))
 	else
 		Tip(page, SurvivorUI_T("|cffffd100Amulets|r roll with +50% Luck. |cffffd100A guardian's hoard|r adds +25%."))
 	end

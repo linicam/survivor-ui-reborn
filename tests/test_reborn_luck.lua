@@ -93,9 +93,10 @@ local function Texts(frames, root)
 	return table.concat(all, "\n")
 end
 
-local REBORN_NOTE = "Reborn 0.8.3: spell, ring and trinket cards. Amulets have fixed rarities, and a guardian hoard's bonus is not included. Luck's effect on permanent gear drops is not established."
-check("reborn bar: the character's Luck and a card's Legendary chance", scene.panel.luck:GetText()
-	== "|cff59e68cLuck +109%|r  |cffff8000Legendary 12.4%|r", scene.panel.luck:GetText())
+local REBORN_NOTE = "Reborn 0.8.3: upgrade, ring and trinket cards; new spells roll one rarity lower. Amulets have fixed rarities; a hoard's bonus is excluded. Luck's effect on gear drops is not established."
+check("reborn bar: the side odds carry the Legendary chance, so the center shows the character's Luck alone",
+	scene.panel.luck:GetText() == "|cff59e68cLuck +109%|r", scene.panel.luck:GetText())
+
 check("reborn card: the level's part named apart", card.title:GetText() == "Luck 109% + level 30% (Lv. 30)", card.title:GetText())
 check("reborn card: the shared scope note", card.reborn:GetText() == REBORN_NOTE)
 check("reborn bar: the side named as the card's column", scene.sides[1].head:GetText() == "SPELLS, RINGS, TRINKETS")
@@ -287,8 +288,14 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			check(label .. " bar, " .. stored .. " stored: the Luck line clear of the level and the share",
 				not Overlap(bar.frames, panel.luck, panel.level) and not Overlap(bar.frames, panel.luck, panel.amount),
 				panel.luck:GetText() .. " | " .. panel.level:GetText())
-			check(label .. " bar, " .. stored .. " stored: a card's Legendary chance shown",
-				string.find(panel.luck:GetText(), "12.4%", 1, true) ~= nil)
+			check(label .. " bar, " .. stored .. " stored: the Legendary chance shown once, in the side odds",
+				string.find(Texts(bar.frames, bar.sides[1]), "12.4%", 1, true) ~= nil
+					and string.find(panel.luck:GetText(), "12.4%", 1, true) == nil)
+			SurvivorUIDB.xpBarOddsSide = false
+			bar.Update()
+			check(label .. " bar, " .. stored .. " stored: without side odds the center shows the Legendary chance",
+				string.find(panel.luck:GetText(), "12.4%", 1, true) ~= nil
+					and not Overlap(bar.frames, panel.luck, panel.level) and not Overlap(bar.frames, panel.luck, panel.amount))
 		end
 		SurvivorUI_StoredLevels = nil
 		local luck = Scene({ reborn = true, locale = locale, bump = bump })

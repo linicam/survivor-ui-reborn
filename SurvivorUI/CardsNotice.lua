@@ -60,7 +60,7 @@ local capLabels = {
 	unknown_excess = "At cap {1}%: raw excess unknown",
 	item_growth_no_gain = "Hero at cap {1}%: jewelry growth only",
 }
-local extraLabels = { cooldown = "Effective cooldown", coverage = "Effective coverage", frequency = "Theoretical cast rate",
+local extraLabels = { cooldown = "Effective cooldown", coverage = "Coverage in continuous play", frequency = "Theoretical cast rate",
 	xp = "Experience per orb" }
 local WARN = { 0.93, 0.72, 0.35 }
 local forecastHelp = {
@@ -323,6 +323,9 @@ local function MakeClassicSkin(button)
 		if luck and luck.jewelryBefore and luck.jewelryAfter then
 			GameTooltip:AddLine(SurvivorUI_T("Expected jewelry growth multiplier").."  ×"..Number(luck.jewelryBefore).." → ×"..Number(luck.jewelryAfter), 0.82, 0.82, 0.82, true)
 		end
+		if luck then
+			GameTooltip:AddLine(SurvivorUI_T("Ordinary rolls of upgrade, ring and trinket cards; new spells roll one rarity lower. Averages, not damage."), 0.68, 0.66, 0.64, true)
+		end
 		if skin.fullTotals then GameTooltip:AddLine(skin.fullTotals, 0.82, 0.82, 0.82, true) end
 		if skin.equipped then GameTooltip:AddLine(skin.equipped, 0.82, 0.82, 0.82, true) end
 		GameTooltip:Show()
@@ -551,8 +554,10 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 				if extra.unit == "frequency" and shown == "0%" then shown = "<1%" end
 				value = extra.gain > 0 and "|cff85e8a8+"..shown.."|r" or "−"..shown
 			end
-			if value and extraLabels[extra.unit] then
-				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(extraLabels[extra.unit]), value))
+			-- A character-wide reduction stops at each spell's own floor: at most this much.
+			local labelKey = extra.unit == "frequency" and forecast.stat == "cdr" and "Cast rate, up to" or extraLabels[extra.unit]
+			if value and labelKey then
+				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
 			end
 			if extra ~= forecast and extra.cap and extra.cap.scope ~= "skill" and capLabels[extra.cap.state] and extra.cap.value then
 				Attach(extra.code or code, extra.label or label, SurvivorUI_TF(capLabels[extra.cap.state], Number(extra.cap.value)), WARN)
