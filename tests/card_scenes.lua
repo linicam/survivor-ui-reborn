@@ -145,6 +145,42 @@ return function(locale)
 				cap = { state = "reaches_cap", value = 100, scope = "character" } },
 		},
 	})
+	-- Payload shapes of the forecast provider's regressions (RebornDamage.lua).
+	Scene({
+		name = "scheduling", label = T("Cooldown, cast rate and growth", "冷却、施放频率与成长"), closeups = { 1 },
+		gear = {
+			{ slot = "ring", name = T("Quick Strike Ring", "迅击之戒"), rarity = 0, text = T("Cooldown -18.9%", "冷却时间-18.9%") },
+			{ slot = "trinket", name = T("Insignia of the Horde", "部落徽记"), rarity = 0, text = T("Experience +18%", "经验值+18%") },
+		},
+		hand = { kind = "spell", bn = 0, cards = {
+			{ key = "metamorphosis", name = T("Metamorphosis", "恶魔变形"), spell = 47241, rarity = 2, rank = 4, new = 0,
+				lines = "d34:60:114c13:10:22", icon = "Spell_Shadow_DemonForm" },
+		} },
+		forecasts = {
+			{ unit = "cooldown", code = "c", before = 24.9, after = 21.6,
+				extras = { { unit = "frequency", gain = 15.28 }, { unit = "coverage", before = 0.482, after = 0.556 } } },
+		},
+	})
+	Scene({
+		name = "growth-jewelry", label = T("Cooldown and experience jewelry", "冷却与经验首饰"), closeups = { 1, 2 },
+		gear = {
+			{ slot = "ring", name = T("Quick Strike Ring", "迅击之戒"), rarity = 0, text = T("Cooldown -18.9%", "冷却时间-18.9%") },
+			{ slot = "trinket", name = T("Insignia of the Horde", "部落徽记"), rarity = 0, text = T("Experience +18%", "经验值+18%") },
+		},
+		hand = { kind = "jewel", bn = 0, cards = {
+			{ mode = "grow", slot = "ring", rarity = 0, name = T("Quick Strike Ring", "迅击之戒"), icon = "INV_Jewelry_Ring_07",
+				effect = T("Cooldown -8.3%", "冷却时间-8.3%"), detail = cooldown .. "=18.9%=27.2%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+			{ mode = "grow", slot = "trinket", rarity = 0, name = T("Insignia of the Horde", "部落徽记"), icon = "INV_Jewelry_Talisman_04",
+				effect = T("Experience +8.4%", "经验值+8.4%"), detail = T("Experience", "经验值") .. "=18%=26.4%=+",
+				note = T("Improves your worn trinket", "强化你佩戴的饰品") },
+		} },
+		forecasts = {
+			{ unit = "frequency", stat = "cdr", statBefore = 40, statAfter = 48.3, gain = 16.05, label = cooldown,
+				cap = { state = "effective", value = 80, scope = "character", effectiveBefore = 40, effectiveAfter = 48.3 } },
+			{ unit = "xp", stat = "xp", statBefore = 18, statAfter = 26.4, gain = 7.12, label = T("Experience", "经验值") },
+		},
+	})
 	Scene({
 		name = "multi-affix", label = T("Multi-affix and long names", "多词条与长名称"), closeups = { 1, 2 },
 		hand = { kind = "jewel", bn = 2, cards = {

@@ -51,7 +51,8 @@ local forecastLabels = {
 	direct = "Est. direct damage gain",
 	expected = "Expected damage gain",
 }
-local sheetLabels = { dmg = "Hero damage bonus", crit = "Hero critical chance", critd = "Hero critical damage" }
+local sheetLabels = { dmg = "Hero damage bonus", crit = "Hero critical chance", critd = "Hero critical damage",
+	cdr = "Hero cooldown reduction", xp = "Hero experience bonus" }
 local capLabels = {
 	at_cap = "At cap {1}%: no effective gain",
 	reaches_cap = "Reaches cap {1}% after this pick",
@@ -532,22 +533,28 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]),
 				ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000)))
 		end
-		if forecast.cap and capLabels[forecast.cap.state] and forecast.cap.value then
+		if forecast.cap and forecast.cap.scope ~= "skill" and capLabels[forecast.cap.state] and forecast.cap.value then
 			Attach(code, label, SurvivorUI_TF(capLabels[forecast.cap.state], Number(forecast.cap.value)), WARN)
 		end
-		for _, extra in ipairs(forecast.extras or {}) do
+		-- A scheduling or growth result can lead the payload or follow a damage result.
+		local results = {}
+		if extraLabels[forecast.unit] then table.insert(results, forecast) end
+		for _, extra in ipairs(forecast.extras or {}) do table.insert(results, extra) end
+		for _, extra in ipairs(results) do
 			local value
 			if extra.unit == "cooldown" and extra.before and extra.after then
-				value = SurvivorUI_TF("{1} → {2} s", Number(extra.before), Number(extra.after))
+				value = SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
 			elseif extra.unit == "coverage" and extra.before and extra.after then
-				value = Transition(100 * extra.before, 100 * extra.after, "%")
+				value = Percent(100 * extra.before).." → |cff85e8a8"..Percent(100 * extra.after).."|r"
+			elseif extra.gain == 0 then
+				value = Percent(0)
 			elseif extra.gain then
-				value = (extra.gain >= 0 and "+" or "−")..Percent(math.abs(extra.gain))
+				value = extra.gain > 0 and "|cff85e8a8+"..Percent(extra.gain).."|r" or "−"..Percent(math.abs(extra.gain))
 			end
 			if value and extraLabels[extra.unit] then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(extraLabels[extra.unit]), value))
 			end
-			if extra.cap and capLabels[extra.cap.state] and extra.cap.value then
+			if extra ~= forecast and extra.cap and capLabels[extra.cap.state] and extra.cap.value then
 				Attach(extra.code or code, extra.label or label, SurvivorUI_TF(capLabels[extra.cap.state], Number(extra.cap.value)), WARN)
 			end
 		end

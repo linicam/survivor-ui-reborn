@@ -195,6 +195,23 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local reaching = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(reaching, zh and "选择后达到上限 100%" or "Reaches cap 100% after this pick") and Find(reaching, "97% → 100%"), locale .. ": reaching the cap")
 
+		scene.Show("scheduling")
+		local meta = scene.frames.Dump(scene.native.buttons[1])
+		local cdRow = Find(meta, zh and "冷却时间 −13%" or "Cooldown −13%")
+		local effective = Find(meta, zh and "有效冷却" or "Effective cooldown")
+		Check(cdRow and effective and effective.y > cdRow.y and Find(meta, zh and "24.9 → 21.6 秒" or "24.9 → 21.6 s"),
+			locale .. ": the effective cooldown sits under the cooldown change")
+		Check(Find(meta, zh and "有效覆盖率" or "Effective coverage") and Find(meta, "48.2% → 55.6%"), locale .. ": coverage under the cooldown change")
+		Check(Find(meta, zh and "理论施放频率" or "Theoretical cast rate") and Find(meta, "+15.28%"), locale .. ": theoretical cast rate")
+		local damageRow = Find(meta, zh and "伤害 +34%" or "Damage +34%")
+		Check(damageRow and effective and damageRow.y < cdRow.y, locale .. ": the damage change keeps its place above")
+		scene.Show("growth-jewelry")
+		local quick = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(quick, zh and "人物冷却缩减" or "Hero cooldown reduction") and Find(quick, "40% → 48.3%")
+			and Find(quick, "+16.05%"), locale .. ": cooldown jewelry shows the hero's reduction and cast rate")
+		local insignia = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(insignia, zh and "经验获取速度" or "Experience rate") and Find(insignia, "+7.12%"), locale .. ": experience jewelry rate")
+
 		scene.Show("shift-compare")
 		local compared = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(compared, zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": Shift keeps the selected offer")
