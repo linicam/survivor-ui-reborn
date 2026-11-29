@@ -23,7 +23,9 @@ return function(locale)
 		forecasts = {
 			{ unit = "projectile", before = 608, after = 815 },
 			{ unit = "channel", before = 3078, after = 4125 },
-			{ unit = "demon", before = 227, after = 309 },
+			{ unit = "demon", code = "d", before = 227, after = 309, extras = { { unit = "interval_reduction", code = "c",
+				before = 13, after = 22, gain = 9, cap = { state = "overflow", value = 20, scope = "skill", effectiveBefore = 13,
+				effectiveAfter = 20 } } } },
 		},
 	})
 	Scene({

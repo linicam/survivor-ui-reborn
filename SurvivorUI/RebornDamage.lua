@@ -339,7 +339,7 @@ end
 
 -- Every observed 0.8.3 zhCN description ends with its effective recast
 -- interval at a 0.1 s resolution, as AZSSPELLS cdmax does. English is unrecorded.
-local intervalPatterns = { "每([%d.]+)秒施放一次", "[Ee]very ([%d.]+) sec" }
+local intervalPatterns = { "每([%d.]+)秒施放一次。?%s*$", "[Ee]very ([%d.]+) sec" }
 -- Self buffs whose description states one duration before the interval.
 local sustained = { metamorphosis = { "持续([%d.]+)秒", "for ([%d.]+) sec" } }
 
@@ -451,10 +451,13 @@ local function SkillCapState(before, after, cap)
 		effectiveBefore = math.min(before, cap), effectiveAfter = math.min(after, cap) }
 end
 
--- A character sheet arrives already held to its cap, so a sheet at the cap
--- hides how far the raw total exceeds it.
-local function CharacterCapState(before, gain, cap, growth)
+-- A character sheet arrives already held to its cap and rounded to a whole
+-- percent (66.8 shows as 67), so a sheet at the cap hides how far the raw
+-- total exceeds it and may even sit half a point below. Only a worn jewelry
+-- contribution at the cap (floor) proves a zero gain; otherwise nil.
+local function CharacterCapState(before, gain, cap, growth, floor)
 	local after = before + gain
+	if before >= cap and not (floor and floor >= cap) then return nil end
 	local state = before >= cap and (growth and "item_growth_no_gain" or "unknown_excess")
 		or after < cap - 1e-9 and "effective" or after <= cap + 1e-9 and "reaches_cap" or "overflow"
 	return { state = state, value = cap, scope = "character",
@@ -588,10 +591,21 @@ local function GrowthGain(current, card, stat, gain, label)
 	end
 	local cap = current.cdrCap
 	if current.cdrAwaitingStats or not cap or before > cap or cap >= 100 then return nil, "cooldown_cap" end
-	forecast.cap = CharacterCapState(before, gain, cap, card.mode == "grow")
+	forecast.cap = CharacterCapState(before, gain, cap, card.mode == "grow", current.bonuses.cdr)
+	if not forecast.cap then return nil, "cap_rounding" end
 	forecast.unit, forecast.statAfter = "frequency", forecast.cap.effectiveAfter
 	-- The theoretical change of every cooldown still above its 20% floor.
-	forecast.gain = 100 * ((100 - before) / (100 - forecast.statAfter) - 1)
+	local function Frequency(base)
+		return 100 * ((100 - base) / (100 - math.min(base + gain, cap)) - 1)
+	end
+	forecast.gain = Frequency(before)
+	-- The sheet's whole-percent rounding moves the ratio. Show it, as a whole
+	-- percent, only while that spread stays within two points or a tenth of it.
+	local low = math.max(0, before - 0.5, math.min(current.bonuses.cdr, cap))
+	local spread = math.abs(Frequency(math.min(low, before)) - Frequency(math.min(cap, before + 0.5)))
+	if spread > math.max(2, 0.1 * forecast.gain) then
+		return nil, "cooldown_rounding"
+	end
 	if forecast.gain == 0 then forecast.verifiedZero = true end
 	return forecast
 end
@@ -624,7 +638,8 @@ local function Jewelry(current, card)
 	local afterChance, afterBonus, cap = chance, bonus, nil
 	if stat == "crit" then
 		if not current.critCap or chance > current.critCap then return nil, "critical_cap" end
-		cap = CharacterCapState(chance, gain, current.critCap, card.mode == "grow")
+		cap = CharacterCapState(chance, gain, current.critCap, card.mode == "grow", current.bonuses.crit)
+		if not cap then return nil, "cap_rounding" end
 		afterChance = cap.effectiveAfter
 	else
 		afterBonus = bonus + gain
@@ -658,7 +673,8 @@ local function MatchingSheet(current, stats, legacy, fields)
 	-- An unchanged resend under the same worn sheet effects repeats values
 	-- that already passed this check, possibly through the paired legacy sheet.
 	local accepted = current.acceptedSheet
-	local resent = accepted ~= nil
+	-- A sheet accepted for damage alone has not passed the growth check.
+	local resent = accepted ~= nil and (fields ~= growthFields or accepted.growth)
 	for _, stat in ipairs(fields) do
 		resent = resent and accepted[stat] == stats[stat] and accepted.bonuses[stat] == stats.bonuses[stat]
 	end

@@ -188,11 +188,11 @@ Rules:
 - **Coverage** is added for Metamorphosis only, from its native duration and interval.
 - **Demonic Knowledge `c` lines** use the raw wire totals with the skill-local cap. With a damage line the damage forecast stays primary and the interval reduction is an extra.
 - **Cooldown and experience jewelry** read `AZSSTATS.cdr` and `xp`. They are validated against the worn jewelry with the same baseline rules as the damage sheet, but separately, so a stale growth field never suppresses a damage forecast. Cooldown needs the `AZSCAPS.cdr` cap and waits for a new sheet after the cap moves.
-- **Critical chance jewelry** carries its character cap state; at the cap it returns a verified zero instead of nothing.
+- **Critical chance jewelry** carries its character cap state. The sheet is held at its cap and rounded to a whole percent, so a sheet at the cap may be up to half a point below it: a zero gain is verified only when the worn jewelry alone reaches the cap, and otherwise the forecast is unavailable (`cap_rounding`). The same rule applies to cooldown reduction, whose cast-rate change is shown, as a whole percent, only while the sheet's rounding moves it by at most two points or a tenth of the change (`cooldown_rounding`).
 
 Deliberately not implemented: DPS; cooldowns computed from base values; Demonic Empowerment coverage; any demon frequency; echo or haste forecasts; damage-over-time tick timing; summon forecasts; time to level; per-spell floor checks for character cooldown reduction.
 
-The Classic card presentation (`CardsNotice.lua`) ignores units it has no label for and renders `gain` as a percentage, so a verified-zero critical chance forecast appears as "+0%" until the presentation uses `verifiedZero` and `cap`.
+The Classic card presentation (`CardsNotice.lua`) shows each result under the change it names (`code` or `label`), a verified zero as 0% with its cap line, cooldown and coverage acquisitions as the offered value only, cast rates as whole percents, and leaves skill-scope caps to the card's own cap line.
 
 ## Metrics
 

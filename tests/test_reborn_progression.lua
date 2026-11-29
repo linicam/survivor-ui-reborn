@@ -624,13 +624,12 @@ local overflowing = damage.Preview(jewelHand, lateChance)
 assert(overflowing.cap.state == "overflow" and overflowing.cap.scope == "character" and overflowing.cap.value == 100
 	and overflowing.statAfter == 100 and overflowing.label == "暴击几率" and not overflowing.verifiedZero)
 Stats(200, 100, 130)
-local capped = damage.Preview(jewelHand, lateChance)
-assert(capped and capped.gain == 0 and capped.verifiedZero and capped.cap.state == "item_growth_no_gain"
-	and capped.cap.effectiveBefore == 100 and capped.cap.effectiveAfter == 100,
-	"a capped sheet makes item growth a verified zero character gain")
-local cappedNew = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare crit trinket",
+local capped, cappedReason = damage.Preview(jewelHand, lateChance)
+assert(capped == nil and cappedReason == "cap_rounding",
+	"a whole-percent sheet at the cap may round up from below it, so its zero gain is not verified")
+local cappedNew, cappedNewReason = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare crit trinket",
 	effect = "暴击几率+5%", note = "占用一个饰品栏位 · 1 2" })
-assert(cappedNew.verifiedZero and cappedNew.cap.state == "unknown_excess", "a capped sheet hides any raw excess")
+assert(cappedNew == nil and cappedNewReason == "cap_rounding")
 Stats(200, 90, 130)
 assert(damage.Preview(jewelHand, Jewel(critRing, "grow", "暴击几率+10%", "暴击几率=31%=41%=+", 2)).cap.state
 	== "reaches_cap")
@@ -956,6 +955,9 @@ local nextCdr = Jewel(quick, "grow", "冷却时间-18.6%", "冷却缩减=27.2%=4
 local _, staleReason = damage.Preview(jewelHand, nextCdr)
 assert(staleReason == "growth_sheet", "a pre-pick cooldown sheet cannot certify the pick")
 assert(Preview(jewelHand, damageNew) == "direct 7.0", "a stale growth field never suppresses the damage sheet")
+Sheet(40, 25)
+local _, resentReason = damage.Preview(jewelHand, nextCdr)
+assert(resentReason == "growth_sheet", "an unchanged resend of a sheet that failed the growth check stays rejected")
 Sheet(48, 25)
 assert(damage.Preview(jewelHand, nextCdr).statBefore == 48)
 
@@ -964,12 +966,17 @@ AZS_CAPS = { cdr = 80, crit = 100 }
 Emit("AZSCAPS")
 WornGrowth(63.3, 25.2)
 Sheet(80, 25)
-local cappedCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
+local roundedCdr, roundedReason = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
+assert(roundedCdr == nil and roundedReason == "cap_rounding", "a sheet at 80 may be 79.5 rounded up")
+WornGrowth(80.7, 25.2)
+Sheet(80, 25)
+local cappedCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-6%", "冷却缩减=80.7%=86.7%=+", 0))
 assert(cappedCdr.gain == 0 and cappedCdr.verifiedZero and cappedCdr.cap.state == "item_growth_no_gain"
-	and cappedCdr.statAfter == 80)
+	and cappedCdr.statAfter == 80, "worn jewelry alone at the cap proves a zero gain")
 local newCdr = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare cooldown trinket",
 	effect = "冷却时间-9%", note = "占用一个饰品栏位 · 1 2" })
 assert(newCdr.verifiedZero and newCdr.cap.state == "unknown_excess")
+WornGrowth(63.3, 25.2)
 Sheet(67, 25)
 local overflowCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
 assert(overflowCdr.cap.state == "overflow" and overflowCdr.statAfter == 80

@@ -94,6 +94,12 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
 		Check(Find(knowledge, zh and "累计 13% → 22%" or "Total 13% → 22%"), locale .. ": the raw native preview total is kept")
+		local capLines = 0
+		for _, region in ipairs(knowledge) do
+			if region.kind == "FontString" and string.find(Plain(region.text), "20%", 1, true)
+				and not string.find(Plain(region.text), "→ 22%", 1, true) then capLines = capLines + 1 end
+		end
+		Check(capLines == 1, locale .. ": the skill's own cap is stated once with the provider's interval payload (" .. capLines .. ")")
 		Check(Find(card, zh and "等级 5 → 6" or "Rank 5 → 6"), "rank transition uses an arrow")
 		Check(not Find(card, zh and "强化一个你已掌握的法术" or "Improves a spell you know"), "redundant upgrade note hidden")
 
@@ -191,7 +197,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("cap-states")
 		local zero = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(zero, zh and "人物已达上限 100%：仅首饰成长" or "Hero at cap 100%: jewelry growth only"), locale .. ": item growth without character gain")
-		Check(Find(zero, zh and "伤害期望提升" or "Expected damage gain") and Find(zero, "0%"), locale .. ": a verified zero gain is shown, not hidden")
+		Check(Find(zero, zh and "伤害期望提升  0%" or "Expected damage gain  0%") and not Find(zero, "+0%"), locale .. ": a verified zero gain is shown as 0%, not hidden")
 		local reaching = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(reaching, zh and "选择后达到上限 100%" or "Reaches cap 100% after this pick") and Find(reaching, "97% → 100%"), locale .. ": reaching the cap")
 
@@ -202,15 +208,18 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(cdRow and effective and effective.y > cdRow.y and Find(meta, zh and "24.9 → 21.6 秒" or "24.9 → 21.6 s"),
 			locale .. ": the effective cooldown sits under the cooldown change")
 		Check(Find(meta, zh and "有效覆盖率" or "Effective coverage") and Find(meta, "48.2% → 55.6%"), locale .. ": coverage under the cooldown change")
-		Check(Find(meta, zh and "理论施放频率" or "Theoretical cast rate") and Find(meta, "+15.28%"), locale .. ": theoretical cast rate")
+		Check(Find(meta, zh and "理论施放频率" or "Theoretical cast rate") and Find(meta, "+15%") and not Find(meta, "15.28"),
+			locale .. ": theoretical cast rate in whole percents")
+		scene.native.buttons[1].scripts.OnEnter(scene.native.buttons[1])
+		Check(not GameTooltip:IsShown() or not Find(scene.frames.Dump(GameTooltip), "24.9"), locale .. ": no unlabelled value in the hover")
 		local damageRow = Find(meta, zh and "伤害 +34%" or "Damage +34%")
 		Check(damageRow and effective and damageRow.y < cdRow.y, locale .. ": the damage change keeps its place above")
 		scene.Show("growth-jewelry")
 		local quick = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(quick, zh and "人物冷却缩减" or "Hero cooldown reduction") and Find(quick, "40% → 48.3%")
-			and Find(quick, "+16.05%"), locale .. ": cooldown jewelry shows the hero's reduction and cast rate")
+			and Find(quick, "+16%"), locale .. ": cooldown jewelry shows the hero's reduction and cast rate")
 		local insignia = scene.frames.Dump(scene.native.buttons[2])
-		Check(Find(insignia, zh and "经验获取速度" or "Experience rate") and Find(insignia, "+7.12%"), locale .. ": experience jewelry rate")
+		Check(Find(insignia, zh and "每颗经验球经验" or "Experience per orb") and Find(insignia, "+7.12%"), locale .. ": experience per orb")
 
 		scene.Show("shift-compare")
 		local compared = scene.frames.Dump(scene.native.buttons[2])

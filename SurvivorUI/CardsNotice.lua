@@ -61,7 +61,7 @@ local capLabels = {
 	item_growth_no_gain = "Hero at cap {1}%: jewelry growth only",
 }
 local extraLabels = { cooldown = "Effective cooldown", coverage = "Effective coverage", frequency = "Theoretical cast rate",
-	xp = "Experience rate" }
+	xp = "Experience per orb" }
 local WARN = { 0.93, 0.72, 0.35 }
 local forecastHelp = {
 	projectile = "Estimated non-critical damage for one projectile.",
@@ -96,6 +96,7 @@ end
 
 local function ForecastValue(forecast, shorten, coarse)
 	if forecast.gain == 0 then return Percent(0) end
+	if forecast.gain and forecast.gain > 0 and forecast.gain < 0.005 then return "|cff85e8a8+<0.01%|r" end
 	if forecast.gain then return "|cff85e8a8+"..Percent(forecast.gain).."|r" end
 	local suffix = forecast.unit == "demon" and "%" or ""
 	local function Format(n)
@@ -302,6 +303,7 @@ local function MakeClassicSkin(button)
 	end
 	local function ShowTip()
 		local forecast = skin.forecast
+		if forecast and not forecastLabels[forecast.unit] then forecast = nil end
 		local luck = skin.luckDetail
 		if not (GameTooltip and skin.original and (forecast or luck or skin.fullTotals or skin.equipped)) then return end
 		if GameTooltip:IsShown() and not GameTooltip:IsOwned(button) then return end
@@ -487,16 +489,17 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	-- Optional results sit under the change they belong to (index 0: after all
 	-- changes). The bare step drops them to make room before any fallback.
 	local notes, luckDetail = {}, nil
-	local function Attach(code, label, text, color)
-		local target = 0
+	local function Owner(code, label)
 		for index, spec in ipairs(rows or {}) do
-			if code and spec.code == code or label and spec.label == label then target = index; break end
+			if code and spec.code == code or label and spec.label == label then return index end
 		end
-		if target == 0 then
-			for index, spec in ipairs(rows or {}) do
-				if spec.code == "d" or spec.label and spec.improved then target = index; break end
-			end
+		for index, spec in ipairs(rows or {}) do
+			if spec.code == "d" or spec.label and spec.improved then return index end
 		end
+		return 0
+	end
+	local function Attach(code, label, text, color)
+		local target = Owner(code, label)
 		notes[target] = notes[target] or {}
 		if type(text) == "table" then
 			text.color = color
@@ -516,15 +519,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	end
 	if forecast and not bare and not comparison then
 		local code, label = forecast.code, forecast.label
-		local function Owner()
-			for _, spec in ipairs(rows or {}) do
-				if code and spec.code == code or label and spec.label == label then return spec end
-			end
-			for _, spec in ipairs(rows or {}) do
-				if spec.code == "d" or spec.label and spec.improved then return spec end
-			end
-		end
-		local owner = Owner()
+		local owner = rows and rows[Owner(code, label)]
 		if forecast.stat and sheetLabels[forecast.stat] then
 			Attach(code, label, Line(SurvivorUI_T(sheetLabels[forecast.stat]), Transition(forecast.statBefore, forecast.statAfter, "%", true)))
 		end
@@ -542,19 +537,23 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		for _, extra in ipairs(forecast.extras or {}) do table.insert(results, extra) end
 		for _, extra in ipairs(results) do
 			local value
-			if extra.unit == "cooldown" and extra.before and extra.after then
-				value = SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
-			elseif extra.unit == "coverage" and extra.before and extra.after then
-				value = Percent(100 * extra.before).." → |cff85e8a8"..Percent(100 * extra.after).."|r"
+			-- An acquisition has only the offered value.
+			if extra.unit == "cooldown" and extra.after then
+				value = extra.before and SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
+					or SurvivorUI_TF("{1} s", Number(extra.after))
+			elseif extra.unit == "coverage" and extra.after then
+				value = (extra.before and Percent(100 * extra.before).." → " or "").."|cff85e8a8"..Percent(100 * extra.after).."|r"
 			elseif extra.gain == 0 then
 				value = Percent(0)
 			elseif extra.gain then
-				value = extra.gain > 0 and "|cff85e8a8+"..Percent(extra.gain).."|r" or "−"..Percent(math.abs(extra.gain))
+				-- Cast rates come from 0.1 s intervals or whole-percent sheets: whole percents only.
+				local shown = extra.unit == "frequency" and Number(math.abs(extra.gain), false, 0).."%" or Percent(math.abs(extra.gain))
+				value = extra.gain > 0 and "|cff85e8a8+"..shown.."|r" or "−"..shown
 			end
 			if value and extraLabels[extra.unit] then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(extraLabels[extra.unit]), value))
 			end
-			if extra ~= forecast and extra.cap and capLabels[extra.cap.state] and extra.cap.value then
+			if extra ~= forecast and extra.cap and extra.cap.scope ~= "skill" and capLabels[extra.cap.state] and extra.cap.value then
 				Attach(extra.code or code, extra.label or label, SurvivorUI_TF(capLabels[extra.cap.state], Number(extra.cap.value)), WARN)
 			end
 		end
@@ -570,10 +569,11 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		end
 	end
 	local noteSize = compact and 11 or 12
-	local noteCount = 0
+	local noteCount, signature = 0, ""
 	local function RenderNotes(list)
 		for _, note in ipairs(list or {}) do
 			noteCount = noteCount + 1
+			signature = signature..(note.text or note.label..note.value).."\n"
 			local region = skin.notes[noteCount]
 			if not region then
 				region = skin.Text()
@@ -701,10 +701,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local expanded = fullTotals[1] and table.concat(fullTotals, "\n") or nil
 	local equipped = hand and hand.kind == "jewel" and button.compare or nil
 	local changed = skin.comparing ~= comparison or skin.fullTotals ~= expanded or skin.equipped ~= equipped
+		or skin.signature ~= signature
 		or (previous and (not forecast or previous.unit ~= forecast.unit or previous.gain ~= forecast.gain
 		or previous.before ~= forecast.before or previous.after ~= forecast.after
 		or previous.statBefore ~= forecast.statBefore or previous.statAfter ~= forecast.statAfter))
 	skin.forecast, skin.fullTotals, skin.equipped, skin.comparing = forecast, expanded, equipped, comparison
+	skin.signature = signature
 	for _, piece in ipairs(skin.chrome) do piece:Hide() end
 	button.crystalGlow:Hide()
 	skin.color = { r, g, b }
