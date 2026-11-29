@@ -21,6 +21,7 @@ from render_frames import render
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ("enUS", "zhCN")
 SCALES = (("normal", 0), ("large", 2))
+REBORN_GUIDE_PAGES = ("luck", "damage", "crit", "cooldown", "dots", "ground")
 
 
 def run(lua, *args):
@@ -60,12 +61,13 @@ def main():
                 render(json.loads(luck.read_text(encoding="utf-8")), target,
                        f"{locale} · text +{bump} · production XpBar.lua · host render")
                 print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
-                guide = tmp / f"guide-{locale}-{scale}.json"
-                run(args.lua, "tests/render_guide_luck.lua", "reborn", locale, str(bump), str(guide))
-                target = out / f"guide-luck-{locale}-{scale}.png"
-                render(json.loads(guide.read_text(encoding="utf-8")), target,
-                       f"{locale} · fonts +{bump} · production Guide.lua Luck page · host render")
-                print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
+                for page, name in enumerate(REBORN_GUIDE_PAGES, 1):
+                    guide = tmp / f"guide-{name}-{locale}-{scale}.json"
+                    run(args.lua, "tests/render_guide_luck.lua", "reborn", locale, str(bump), str(guide), str(page))
+                    target = out / f"guide-{name}-{locale}-{scale}.png"
+                    render(json.loads(guide.read_text(encoding="utf-8")), target,
+                           f"{locale} · fonts +{bump} · production Guide.lua Reborn {name} page · host render")
+                    print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
                 if not lua51:
                     continue
                 hud = tmp / f"hud-{locale}-{scale}.json"

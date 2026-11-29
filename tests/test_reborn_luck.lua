@@ -93,8 +93,9 @@ local function Texts(frames, root)
 	return table.concat(all, "\n")
 end
 
-local REBORN_NOTE = "Reborn 0.8.3: for spell, ring and trinket cards. Amulets have a fixed rarity each, a guardian hoard's own bonus is not included, and permanent gear drops have odds of their own."
-check("reborn bar: the character's Luck alone", scene.panel.luck:GetText() == "|cff59e68cLuck +109%|r", scene.panel.luck:GetText())
+local REBORN_NOTE = "Reborn 0.8.3: spell, ring and trinket cards. Amulets have fixed rarities, and a guardian hoard's bonus is not included. Luck's effect on permanent gear drops is not established."
+check("reborn bar: the character's Luck and a card's Legendary chance", scene.panel.luck:GetText()
+	== "|cff59e68cLuck +109%|r  |cffff8000Legendary 12.4%|r", scene.panel.luck:GetText())
 check("reborn card: the level's part named apart", card.title:GetText() == "Luck 109% + level 30% (Lv. 30)", card.title:GetText())
 check("reborn card: the shared scope note", card.reborn:GetText() == REBORN_NOTE)
 check("reborn bar: the side named as the card's column", scene.sides[1].head:GetText() == "SPELLS, RINGS, TRINKETS")
@@ -142,6 +143,212 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		end
 	end
 end
+
+-- The shared outlook. cards.toml (0.8.3) lines 71, 17/28/39/50/61: a damage
+-- line of 18, 25, 34, 46, 65 and a jewelry pick of 1, 1.4, 1.8, 2.4, 3.2.
+local DAMAGE_LINE, JEWEL_GAIN = { 18, 25, 34, 46, 65 }, { 1, 1.4, 1.8, 2.4, 3.2 }
+local function Weighted(odds, values)
+	local sum = 0
+	for index = 1, 5 do sum = sum + odds[index] * values[index] end
+	return sum
+end
+local outlook = SurvivorUI_LuckOutlook(1.09, 30, 3)
+for index = 1, 5 do near("outlook: rarity " .. index, outlook.probabilities[index], want[index]) end
+near("outlook: a card's Legendary", outlook.legendary, want[5])
+near("outlook: a hand of 3", outlook.legendaryHand, 1 - (1 - want[5]) ^ 3)
+near("outlook: Opening Hand's 4", SurvivorUI_LuckOutlook(1.09, 30, 4).legendaryHand, 1 - (1 - want[5]) ^ 4)
+near("outlook: a hand of 3 by default", SurvivorUI_LuckOutlook(1.09, 30).legendaryHand, outlook.legendaryHand)
+near("outlook: one damage line", outlook.skillDamage, Weighted(want, DAMAGE_LINE))
+near("outlook: jewelry growth", outlook.jewelryGrowth, Weighted(want, JEWEL_GAIN))
+local exampleText = string.format("%.1f %.1f %.1f %.1f %.2f", 100 * outlook.legendary, 100 * outlook.legendaryHand,
+	100 * SurvivorUI_LuckOutlook(1.09, 30, 4).legendaryHand, outlook.skillDamage, outlook.jewelryGrowth)
+check("outlook: example numbers at +109%, level 30", exampleText == "12.4 32.7 41.0 34.6 1.82", exampleText)
+local zero = SurvivorUI_LuckOutlook(0, 30, 3)
+local zeroText = string.format("%.1f %.1f %.1f %.2f", 100 * zero.legendary, 100 * zero.legendaryHand, zero.skillDamage, zero.jewelryGrowth)
+check("outlook: example numbers at +0%, level 30", zeroText == "2.4 6.9 25.3 1.37", zeroText)
+local previous, bounded, rising = 0, true, true
+for _, luck in ipairs({ 0, 0.25, 0.5, 1, 2, 3, 5, 10, 100, 1000, 1e6 }) do
+	local each = SurvivorUI_LuckOutlook(luck, 1, 3)
+	bounded = bounded and each.skillDamage >= 18 and each.skillDamage <= 65 and each.jewelryGrowth >= 1
+		and each.jewelryGrowth <= 3.2 and each.legendaryHand <= 1
+	rising = rising and each.skillDamage >= previous
+	previous = each.skillDamage
+end
+check("outlook: one damage line stays within +18% and +65%", bounded)
+check("outlook: one damage line grows with Luck", rising)
+check("outlook: it nears +65% at a vast Luck, never past it", previous > 64.9 and previous <= 65, tostring(previous))
+near("outlook: the level's part stops at 30%", SurvivorUI_LuckOutlook(0, 60).skillDamage, SurvivorUI_LuckOutlook(0, 30).skillDamage)
+
+-- The Luck card provider: recorded wire cards, the AZSSTATS feed and the
+-- card command.
+local handlers, hooked = {}, {}
+AZS = { On = function(prefix, fn) handlers[prefix] = fn end }
+hooksecurefunc = function(name, fn) hooked[name] = fn end
+SendAddonMessage = function() end
+local runId = "azs:r00000001"
+SurvivorUI_RebornRunId = function() return runId end
+dofile("SurvivorUI/RebornAnalysisModel.lua")
+Scene({ reborn = true, luck = 1.09, level = 30 })
+AZS_RUN.ph = "choosing"
+local function Sheet(luck) AZS_RUNSTATS = { luck = luck }; handlers.AZSSTATS() end
+local function Pick(kind) AZS_CARDS = { kind = kind }; hooked.SendAddonMessage("AZSCMD", "pick 1") end
+local jewel, spell = { kind = "jewel" }, { kind = "spell" }
+-- Session 037 seq 1740: Mark of the Chosen, Legendary, 48.1% to 65.3%.
+local grow = { mode = "grow", rarity = 4, slot = "trinket", name = "天选者印记", effect = "幸运+17.2%", detail = "幸运=48.1%=65.3%=+" }
+local result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: no sheet yet", result == nil and reason == "character_sheet", tostring(reason))
+check("provider: the hooks are in place", handlers.AZSSTATS ~= nil and hooked.SendAddonMessage ~= nil)
+Sheet(88)
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: a fresh sheet", result ~= nil, tostring(reason))
+if result then
+	near("provider: Luck before, percent", result.luckBefore, 88)
+	near("provider: Luck after, percentage points added", result.luckAfter, 88 + 65.3 - 48.1)
+	near("provider: Legendary before", result.legendaryBefore, 100 * Expected(1 + 0.88 + 0.3)[5])
+	near("provider: Legendary after", result.legendaryAfter, 100 * Expected(1 + result.luckAfter / 100 + 0.3)[5])
+	near("provider: damage line before", result.skillBefore, SurvivorUI_LuckOutlook(0.88, 30).skillDamage)
+	near("provider: damage line after", result.skillAfter, SurvivorUI_LuckOutlook(result.luckAfter / 100, 30).skillDamage)
+	near("provider: jewelry growth after", result.jewelryAfter, SurvivorUI_LuckOutlook(result.luckAfter / 100, 30).jewelryGrowth)
+	check("provider: a damage line never past +65%", result.skillAfter <= 65 and result.skillBefore <= result.skillAfter)
+end
+Pick("spell")
+check("provider: a spell pick carries no Luck", SurvivorUI_RebornLuckOffer(jewel, grow) ~= nil)
+Pick("jewel")
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: a jewelry pick waits for its sheet", result == nil and reason == "pending_choice", tostring(reason))
+Sheet(105)
+check("provider: the next sheet counts", SurvivorUI_RebornLuckOffer(jewel, grow) ~= nil)
+AZS_RUN.lvl = 31
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: a sheet of the last level", result == nil and reason == "sheet_level", tostring(reason))
+Sheet(105)
+check("provider: a sheet of this level", SurvivorUI_RebornLuckOffer(jewel, grow) ~= nil)
+runId = "azs:r00000002"
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: a sheet of the last run", result == nil and reason == "character_sheet", tostring(reason))
+Sheet(40)
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: a sheet under the worn total", result == nil and reason == "sheet_mismatch", tostring(reason))
+Sheet(88)
+AZS_RUN.ph = "ready"
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: out of a run", result == nil and reason == "run_scope", tostring(reason))
+AZS_RUN.ph = "paused"
+result, reason = SurvivorUI_RebornLuckOffer(spell, grow)
+check("provider: jewelry hands only", result == nil and reason == "jewel_card", tostring(reason))
+result, reason = SurvivorUI_RebornLuckOffer(jewel, { mode = "grow", rarity = 2, effect = "伤害+17%", detail = "伤害=241.2%=258.2%=+" })
+check("provider: a card without Luck", result == nil and reason == "no_luck", tostring(reason))
+result, reason = SurvivorUI_RebornLuckOffer(jewel, { mode = "grow", detail = "幸运=10%=20%=+^幸运=20%=30%=+" })
+check("provider: two Luck lines read two ways", result == nil and reason == "no_luck", tostring(reason))
+result, reason = SurvivorUI_RebornLuckOffer(jewel, { mode = "grow", effect = "幸运+5%", detail = "" })
+check("provider: a proc piece's growth moves no Luck", result == nil and reason == "no_luck", tostring(reason))
+-- Session 037 seq 2516: a new amulet in the Kelp's place takes its 30% away,
+-- from a sheet of the character's 40% and the worn 98.8%.
+Sheet(139)
+result = SurvivorUI_RebornLuckOffer(jewel, { mode = "amulet", rarity = 2, effect = "伤害减免+10%",
+	detail = "金币=25%=0%=-^幸运=98.8%=68.8%=-" })
+check("provider: an amulet that replaces Luck", result and math.abs(result.luckAfter - 109) < 1e-9
+	and result.legendaryAfter < result.legendaryBefore, result and tostring(result.luckAfter))
+-- Session 037 seq 2562: the Kelp's empowering, 98.8% to 116.8%.
+result = SurvivorUI_RebornLuckOffer(jewel, { mode = "empower", rarity = 0, effect = "幸运+48%, 金币+40%",
+	detail = "等级=1=2=+^金币=25%=40%=+^幸运=98.8%=116.8%=+" })
+check("provider: an empowering among other lines", result and math.abs(result.luckAfter - 157) < 1e-9,
+	result and tostring(result.luckAfter))
+-- Session 037 seq 1201: a new Mark of the Chosen, no totals on the wire.
+for _, effect in ipairs({ "幸运+22.5%", "Luck +22.5%", "+22.5% Luck" }) do
+	result = SurvivorUI_RebornLuckOffer(jewel, { mode = "new", rarity = 0, effect = effect, detail = "" })
+	check("provider: a new piece adds its effect: " .. effect, result and math.abs(result.luckAfter - 161.5) < 1e-9)
+end
+-- Session 035 seq 913-917 (0.8.2): Luck 70 on the sheet, the Kelp's
+-- empowering takes the worn 30% to 48%, and the next sheet says 88.
+Sheet(70)
+result = SurvivorUI_RebornLuckOffer(jewel, { mode = "empower", effect = "幸运+48%, 金币+40%",
+	detail = "等级=1=2=+^金币=25%=40%=+^幸运=30%=48%=+" })
+check("provider: the recorded sheet after the pick", result and math.abs(result.luckAfter - 88) < 1e-9)
+SurvivorUI_RebornActive = function() return false end
+result, reason = SurvivorUI_RebornLuckOffer(jewel, grow)
+check("provider: Reborn only", result == nil and reason == "reborn", tostring(reason))
+AZS, hooksecurefunc, SendAddonMessage = nil, nil, nil
+
+-- Layout of the bar's Luck line and the card's averages.
+local function Overlap(frames, one, two)
+	local l1, b1, r1, t1 = frames.Rect(one)
+	local l2, b2, r2, t2 = frames.Rect(two)
+	return l1 < r2 - 0.5 and l2 < r1 - 0.5 and b1 < t2 - 0.5 and b2 < t1 - 0.5
+end
+for _, locale in ipairs({ "enUS", "zhCN" }) do
+	for _, bump in ipairs({ 0, 2 }) do
+		local label = locale .. " +" .. bump
+		for _, stored in ipairs({ 0, 3 }) do
+			SurvivorUI_StoredLevels = function() return stored end
+			local bar = Scene({ reborn = true, locale = locale, bump = bump })
+			bar.Update()
+			local panel = bar.panel
+			check(label .. " bar, " .. stored .. " stored: the Luck line clear of the level and the share",
+				not Overlap(bar.frames, panel.luck, panel.level) and not Overlap(bar.frames, panel.luck, panel.amount),
+				panel.luck:GetText() .. " | " .. panel.level:GetText())
+			check(label .. " bar, " .. stored .. " stored: a card's Legendary chance shown",
+				string.find(panel.luck:GetText(), "12.4%", 1, true) ~= nil)
+		end
+		SurvivorUI_StoredLevels = nil
+		local luck = Scene({ reborn = true, locale = locale, bump = bump })
+		luck.Update()
+		luck.HoverBar()
+		local card = luck.card
+		check(label .. " card: the averages shown", card.outlook:IsShown() and card.outlookValues:IsShown() and card.outlookNote:IsShown())
+		check(label .. " card: the averages' names clear of their values", not Overlap(luck.frames, card.outlook, card.outlookValues))
+		check(label .. " card: the averages' values", card.outlookValues:GetText() == string.format("+%.1f%%\nx%.2f",
+			outlook.skillDamage, outlook.jewelryGrowth), card.outlookValues:GetText())
+		local _, valuesBottom = luck.frames.Rect(card.outlookValues)
+		local _, _, _, noteTop = luck.frames.Rect(card.outlookNote)
+		check(label .. " card: the note under the values", noteTop <= valuesBottom + 0.5)
+	end
+end
+local originalCard = Scene({ reborn = false, luck = 0.2, level = 10 })
+originalCard.Update()
+originalCard.HoverBar()
+check("original card: no Reborn averages", not originalCard.card.outlook:IsShown() and not originalCard.card.outlookNote:IsShown())
+check("original bar: no Legendary chance beside the Luck", not string.find(originalCard.panel.luck:GetText(), "Legendary", 1, true))
+
+-- The Reborn Guide's pages: inside the window, the character sheet's
+-- numbers, every word translated in zhCN, and none of the original game's
+-- rules that 0.8.3 does not keep.
+local LEGACY = { "0.25 sec", "neither has a cap", "jumps into Crit Dmg", "from level 15", "DO NOTHING FOR DOTS",
+	"Past 100%", "3% a level", "Battle Shout", "+50% Luck", "+25%" }
+local HERO = { [2] = "x2.37", [3] = "x1.22", [4] = "58%" }
+for _, locale in ipairs({ "enUS", "zhCN" }) do
+	for _, bump in ipairs({ 0, 2 }) do
+		for page = 1, 6 do
+			local label = locale .. " +" .. bump .. " guide page " .. page
+			local guide = GuideScene({ reborn = true, locale = locale, bump = bump, luck = 1.09, page = page })
+			local frames, root = guide.frames, guide.page
+			check(label .. ": opens", root and root:IsShown())
+			check(label .. ": inside the window", not Outside(frames, guide.window, guide.window), Outside(frames, guide.window))
+			check(label .. ": everything inside the page", not Outside(frames, root), Outside(frames, root))
+			check(label .. ": the words end above the page's foot", -root.y <= root:GetHeight(), tostring(root.y))
+			local text = Texts(frames, root)
+			for _, legacy in ipairs(LEGACY) do
+				check(label .. ": no original-game rule '" .. legacy .. "'", not string.find(text, legacy, 1, true))
+			end
+			if HERO[page] then
+				check(label .. ": the character sheet's numbers", string.find(text, HERO[page], 1, true) ~= nil)
+			end
+			if locale == "zhCN" then
+				local plain = string.gsub(string.gsub(text, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+				plain = string.gsub(plain, "Reborn", "")
+				check(label .. ": every word in Chinese", not string.find(plain, "%a%a%a"), string.match(plain, "[^\n]*%a%a%a[^\n]*"))
+			end
+		end
+		local tabs = GuideScene({ reborn = true, locale = locale, bump = bump, luck = 1.09 })
+		check(locale .. " +" .. bump .. " guide: six Reborn pages",
+			string.find(Texts(tabs.frames, tabs.window), locale == "zhCN" and "共6页" or "of 6", 1, true) ~= nil)
+	end
+end
+local originalGuide = GuideScene({ reborn = false, luck = 0.2 })
+local originalText = Texts(originalGuide.frames, originalGuide.window)
+check("original guide: its eleven pages", string.find(originalText, "(page 1 of 11)", 1, true) ~= nil)
+check("original guide: its amulet and hoard rule", string.find(originalText, "+50% Luck", 1, true) ~= nil)
+check("original guide: no Reborn outlook", not string.find(originalText, "Opening Hand", 1, true))
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

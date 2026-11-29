@@ -23,7 +23,7 @@ lua5.1 tests/test_hud_layout.lua                 # whole-addon HUD assertions, L
 | `cards-<locale>-<scale>-design.png` | The two cards of `docs/design/classic-cards`, for comparison with the design reference |
 | `progression-<locale>-<scale>.png` | Skill upgrade viewer grouped by skill and ordered by time, for a saved Campaign |
 | `luck-<locale>-<scale>.png` | XP bar and Luck card |
-| `guide-luck-<locale>-<scale>.png` | The Guide's Luck page; the Guide takes no font bump, so +2 raises every font on the stand-in as a stress test |
+| `guide-<page>-<locale>-<scale>.png` | The Reborn Guide's pages (`luck`, `damage`, `crit`, `cooldown`, `dots`, `ground`), with a recorded 0.8.3 sheet's shape; the Guide takes no font bump, so +2 raises every font on the stand-in as a stress test |
 | `hud-<locale>-<scale>-<scene>.png` | The whole in-run HUD, 1280×720, with a Warlock build in every scene: a Campaign with elites, boss, Rift boss and guardian with Boss Bars on, the same with the Build tooltip of the class passive, Campaign victory with an unresolved boss, the Campaign-to-Endless transition, a long Endless run, and the pause menu with Run History and the Guide open |
 
 The HUD scenes load every file of the addon in `.toc` order, which uses Lua 5.0's implicit `arg` varargs, so they need Lua 5.1; `test_hud_layout.lua` skips on other versions and `render_visuals.py` skips the HUD without `--lua51`. Their "+2" is the font bump a face can carry (`SurvivorUI.lua` FACES), applied before the other files load.

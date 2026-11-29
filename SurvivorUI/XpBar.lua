@@ -246,12 +246,123 @@ function SurvivorUI_CardOdds(level, luck)
 	return Odds(1 + luck + LevelBonus(level))
 end
 
+-- Reborn 0.8.3 cards.toml, Common to Legendary: a rank card's damage line
+-- (card_line "damage" amounts) and a ring's or trinket's pick as a multiple of
+-- its Common pick (rarity jewel_gain). docs/research/reborn-loot-and-luck.md.
+local DAMAGE_LINE = { 18, 25, 34, 46, 65 }
+local JEWEL_GAIN = { 1.0, 1.4, 1.8, 2.4, 3.2 }
+
+-- One card's rarity-weighted outlook at a Luck (a share, 1.09 for +109%):
+-- the five odds, a Legendary's chance for one card and for a hand of
+-- handSize (3, 4 for Opening Hand), the average strength of one damage line
+-- in percent (never above 65) and the average jewelry pick multiplier.
+function SurvivorUI_LuckOutlook(luck, level, handSize)
+	local odds = SurvivorUI_CardOdds(level, luck)
+	local outlook = { probabilities = odds, legendary = odds[5], skillDamage = 0, jewelryGrowth = 0 }
+	outlook.legendaryHand = 1 - (1 - odds[5]) ^ (handSize or 3)
+	for rarity = 1, 5 do
+		outlook.skillDamage = outlook.skillDamage + odds[rarity] * DAMAGE_LINE[rarity]
+		outlook.jewelryGrowth = outlook.jewelryGrowth + odds[rarity] * JEWEL_GAIN[rarity]
+	end
+	return outlook
+end
+
 local function Reborn()
 	return SurvivorUI_RebornActive and SurvivorUI_RebornActive() or false
 end
 
 local function Luck()
 	return AZS_STATS and tonumber(AZS_STATS.luck)
+end
+
+------------------------------------------------------------------------------
+-- A Luck card's outcome for CardsNotice.lua. The character sheet's Luck
+-- (AZSSTATS, whole percent) is the character's own plus the worn jewelry's
+-- (Sessions 033 and 035 on 0.8.2), so a pick moves it by the change in the
+-- card's worn-jewelry total. The sheet counts only when it arrived in this
+-- run at this level after the last jewelry pick: a pick's new sheet comes
+-- later. Spell cards carry no Luck line.
+
+local LUCK_LABELS = { ["luck"] = true, ["幸运"] = true }
+local luckSheet, jewelPicks = nil, 0
+
+local function PercentNumber(text)
+	local Model = SurvivorUI_RebornAnalysisModel
+	return Model and Model.Number(string.match(text or "", "^%+?([%d.]+)%%$"))
+end
+
+-- The change a card makes to the worn jewelry's Luck, in percentage points,
+-- and the total it starts from; nil when it moves none or reads two ways.
+local function LuckChange(card)
+	local Model = SurvivorUI_RebornAnalysisModel
+	local changes = Model and Model.JewelryChanges(card.detail)
+	local found
+	if changes then
+		for _, change in ipairs(changes) do
+			if LUCK_LABELS[string.lower(change.label)] then
+				local before, after = PercentNumber(change.before), PercentNumber(change.after)
+				if found or not (before and after) then return end
+				found = { before = before, delta = after - before }
+			end
+		end
+		return found
+	end
+	-- No totals: a new piece or a first amulet adds what its effect says.
+	if card.mode ~= "new" and card.mode ~= "amulet" then return end
+	for part in string.gmatch(card.effect or "", "[^,]+") do
+		local label, number = string.match(part, "^%s*(.-)%s*%+([%d.]+)%%%s*$")
+		if not label then number, label = string.match(part, "^%s*%+([%d.]+)%%%s+(.-)%s*$") end
+		if label and LUCK_LABELS[string.lower(label)] then
+			if found then return end
+			found = { before = 0, delta = Model and Model.Number(number) }
+		end
+	end
+	return found and found.delta and found
+end
+
+-- nil and a reason unless the outcome is reliable; percent and
+-- percentage points throughout, the jewelry pick as a multiplier.
+function SurvivorUI_RebornLuckOffer(hand, card)
+	if not Reborn() then return nil, "reborn" end
+	if type(hand) ~= "table" or hand.kind ~= "jewel" or type(card) ~= "table" then return nil, "jewel_card" end
+	local change = LuckChange(card)
+	if not change then return nil, "no_luck" end
+	local run, level = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId(), AZS_RUN and tonumber(AZS_RUN.lvl)
+	local phase = AZS_RUN and AZS_RUN.ph
+	if not (run and level) or (phase ~= "choosing" and phase ~= "playing" and phase ~= "paused") then
+		return nil, "run_scope"
+	end
+	local sheet = luckSheet
+	if not sheet or sheet.run ~= run then return nil, "character_sheet" end
+	if sheet.level ~= level then return nil, "sheet_level" end
+	if sheet.picks ~= jewelPicks then return nil, "pending_choice" end
+	-- The sheet holds the worn total the card starts from, to its rounding.
+	if sheet.luck < change.before - 1 then return nil, "sheet_mismatch" end
+	local after = math.max(0, sheet.luck + change.delta)
+	local before = SurvivorUI_LuckOutlook(sheet.luck / 100, level)
+	local later = SurvivorUI_LuckOutlook(after / 100, level)
+	return {
+		luckBefore = sheet.luck, luckAfter = after,
+		legendaryBefore = 100 * before.legendary, legendaryAfter = 100 * later.legendary,
+		skillBefore = before.skillDamage, skillAfter = later.skillDamage,
+		jewelryBefore = before.jewelryGrowth, jewelryAfter = later.jewelryGrowth,
+	}
+end
+
+if AZS and type(AZS.On) == "function" then
+	AZS.On("AZSSTATS", function()
+		local luck, level = AZS_RUNSTATS and tonumber(AZS_RUNSTATS.luck), AZS_RUN and tonumber(AZS_RUN.lvl)
+		local run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
+		luckSheet = luck and level and run and { run = run, level = level, luck = luck, picks = jewelPicks } or nil
+	end)
+end
+if hooksecurefunc and SendAddonMessage then
+	hooksecurefunc("SendAddonMessage", function(prefix, command)
+		if prefix == "AZSCMD" and type(command) == "string" and string.find(command, "^pick %d+$")
+			and type(AZS_CARDS) == "table" and AZS_CARDS.kind == "jewel" then
+			jewelPicks = jewelPicks + 1
+		end
+	end)
 end
 
 local function LuckOn()
@@ -431,8 +542,13 @@ card.hoard = CardText(9, WARNING[1], WARNING[2], WARNING[3])
 card.hoard:SetPoint("TOPLEFT", card.jewelry, "BOTTOMLEFT", 0, -8)
 card.hoard:SetWidth(CARD_WIDTH - 20)
 card.hoard:SetText(SurvivorUI_T("Guardian hoards: |cff59e68c+25%|r native luck on their jewelry."))
+-- Reborn's averages: their names, their values on the card's right, a note.
+card.outlook = CardText(9, 0.85, 0.85, 0.85)
+card.outlookValues = CardText(9, 1.00, 0.82, 0.00)
+card.outlookValues:SetJustifyH("RIGHT")
+card.outlookNote = CardText(8, 0.6, 0.6, 0.6)
 card.reborn = CardText(9, 0.6, 0.6, 0.6)
-card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: for spell, ring and trinket cards. Amulets have a fixed rarity each, a guardian hoard's own bonus is not included, and permanent gear drops have odds of their own."))
+card.reborn:SetText(SurvivorUI_T("Reborn 0.8.3: spell, ring and trinket cards. Amulets have fixed rarities, and a guardian hoard's bonus is not included. Luck's effect on permanent gear drops is not established."))
 
 local function Percent(value)
 	return string.format("%.1f%%", value * 100)
@@ -642,13 +758,26 @@ local function FillCard(only)
 	end
 	Shown(card.jewelry, whole)
 	Shown(card.hoard, whole)
-	card.reborn:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
+	if reborn then
+		local outlook = SurvivorUI_LuckOutlook(luck, level)
+		card.outlook:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
+		card.outlook:SetText(SurvivorUI_T("Average damage line").."\n"..SurvivorUI_T("Average jewelry growth"))
+		card.outlookValues:SetPoint("TOPRIGHT", card.outlook, "TOPLEFT", COLUMNS[1].x + BAR_MAX + NUMBER_RIGHT - 10, 0)
+		card.outlookValues:SetText(string.format("+%.1f%%\nx%.2f", outlook.skillDamage, outlook.jewelryGrowth))
+		card.outlookNote:SetPoint("TOPLEFT", card.outlook, "BOTTOMLEFT", 0, -2)
+		card.outlookNote:SetWidth(width - 20)
+		card.outlookNote:SetText(SurvivorUI_T("Rarity-weighted, not DPS. A damage line is +18% to +65%; a ring or trinket pick x1 to x3.2 a Common one."))
+	end
+	Shown(card.outlook, reborn)
+	Shown(card.outlookValues, reborn)
+	Shown(card.outlookNote, reborn)
+	card.reborn:SetPoint("TOPLEFT", reborn and card.outlookNote or note, "BOTTOMLEFT", 0, -6)
 	card.reborn:SetWidth(width - 20)
 	Shown(card.reborn, reborn)
 	-- A wrapped text is as tall as its lines, as in the confirm box.
 	local height = -under + note:GetHeight() + 10
 	if reborn then
-		height = height + 6 + card.reborn:GetHeight()
+		height = height + 6 + card.outlook:GetHeight() + 2 + card.outlookNote:GetHeight() + 6 + card.reborn:GetHeight()
 	end
 	if whole then
 		height = height - 2 + 8 + card.sourceHead:GetHeight()
@@ -710,10 +839,21 @@ local function FillLuck(level)
 		return
 	end
 	-- The hero's luck and the level's, summed: what the cards roll with. Reborn
-	-- shows the character sheet's Luck alone, the level's part on the card.
-	panel.luck:SetText("|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%",
-		(Reborn() and luck or luck + LevelBonus(level)) * 100)).."|r")
-	SetRibbon(panel.ribbon, Odds(1 + luck + LevelBonus(level)), WIDTH)
+	-- shows the character sheet's Luck alone, the level's part on the card,
+	-- and beside it a card's Legendary chance.
+	local odds = Odds(1 + luck + LevelBonus(level))
+	local text = "|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%",
+		(Reborn() and luck or luck + LevelBonus(level)) * 100)).."|r"
+	if Reborn() then
+		local legendary = "|cffff8000"..SurvivorUI_TF("Legendary {1}", Percent(odds[5])).."|r"
+		panel.luck:SetText(text.."  "..legendary)
+		-- Centered between the level and the share: the Legendary chance alone
+		-- when both do not fit (stored levels, a larger font).
+		local room = WIDTH - 2 * (math.max(panel.level:GetStringWidth(), panel.amount:GetStringWidth()) + 6)
+		text = panel.luck:GetStringWidth() <= room and text.."  "..legendary or legendary
+	end
+	panel.luck:SetText(text)
+	SetRibbon(panel.ribbon, odds, WIDTH)
 	panel.luck:Show()
 	-- The ribbon of the odds under the bar, when chosen (XP bar tab).
 	if Settings().xpBarRibbon then
