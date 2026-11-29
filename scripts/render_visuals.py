@@ -44,6 +44,12 @@ def main():
                     target = out / f"cards-{locale}-{scale}-{kind}.png"
                     render(json.loads(dump.read_text(encoding="utf-8")), target, note)
                     print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
+                progression = tmp / f"progression-{locale}-{scale}.json"
+                run(args.lua, "tests/render_progression.lua", locale, str(bump), str(progression))
+                target = out / f"progression-{locale}-{scale}.png"
+                render(json.loads(progression.read_text(encoding="utf-8")), target,
+                       f"{locale} · text +{bump} · production RebornProgressionView.lua · host render")
+                print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
                 luck = tmp / f"luck-{locale}-{scale}.json"
                 run(args.lua, "tests/render_luck_card.lua", "reborn", locale, str(bump), str(luck))
                 target = out / f"luck-{locale}-{scale}.png"

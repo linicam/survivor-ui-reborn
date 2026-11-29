@@ -233,6 +233,14 @@ local function NewRegion(kind, parent, name, layer)
 end
 
 function methods:CreateFontString(name, layer) return NewRegion("FontString", self, name, layer) end
+-- Highlight textures show only under the pointer, which the stand-in has not got.
+function methods:GetHighlightTexture()
+	if not self.highlight then
+		self.highlight = NewRegion("Texture", self, nil, "HIGHLIGHT")
+		self.highlight.shown = false
+	end
+	return self.highlight
+end
 function methods:CreateTexture(name, layer) return NewRegion("Texture", self, name, layer) end
 
 function Frames.CreateFrame(kind, name, parent)
@@ -291,7 +299,7 @@ function Frames.Dump(root)
 			local strata, level = DrawKey(region)
 			table.insert(out, { kind = region.kind, layer = region.layer, order = region.order, strata = strata, level = level,
 				x = left - rl, y = rt - top, w = right - left, h = top - bottom,
-				text = region.text, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
+				text = region.kind == "FontString" and region.text or nil, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
 				color = region.kind == "FontString" and region.textColor or region.color, texture = region.texture,
 				lines = Frames.metrics and region.kind == "FontString" and Layout(region) or nil,
 				lineHeight = Frames.metrics and region.kind == "FontString" and (region.fontSize or 12) * LINE_HEIGHT

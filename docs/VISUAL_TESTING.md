@@ -19,6 +19,8 @@ lua tests/test_card_layout.lua                   # layout assertions, no Pillow 
 | --- | --- |
 | `cards-<locale>-<scale>-hands.png` | Every card scene as a whole hand, including Shift comparison with the hover, the forecast hover and the native style |
 | `cards-<locale>-<scale>-closeups.png` | Individual cards from each scene |
+| `cards-<locale>-<scale>-design.png` | The two cards of `docs/design/classic-cards`, for comparison with the design reference |
+| `progression-<locale>-<scale>.png` | Skill upgrade viewer grouped by skill and ordered by time, for a saved Campaign |
 | `luck-<locale>-<scale>.png` | XP bar and Luck card |
 
 CI runs the layout assertions and uploads the renders as the `host-visual-renders` artifact. `.venv-visual/` and `dist/` are ignored. Copy reviewed images into `docs/reviews/assets/PR-<number>/` for a report.
@@ -41,7 +43,7 @@ Native game files are never committed.
 | `tests/support/tooltip.lua` | `GameTooltip` stand-in that lays out its lines beside the owner. |
 | `tests/card_scenes.lua` | Card scenes: hands, worn gear, forecasts and interactions in both locales. |
 | `tests/card_scene.lua` | Loads `RebornAnalysisModel.lua` and `CardsNotice.lua` over the stand-ins and shows a scene. |
-| `tests/render_cards.lua`, `tests/render_luck_card.lua` | Dump laid-out regions as JSON. |
+| `tests/render_cards.lua`, `tests/render_progression.lua`, `tests/render_luck_card.lua` | Dump laid-out regions as JSON. |
 | `scripts/render_frames.py` | Draws a dump. |
 | `tests/test_card_layout.lua` | Bounds, overlap, hierarchy, rarity color, Banish, missing forecast, Shift and native-style assertions. |
 
