@@ -302,7 +302,7 @@ local function LuckChange(card)
 			if LUCK_LABELS[string.lower(change.label)] then
 				local before, after = PercentNumber(change.before), PercentNumber(change.after)
 				if found or not (before and after) then return end
-				found = { before = before, delta = after - before }
+				found = { before = before, delta = after - before, label = change.label }
 			end
 		end
 		return found
@@ -314,7 +314,7 @@ local function LuckChange(card)
 		if not label then number, label = string.match(part, "^%s*%+([%d.]+)%%%s+(.-)%s*$") end
 		if label and LUCK_LABELS[string.lower(label)] then
 			if found then return end
-			found = { before = 0, delta = Model and Model.Number(number) }
+			found = { before = 0, delta = Model and Model.Number(number), label = label }
 		end
 	end
 	return found and found.delta and found
@@ -345,7 +345,7 @@ function SurvivorUI_RebornLuckOffer(hand, card)
 		luckBefore = sheet.luck, luckAfter = after,
 		legendaryBefore = 100 * before.legendary, legendaryAfter = 100 * later.legendary,
 		skillBefore = before.skillDamage, skillAfter = later.skillDamage,
-		jewelryBefore = before.jewelryGrowth, jewelryAfter = later.jewelryGrowth,
+		jewelryBefore = before.jewelryGrowth, jewelryAfter = later.jewelryGrowth, label = change.label,
 	}
 end
 

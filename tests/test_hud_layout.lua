@@ -147,7 +147,10 @@ local function CheckBuild(name, scene, spec, texts)
 	if passive then
 		Check(Hover(passive)[1] == build.abilities[7].name, name .. ": The Human Spirit's icon tooltip")
 		for _, text in ipairs(texts) do
-			if text.owner ~= SurvivorUIRow and text.owner ~= GameTooltip then
+			-- Popups (Guide, Run History) sit above the HUD by design and may cover it.
+			local strata = text.owner and text.owner.GetFrameStrata and text.owner:GetFrameStrata()
+			local popup = strata == "DIALOG" or strata == "FULLSCREEN" or strata == "FULLSCREEN_DIALOG" or strata == "TOOLTIP"
+			if text.owner ~= SurvivorUIRow and text.owner ~= GameTooltip and not popup then
 				Check(not Overlap(passiveBox, text), name .. ": The Human Spirit's icon clears '" .. Plain(text.region.text) .. "'")
 			end
 		end

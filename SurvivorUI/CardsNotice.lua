@@ -245,7 +245,10 @@ local function ModifierRows(hand, card, label, detail)
 		elseif duplicate[index] then
 		elseif increments then
 			Flush()
-			table.insert(rows, { name = words.." "..amount, improved = true })
+			-- The native wording, so a provider naming the effect's own label can find this row.
+			local native = string.match(plain, "^%s*(.-)%s*[%+%-]") or ""
+			if native == "" then native = string.match(plain, "[%d.]+%%?%s+(.-)%s*$") or words end
+			table.insert(rows, { name = words.." "..amount, improved = true, label = native })
 		else
 			Flush()
 			table.insert(effects, words.." "..amount)
