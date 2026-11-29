@@ -1388,7 +1388,7 @@ local function Draw(game, phase)
 		head.endlessSlain = BossLine(table.getn(head.bosses) + 1)
 		head.bosses[table.getn(head.bosses)] = nil
 	end
-	local nextIn = tonumber(game.nb) or -1
+	local nextIn = SurvivorUI_RebornEndlessCountdown and SurvivorUI_RebornEndlessCountdown() or tonumber(game.nb) or -1
 	-- Reborn, normal run, schedule spent / no due row: the game may still
 	-- know the next boss (Rift % or a countdown, or an unnamed Endless
 	-- boss). Show that live line instead of nothing. (rebornNext was

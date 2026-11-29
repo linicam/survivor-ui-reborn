@@ -864,7 +864,7 @@ local function Read(game, phase)
 	end
 	M.unit = M.up and LiveBoss(Field(schedule[M.up], "name", 3))
 	M.final = M.up and (Num(Field(schedule[M.up], "final", 4)) == 1 or (M.unit and Field(M.unit, "kind", 1) == "final")) or nil
-	M.nb = tonumber(game.nb) or -1
+	M.nb = SurvivorUI_RebornEndlessCountdown and SurvivorUI_RebornEndlessCountdown() or tonumber(game.nb) or -1
 	-- Reborn: the next boss may come by Rift % (no schedule `at`) or by
 	-- a countdown the schedule does not carry. Kept beside M.next.
 	M.rebornNext = SurvivorUI_RebornNextBoss and SurvivorUI_RebornNextBoss() or nil

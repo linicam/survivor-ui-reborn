@@ -538,6 +538,22 @@ end
 -- rift is nil when the field is absent (missing is not 0); countdown is
 -- nil when nb is -1 / absent. Never derive a percent from the clock.
 
+-- Endless seconds to the next boss on the run clock, from `nbat` (Reborn
+-- 0.8.3). `nb` is whole seconds as of the last AZSRUN line, so `t + nb`
+-- steps back up between lines; the native Run Bar counts down to `nbat`
+-- instead. Nil without `nbat` (an older server) or a run clock.
+function SurvivorUI_RebornEndlessCountdown()
+	local run = AZS_RUN
+	if type(run) ~= "table" or Num(run.endless) ~= 1 or run.nbs ~= "unknown" then
+		return nil
+	end
+	local at = tonumber(run.nbat)
+	local now = AZS_GetRunTime and AZS_GetRunTime()
+	if at and now then
+		return math.max(0, at - now)
+	end
+end
+
 function SurvivorUI_RebornNextBoss()
 	local run = AZS_RUN
 	if type(run) ~= "table" then
@@ -575,18 +591,21 @@ function SurvivorUI_RebornNextBoss()
 		end
 		return out
 	end
+	local endless = SurvivorUI_RebornEndlessCountdown()
 	if nbm == "time" then
 		out.mode = "time"
-		if run.nb ~= nil and Num(run.nb) >= 0 then
+		if endless then
+			out.countdown = endless
+		elseif run.nb ~= nil and Num(run.nb) >= 0 then
 			out.countdown = Num(run.nb)
 		end
 		return out
 	end
 	-- nbm empty / unknown but nb counts down: treat as time, as Endless
 	-- does; if nb is -1 / absent there is nothing to count down.
-	if run.nb ~= nil and Num(run.nb) >= 0 then
+	if endless or (run.nb ~= nil and Num(run.nb) >= 0) then
 		out.mode = "time"
-		out.countdown = Num(run.nb)
+		out.countdown = endless or Num(run.nb)
 		return out
 	end
 	-- Known boss with a name but no mode/countdown: the schedule row (if
@@ -613,7 +632,7 @@ function SurvivorUI_RebornNextBossText(nextBoss)
 	end
 	if nextBoss.mode == "time" then
 		if nextBoss.countdown ~= nil then
-			local s = nextBoss.countdown
+			local s = math.floor(nextBoss.countdown)
 			return string.format("in %d:%02d", math.floor(s / 60), s - math.floor(s / 60) * 60), false
 		end
 		return "Next boss", false

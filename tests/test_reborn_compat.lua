@@ -145,6 +145,26 @@ check("boss endless: mode time", nb and nb.mode == "time")
 eq("boss endless: countdown", nb and nb.countdown, 30)
 eq("boss endless: name is nil", nb and nb.name, nil)
 eq("boss endless: number", nb and nb.number, 9)
+eq("boss endless: no nbat keeps nb", SurvivorUI_RebornEndlessCountdown(), nil)
+
+-- Reborn 0.8.3: count down to `nbat` on the run clock. The next line's
+-- whole-second `nb` would step the count back up (1000 + 30 -> 1000.4 + 30).
+AZS_RUN.nbat = 1029.6
+AZS_GetRunTime = function() return 1012.35 end
+nb = SurvivorUI_RebornNextBoss()
+eq("boss endless nbat: countdown", nb and nb.countdown, 1029.6 - 1012.35)
+eq("boss endless nbat: text floors", SurvivorUI_RebornNextBossText(nb), "in 0:17")
+AZS_RUN.t, AZS_RUN.nb = 1012.4, 18
+eq("boss endless nbat: line does not move it", SurvivorUI_RebornEndlessCountdown(), 1029.6 - 1012.35)
+AZS_GetRunTime = function() return 1031 end
+eq("boss endless nbat: never negative", SurvivorUI_RebornEndlessCountdown(), 0)
+AZS_RUN.nbs = "up"
+eq("boss endless nbat: only while unknown", SurvivorUI_RebornEndlessCountdown(), nil)
+AZS_RUN.nbs, AZS_RUN.endless = "unknown", 0
+eq("boss endless nbat: Campaign ignores it", SurvivorUI_RebornEndlessCountdown(), nil)
+AZS_RUN.endless = 1
+AZS_GetRunTime = nil
+eq("boss endless nbat: no run clock", SurvivorUI_RebornEndlessCountdown(), nil)
 
 resetGame()
 AZS_RUN = { ph = "playing", nbs = "up", nbc = 2, nbn = "" }
