@@ -33,6 +33,66 @@ $longField = "field_" + ("a" * 100)
 $parsed = ParseDiagnostics ("SurvivorUIRebornDiagnostics={ " + $longField + (" " * 100) + "=42, flags={true,false} }")
 Assert-Test ($parsed[$longField] -eq 42 -and $parsed.flags[0] -and -not $parsed.flags[1]) "field lookahead preserves long keys and bare boolean values"
 
+# Calibration events as the client writes them: compact comma rows, negative
+# tenths, false for an absent previous value and nested edge lists.
+$calibration = @'
+SurvivorUIRebornDiagnostics = {
+	["sessions"] = {
+		["calibration"] = {
+			["events"] = {
+				{
+					["type"] = "combat_window",
+					["data"] = {
+						["before"] = {
+							["skills"] = {
+								"686,0,6,621,101,106,1,103,0,2", -- [1]
+								"melee,1,1,880,880,880,0,0,0,1", -- [2]
+							},
+							["from"] = 804.4,
+						},
+						["sample"] = {
+							"-0.1,686,0,9020,0,0,2", -- [1]
+						},
+					},
+					["seq"] = 1,
+				}, -- [1]
+				{
+					["type"] = "effect_edge",
+					["data"] = {
+						["edges"] = {
+							{
+								["edge"] = "end",
+								["spell"] = 47241,
+								["expected"] = -0.4,
+							}, -- [1]
+						},
+					},
+					["seq"] = 2,
+				}, -- [2]
+				{
+					["type"] = "native_stats",
+					["data"] = {
+						["previous"] = {
+							["luck"] = false,
+							["cdr"] = 24,
+						},
+					},
+					["seq"] = 3,
+				}, -- [3]
+			},
+		},
+	},
+}
+'@
+$parsed = ParseDiagnostics $calibration
+$calibrationEvents = @($parsed.sessions["calibration"].events)
+Assert-Test ($calibrationEvents[0].data.before.skills[1] -eq "melee,1,1,880,880,880,0,0,0,1") "compact combat rows stay strings"
+Assert-Test ($calibrationEvents[0].data.sample[0] -eq "-0.1,686,0,9020,0,0,2") "a single-row sample stays a list"
+Assert-Test ($calibrationEvents[1].data.edges[0].expected -eq -0.4 -and $calibrationEvents[1].data.edges[0].spell -eq 47241) "edge lists keep negative tenths and spell IDs"
+Assert-Test ($calibrationEvents[2].data.previous.luck -eq $false -and $calibrationEvents[2].data.previous.cdr -eq 24) "previous values keep false for an absent field"
+$calibrationJson = (New-EventChunks $calibrationEvents 524288) -join ""
+Assert-Test ($calibrationJson.Contains('"skills":["686,0,6,621,101,106,1,103,0,2","melee,1,1,880,880,880,0,0,0,1"]')) "compact rows export as a JSON string array"
+
 $payload = "x" * 12000
 $events = @()
 for ($i = 1; $i -le 200; $i++) {

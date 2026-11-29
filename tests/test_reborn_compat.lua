@@ -574,6 +574,20 @@ eq("diag: auto on starts recording", SurvivorUI_RebornRecordStatus().active, tru
 local _, autoStopped = SurvivorUI_RebornRecordAuto(false)
 eq("diag: auto off stops recording", autoStopped, true)
 eq("diag: auto off inactive", SurvivorUI_RebornRecordStatus().active, false)
+local said = {}
+local chatFrame = DEFAULT_CHAT_FRAME
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(said, msg) end }
+SurvivorUI_RebornSlash("record combat on")
+eq("diag: combat summaries opt in by command", SurvivorUIDB.rebornRecordCombat, true)
+check("diag: a client without the combat text feed is reported", string.find(said[1] or "", "no combat text feed", 1, true) ~= nil, said[1])
+AZS_GetCombatTextEvents = function() return { cursor = "ct:0", events = {} } end
+SurvivorUI_RebornSlash("record combat on")
+check("diag: the opt-in is confirmed", string.find(said[2] or "", "summaries on", 1, true) ~= nil, said[2])
+SurvivorUI_RebornSlash("record status")
+check("diag: status reports combat summaries", string.find(said[3] or "", "combat=true", 1, true) ~= nil, said[3])
+SurvivorUI_RebornSlash("record combat off")
+eq("diag: combat summaries opt out by command", SurvivorUIDB.rebornRecordCombat, false)
+AZS_GetCombatTextEvents, DEFAULT_CHAT_FRAME = nil, chatFrame
 -- Repeated identical extra-button updates record one transition.
 SurvivorUI_RebornRecordStart()
 local db3 = SurvivorUIRebornDiagnostics

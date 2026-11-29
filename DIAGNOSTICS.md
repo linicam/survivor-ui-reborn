@@ -22,7 +22,7 @@
 Automatic recording starts a session at game start and finalizes it
 on logout; a session left active by a crash or reload is marked
 `interrupted` and remains uploadable. Manual commands:
-`record start|stop|status|clear|mark <text>|auto on|auto off`.
+`record start|stop|status|clear|mark <text>|auto on|auto off|combat on|combat off`.
 
 Each session records the game's server build from the native `AZSHELLO`
 handshake (`gameBuild`, `gameProto`) and the interface protocol
@@ -61,6 +61,129 @@ Owner identifiers are replaced with stable session-local pseudonyms
 (`player-1`, ...). Recording is off by default.
 Native card payloads, spell descriptions, and manual marks can contain
 free-form text. Review any data you choose to share.
+
+### Combat and growth calibration
+
+These observations collect inputs for cooldown, haste, extra-cast, duration,
+coverage, Luck and experience models. Each one is recorded when a native line
+arrives and its value changed. The recorder sends no request and polls
+nothing, except the opt-in combat text drain on the existing 2-second
+observation tick. Every event carries the usual `seq`, `t` (seconds since the
+session started on the client clock) and `run`. The new events add `runTime`
+(the run clock, `AZS_GetRunTime()` or the line's own `t`, in seconds, rounded
+to 0.1) and `phase` (`AZS_RUN.ph`: `paused` and `choosing` stop the run
+clock). A run change resets every comparison, so the first observation in a
+run has no previous values. The new events have ordinary priority: in the
+tenth segment they stop at 90% of the budget, before critical and terminal
+events.
+
+| Event | Trigger | Fields | Units and source |
+| --- | --- | --- | --- |
+| `native_stats` | `AZSSTATS` when a listed field changes | `stats`: `dmg`, `buff`, `crit`, `critd`, `cdr`, `echo`, `double`, `area`, `tgt`, `luck`, `xp`; `previous` (prior value of each changed field, `false` when it was absent); `level` | Whole percent from `AZS_RUNSTATS`, except `tgt` (extra targets, a count). Values are as the server sends them, already held to the caps. `xp` is the experience gain bonus |
+| `card_caps` | `AZSCAPS` (new) or `AZSCARDS`, when the caps change | `caps` (`cdr`, `crit`, `red`, `echo`, `haste`), `previous`, `trigger` (`AZSCAPS` or `AZSCARDS`) | Whole percent from `AZS_CAPS`. `haste` is the most a haste buff takes off a cooldown |
+| `level_up` | `AZSRUN` when `lvl` rises within one run | `from`, `to`, `runTime` (the line's `t`), `xp`, `xpn`, `stored` (`sl`), `endless`, `xpGain` (`AZS_RUNSTATS.xp`), `before` (`runTime`, `xp`, `xpn`, `stored` of the previous `AZSRUN` line) | Experience points from `AZS_RUN`. The level-up happened between `before.runTime` and `runTime`. `before.xpn` is the requirement of the level just completed |
+| `native_end` | `AZSEND` (existing) | adds `level` and `txp` | `AZS_END.lvl`, `AZS_END.txp` (total experience) |
+| `effect_edge` | `AZSBUFFS`, `AZSPLAYERBUFFS`, `AZSSPELLS`, `AZSTIMERS` when an edge occurs | `source`, `edges` (at most 16), each with `edge` and the row's key | See below |
+| `summon_state` | `AZSPETS` or `AZSTOTEMS` when a group count or a totem count or cap changes | `total`, `groups` (`key`, `kind`, `count`, `permanent`, `temporary`, `remaining`), `totems` (`key`, `spell`, `count`, `cap`, `duration`, `remaining`) | `AZS_GetSummonGroups()` and `AZS_GetTotems()`; at most 16 rows each; seconds. Names, icons and unit IDs are omitted. A refresh without a count change is not recorded |
+| `combat_window` | Opt-in; see below | | `AZS_GetCombatTextEvents` |
+
+`effect_edge` rows:
+
+- `AZS_BUFFS` (keyed by `spell`) and `AZS_PLAYER_BUFFS` (keyed by `key`):
+  `present` for each buff in the first packet of a run, then `start`,
+  `refresh` (the expiry on the run clock moved later by more than 1.5 s),
+  `stacks` (with `priorStacks`) and `end` (with `expected`, the remaining
+  seconds the last packet implied; near zero means natural expiry). `left`
+  is the remaining seconds; player buffs also carry the native `duration`.
+- `AZS_SPELLS` (keyed by `spell`, with `key`) and `AZS_TIMERS` (keyed by
+  `name`, with `kind`): `cooldown` when a cooldown of at least 10 s
+  restarts. `cd` and `cdmax` are seconds left and the effective cooldown,
+  `cast` the estimated start on the run clock (`expiry - cdmax`) and
+  `sinceLast` the interval since the previous estimated start.
+
+Already recorded, and unchanged: `damage_context` (the damage forecast's
+`dmg`, `buff`, `crit`, `critd`, crit cap and buff signatures), `abilities_update`
+(the effective `cdmax` and description of each ability whenever a `cdmax` or
+text changes), `native_spell_tip` (each changed native description, the
+source for duration and attack-interval text), `progression_choice` (each
+affix's before and after amounts, including cooldown affixes), `rank_change`,
+`card_offer` (`dmg`, `buff`, `crit`, `critd`), `buff_observation` and
+`boss_transition` (the full `AZS_RUN`, with `xp` and `xpn`, at each boss
+transition). The native game exposes no source for an experience gain, so
+none is recorded. `AZS_RUNSTATS` has no haste stat; haste shows only as
+the cap, haste buffs in `effect_edge` and changes in `cdmax`.
+
+#### Combat damage summaries (opt-in)
+
+`/sui reborn record combat on|off` toggles the preference, which persists and
+is off by default. `record status` shows it as `combat=`. `session_start`
+carries `combatText`, and a toggle during a recording is a `capture_note`.
+
+When it is on, the recorder reads the native combat text ring with its own
+cursor (four pages of 128 at most per 2-second tick; the ring keeps 512 hits
+for 3 s). The native reader only copies from its ring, so other addons'
+cursors are unaffected. Damage hits are kept in a local ring of 512 recent
+hits by run second; heals are ignored. A level-up pick, a `rank_change` or an
+`effect_edge` other than `present` opens a window when none is open and the
+previous window opened at least 20 run seconds earlier. Later edges are
+counted as `suppressed`, or listed in `triggers` (at most 8, as
+`trigger@offset#seq`) when they fall inside an open window. The window closes
+8 run seconds after the edge and records one `combat_window`:
+
+- `trigger`, `triggerSeq` (the capture-wide sequence of the edge event),
+  `runTime`, `window` (8);
+- `before` and `after`, each with `from`, `to`, `hits` and `skills`, compact
+  rows in the order of `format`:
+  `spell,pet,hits,sum,min,max,crits,critSum,periodic,targets`. `spell` is the
+  spell ID or `melee`, `pet` is 1 for a source other than the hero, and
+  `targets` counts distinct targets (at most 255). The non-critical sum is
+  `sum - critSum`. At most 24 skills, the rest in `other` and `otherSum`.
+  `before.truncated` marks a local ring that could not cover the full 8 s;
+- `sample`: the newest eight hits before the edge in the order of
+  `sampleFormat` (`dt,spell,pet,amount,crit,periodic,target`), with `target` a
+  window-local index;
+- `counters` for the capture: `seen`, `gaps` (the cursor had fallen out of the
+  native ring), `backlog` (a tick ended with hits still unread), `errors`,
+  `suppressed`, `abandoned` (a run change closed a window early) and
+  `windows`.
+
+No names, GUIDs or unit IDs are recorded. Window bounds use the run clock, so
+a pick made while the run is paused compares fighting before the pause with
+fighting after it.
+
+#### Payload
+
+Sizes are the recorder's own estimate (`EstimateSize`, which counts the event
+data and not its `seq`, `t`, `run` and `type` envelope), and the SavedVariables
+growth comes from a WoW-style serialization of the same simulated capture.
+The simulation replays the recorded Session 037 events (1,449 s, zhCN Warlock)
+and adds the new events at assumed per-run counts: 150 `native_stats`, 45
+`level_up`, 4 more `card_caps`, 350 `effect_edge` (about 230 buff edges, in line
+with Session 037's 228 buff-signature changes, and 120 cooldown starts for
+two 22–25 s cooldowns), 120 `summon_state` and, opt-in, 72 `combat_window`
+(one per 20 s). The counts are estimates until a native session records them.
+
+| Event | Estimated bytes each |
+| --- | --- |
+| `native_stats` | about 525 |
+| `level_up` | about 420 |
+| `card_caps` | about 260 |
+| `effect_edge` (one edge) | about 280 |
+| `summon_state` (two groups) | about 550 |
+| `combat_window` (10 skills before and after, 8 samples) | about 2,650 |
+
+| Session 037 simulation | Events | Estimated bytes | SavedVariables bytes | Segments |
+| --- | --- | --- | --- | --- |
+| Before | 2,787 | 1,866,701 | 2,148,838 | 1 |
+| New events, combat off | 3,456 (+24%) | 2,129,235 (+14%) | 2,474,801 (+15%) | 2 |
+| New events, combat on | 3,528 (+27%) | 2,319,675 (+24%) | 2,658,479 (+24%) | 2 |
+
+At the Session 036 pace (598 s), the same rates add 277 events and 135 KB of
+SavedVariables, or 307 events and 212 KB with combat summaries. The helper's
+parser took 5.6, 6.5 and 6.9 s for the three Session 037 files and produced
+3, 4 and 4 upload chunks (1.19, 1.35 and 1.46 MB of JSON) on the development
+Mac with PowerShell 7.7. Because the event count usually fills a segment
+first, a ten-segment capture holds about a fifth fewer runs.
 
 ### Historical Gear & Difficulty recordings
 

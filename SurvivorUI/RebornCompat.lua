@@ -2772,8 +2772,19 @@ function SurvivorUI_RebornSlash(argument)
 		return
 	elseif arg == "record status" then
 		local st = SurvivorUI_RebornRecordStatus and SurvivorUI_RebornRecordStatus() or {}
-		Say(string.format("Survivor UI (Reborn): recording=%s session=%s events=%s runs=%s truncated=%s stored=%s",
-			tostring(st.active), tostring(st.sessionId), tostring(st.events), tostring(st.runs), tostring(st.truncated), tostring(st.storedSessions)))
+		Say(string.format("Survivor UI (Reborn): recording=%s session=%s events=%s runs=%s truncated=%s stored=%s combat=%s",
+			tostring(st.active), tostring(st.sessionId), tostring(st.events), tostring(st.runs), tostring(st.truncated), tostring(st.storedSessions),
+			tostring(st.combatText)))
+		return
+	elseif arg == "record combat on" or arg == "record combat off" then
+		local on, available = false, false
+		if SurvivorUI_RebornRecordCombat then on, available = SurvivorUI_RebornRecordCombat(arg == "record combat on") end
+		if on and not available then
+			Say(T("Reborn diagnostics: combat damage summaries are on, but this client has no combat text feed."))
+		else
+			Say(T(on and "Reborn diagnostics: combat damage summaries on. Recordings keep bounded damage totals around level-up picks, rank changes and buff edges."
+				or "Reborn diagnostics: combat damage summaries off."))
+		end
 		return
 	elseif arg == "record auto on" then
 		if SurvivorUI_RebornRecordAuto then SurvivorUI_RebornRecordAuto(true) end

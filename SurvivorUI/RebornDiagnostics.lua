@@ -26,6 +26,33 @@ local CRITICAL = {
 	native_revive = true, native_end = true, native_hello = true,
 }
 
+-- Character sheet fields (AZSSTATS, whole percent) that calibrate damage,
+-- cooldown, extra-cast, coverage, Luck and experience models.
+local STAT_FIELDS = { "dmg", "buff", "crit", "critd", "cdr", "echo", "double", "area", "tgt", "luck", "xp" }
+-- AZSBUFFS `left` arrives in whole seconds and AZS_GetRunTime interpolates
+-- between lines, so an expiry must move by more than this to be a refresh.
+local EXPIRY_TOLERANCE = 1.5
+-- Cooldown-start edges are kept for long cooldowns only: Metamorphosis
+-- (24.9 s) and Demonic Empowerment (22 s) in Session 037 qualify, while
+-- per-second attack spells would add an edge every few seconds.
+local COOLDOWN_EDGE_MIN = 10
+local MAX_EDGES = 16
+local MAX_SUMMON_ROWS = 16
+-- Combat text sampling (opt-in). The native ring keeps 512 hits for 3 s, so
+-- the 2 s observation tick drains it in at most four 128-hit pages. Windows
+-- are run seconds before and after an edge; a new window opens at most once
+-- per COMBAT_SPACING run seconds, which bounds a run to one window per 20 s.
+local COMBAT_WINDOW = 8
+local COMBAT_SPACING = 20
+local COMBAT_RING = 512
+local COMBAT_PAGE, COMBAT_PAGES = 128, 4
+local COMBAT_SKILLS = 24
+local COMBAT_TARGETS = 255
+local COMBAT_SAMPLE = 8
+local COMBAT_TRIGGERS = 8
+local COMBAT_FORMAT = "spell,pet,hits,sum,min,max,crits,critSum,periodic,targets"
+local SAMPLE_FORMAT = "dt,spell,pet,amount,crit,periodic,target"
+
 local recording = false
 local session = nil
 local sessionStart = 0
@@ -37,7 +64,10 @@ local lastExtraButtonSignature = nil
 local lastDamageContext = {}
 local lastCaptureNote = nil
 local guardianSignature, guardianDeadlines, guardianPositions
-local nativeSeen, nativeRun = {}, nil
+local nativeSeen, nativeLast, nativeRun = {}, {}, nil
+local lastRun, lastLevel, lastXp, lastXpn, lastClock, lastStored
+local effectRun, effectState = nil, {}
+local combatEnabled, combat = false, nil
 local gearSeen = {}
 local nativeSpellTips
 local pseudonyms = {}
@@ -223,6 +253,210 @@ local function EstimateSize(value, depth)
 	return total
 end
 
+local function Round(value)
+	return value and math.floor(value * 10 + 0.5) / 10 or nil
+end
+
+local function RunClock()
+	return tonumber(AZS_GetRunTime and AZS_GetRunTime()), type(AZS_RUN) == "table" and AZS_RUN.ph or nil
+end
+
+-- The prior value of every field that changed; false marks a field that was absent.
+local function Previous(last, current)
+	if type(last) ~= "table" then return nil end
+	local previous = {}
+	for key, value in pairs(current) do
+		if last[key] ~= value then
+			local was = last[key]
+			if was == nil then was = false end
+			previous[key] = was
+		end
+	end
+	for key, value in pairs(last) do
+		if current[key] == nil then previous[key] = value end
+	end
+	return previous
+end
+
+local function CombatReset()
+	combat = { head = 0, count = 0, t = {}, spell = {}, pet = {}, amount = {}, crit = {}, periodic = {}, target = {},
+		seen = 0, gaps = 0, backlog = 0, errors = 0, suppressed = 0, abandoned = 0, windows = 0 }
+end
+
+local function NewAggregate()
+	return { hits = 0, kinds = 0, other = 0, otherSum = 0, skills = {} }
+end
+
+local function Accumulate(acc, spell, pet, amount, crit, periodic, target)
+	acc.hits = acc.hits + 1
+	local key = tostring(spell) .. (pet and "p" or "")
+	local row = acc.skills[key]
+	if not row then
+		if acc.kinds >= COMBAT_SKILLS then
+			acc.other, acc.otherSum = acc.other + 1, acc.otherSum + amount
+			return
+		end
+		acc.kinds = acc.kinds + 1
+		row = { spell = spell, pet = pet, n = 0, sum = 0, min = amount, max = amount, crits = 0, critSum = 0, periodic = 0,
+			targets = {}, targetCount = 0 }
+		acc.skills[key] = row
+	end
+	row.n, row.sum = row.n + 1, row.sum + amount
+	if amount < row.min then row.min = amount end
+	if amount > row.max then row.max = amount end
+	if crit then row.crits, row.critSum = row.crits + 1, row.critSum + amount end
+	if periodic then row.periodic = row.periodic + 1 end
+	if target and not row.targets[target] and row.targetCount < COMBAT_TARGETS then
+		row.targets[target], row.targetCount = true, row.targetCount + 1
+	end
+end
+
+-- Lua 5.1 writes numbers with %.14g; the same format keeps the compact rows
+-- identical under the Lua 5.4 test runner.
+local function Csv(values)
+	for i = 1, table.getn(values) do
+		if type(values[i]) == "number" then values[i] = string.format("%.14g", values[i]) end
+	end
+	return table.concat(values, ",")
+end
+
+local function EncodeAggregate(acc, from, to)
+	local skills = {}
+	for _, row in pairs(acc.skills) do
+		table.insert(skills, Csv({ row.spell, row.pet and 1 or 0, row.n, row.sum, row.min, row.max,
+			row.crits, row.critSum, row.periodic, row.targetCount }))
+	end
+	table.sort(skills)
+	return { from = Round(from), to = Round(to), hits = acc.hits, skills = skills,
+		other = acc.other > 0 and acc.other or nil, otherSum = acc.other > 0 and acc.otherSum or nil }
+end
+
+-- Reads the native combat text ring with this recorder's own cursor. The
+-- native GetEvents only reads its ring and returns copies, so other readers
+-- and their cursors are unaffected.
+local function CombatDrain()
+	if type(AZS_GetCombatTextEvents) ~= "function" then return end
+	local run = CurrentRunId()
+	if combat.run ~= run then
+		if combat.window then combat.abandoned = combat.abandoned + 1 end
+		combat.run, combat.head, combat.count, combat.window = run, 0, 0, nil
+	end
+	local hero = UnitGUID and UnitGUID("player")
+	for _ = 1, COMBAT_PAGES do
+		local ok, result = pcall(AZS_GetCombatTextEvents, combat.cursor, COMBAT_PAGE)
+		if not ok or type(result) ~= "table" then
+			combat.errors = combat.errors + 1
+			return
+		end
+		if result.gap then combat.gaps = combat.gaps + 1 end
+		combat.cursor = result.cursor or combat.cursor
+		local events = type(result.events) == "table" and result.events or {}
+		for i = 1, table.getn(events) do
+			local ev = events[i]
+			local t, amount = tonumber(ev.runSeconds), tonumber(ev.amount)
+			if ev.kind == "damage" and t and amount then
+				combat.seen = combat.seen + 1
+				local slot = combat.head == COMBAT_RING and 1 or combat.head + 1
+				local spell, pet = tonumber(ev.spellId) or "melee", hero ~= nil and ev.sourceGuid ~= hero
+				combat.head, combat.count = slot, combat.count + 1
+				combat.t[slot], combat.spell[slot], combat.pet[slot], combat.amount[slot] = t, spell, pet, amount
+				combat.crit[slot], combat.periodic[slot], combat.target[slot] = ev.critical == true, ev.periodic == true, ev.anchorId
+				local window = combat.window
+				if window and t > window.at and t <= window.closeAt then
+					Accumulate(window.after, spell, pet, amount, ev.critical == true, ev.periodic == true, ev.anchorId)
+				end
+			end
+		end
+		if not result.hasMore then return end
+	end
+	combat.backlog = combat.backlog + 1
+end
+
+local function CombatCounters()
+	return { seen = combat.seen, gaps = combat.gaps, backlog = combat.backlog, errors = combat.errors,
+		suppressed = combat.suppressed, abandoned = combat.abandoned, windows = combat.windows }
+end
+
+local function CombatClose()
+	local window = combat.window
+	if not window then return end
+	if window.run ~= CurrentRunId() then
+		combat.window, combat.abandoned = nil, combat.abandoned + 1
+		return
+	end
+	local runTime = RunClock()
+	if not runTime or runTime < window.closeAt then return end
+	combat.window = nil
+	SurvivorUI_RebornRecord("combat_window", {
+		trigger = window.trigger, triggerSeq = window.seq, triggers = window.triggers[1] and window.triggers or nil,
+		runTime = window.at, window = COMBAT_WINDOW, format = COMBAT_FORMAT, sampleFormat = SAMPLE_FORMAT,
+		before = window.before, after = EncodeAggregate(window.after, window.at, window.closeAt),
+		sample = window.sample, counters = CombatCounters(),
+	})
+end
+
+local function CombatEdge(trigger, seq)
+	if not combatEnabled or type(AZS_GetCombatTextEvents) ~= "function" then return end
+	CombatDrain()
+	CombatClose()
+	local runTime = RunClock()
+	if not runTime then return end
+	local window = combat.window
+	if window then
+		if table.getn(window.triggers) < COMBAT_TRIGGERS then
+			table.insert(window.triggers, trigger .. "@" .. Csv({ Round(runTime - window.at) }) .. "#" .. seq)
+		end
+		return
+	end
+	if combat.opened and combat.openedRun == combat.run and runTime - combat.opened < COMBAT_SPACING then
+		combat.suppressed = combat.suppressed + 1
+		return
+	end
+	local before, sample, targets, targetCount = NewAggregate(), {}, {}, 0
+	local index, from, complete = combat.head, runTime, false
+	for _ = 1, math.min(combat.count, COMBAT_RING) do
+		local t = combat.t[index]
+		if t < runTime - COMBAT_WINDOW then
+			complete = true
+			break
+		end
+		if t <= runTime then
+			from = t
+			Accumulate(before, combat.spell[index], combat.pet[index], combat.amount[index],
+				combat.crit[index], combat.periodic[index], combat.target[index])
+			if table.getn(sample) < COMBAT_SAMPLE then
+				local anchor = combat.target[index]
+				if anchor ~= nil and not targets[anchor] then
+					targetCount = targetCount + 1
+					targets[anchor] = targetCount
+				end
+				table.insert(sample, Csv({ Round(t - runTime), combat.spell[index], combat.pet[index] and 1 or 0,
+					combat.amount[index], combat.crit[index] and 1 or 0, combat.periodic[index] and 1 or 0,
+					anchor ~= nil and targets[anchor] or 0 }))
+			end
+		end
+		index = index == 1 and COMBAT_RING or index - 1
+	end
+	before = EncodeAggregate(before, from, runTime)
+	-- A full local ring that never reached the window start lost older hits.
+	before.truncated = not complete and combat.count >= COMBAT_RING or nil
+	combat.opened, combat.openedRun, combat.windows = runTime, combat.run, combat.windows + 1
+	combat.window = { run = combat.run, at = runTime, closeAt = runTime + COMBAT_WINDOW, trigger = trigger, seq = seq,
+		triggers = {}, before = before, sample = sample, after = NewAggregate() }
+end
+
+local function CombatTrigger(eventType, data)
+	if eventType == "card_action" then
+		return data.action == "pick" and "pick" or nil
+	elseif eventType == "rank_change" then
+		return "rank:" .. tostring(data.key)
+	elseif eventType == "effect_edge" and type(data.edges) == "table" then
+		for _, edge in ipairs(data.edges) do
+			if edge.edge ~= "present" then return edge.edge .. ":" .. tostring(edge.spell or edge.key) end
+		end
+	end
+end
+
 function SurvivorUI_RebornRecord(eventType, data)
 	if not recording or not session then
 		return
@@ -283,6 +517,10 @@ function SurvivorUI_RebornRecord(eventType, data)
 		type = eventType,
 		data = copied,
 	})
+	if combatEnabled and type(data) == "table" then
+		local trigger = CombatTrigger(eventType, data)
+		if trigger then CombatEdge(trigger, session.seqBase and session.seqBase + session.seq or session.seq) end
+	end
 end
 
 function SurvivorUI_RebornRecording()
@@ -442,7 +680,11 @@ function SurvivorUI_RebornRecordStart()
 	lastExtraButtonSignature = nil
 	lastCaptureNote = nil
 	guardianSignature, guardianDeadlines, guardianPositions = nil, nil, nil
-	nativeSeen, nativeRun = {}, nil
+	nativeSeen, nativeLast, nativeRun = {}, {}, nil
+	lastRun, lastLevel, lastXp, lastXpn, lastClock, lastStored = nil, nil, nil, nil, nil, nil
+	effectRun, effectState = nil, {}
+	combatEnabled = type(SurvivorUIDB) == "table" and SurvivorUIDB.rebornRecordCombat == true
+	CombatReset()
 	gearSeen = {}
 	pseudonyms = {}
 	pseudonymCount = 0
@@ -468,7 +710,8 @@ function SurvivorUI_RebornRecordStart()
 	recording = true
 	if SurvivorUI_RebornAnalysis then SurvivorUI_RebornAnalysis.ClearCapture() end
 	StoreSession(db, session)
-	SurvivorUI_RebornRecord("session_start", { run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil })
+	SurvivorUI_RebornRecord("session_start", { run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil,
+		combatText = combatEnabled })
 	if SurvivorUI_RebornAbilities then
 		local data = SurvivorUI_RebornAbilities()
 		SurvivorUI_RebornRecord("abilities_initial", {
@@ -542,7 +785,20 @@ function SurvivorUI_RebornRecordStatus()
 		runs = runs,
 		truncated = session and session.truncated or false,
 		storedSessions = table.getn(db.order),
+		combatText = type(SurvivorUIDB) == "table" and SurvivorUIDB.rebornRecordCombat == true,
 	}
+end
+
+function SurvivorUI_RebornRecordCombat(enabled)
+	SurvivorUIDB = SurvivorUIDB or {}
+	SurvivorUIDB.rebornRecordCombat = enabled == true
+	if recording and combatEnabled ~= SurvivorUIDB.rebornRecordCombat then
+		combatEnabled = SurvivorUIDB.rebornRecordCombat
+		CombatReset()
+		SurvivorUI_RebornRecord("capture_note", { text = combatEnabled and "combat text on" or "combat text off",
+			combatText = combatEnabled })
+	end
+	return SurvivorUIDB.rebornRecordCombat, type(AZS_GetCombatTextEvents) == "function"
 end
 
 function SurvivorUI_RebornRecordClear()
@@ -687,6 +943,10 @@ if timer then
 			if SurvivorUI_RebornJewelry then SurvivorUI_RebornJewelry() end
 			if SurvivorUI_RebornRiftBosses then SurvivorUI_RebornRiftBosses() end
 			ObserveGuardianLairs()
+			if combatEnabled then
+				CombatDrain()
+				CombatClose()
+			end
 			if SurvivorUI_RebornNextBoss then
 				local nb = SurvivorUI_RebornNextBoss()
 				local key = nb and (tostring(nb.mode) .. "|" .. tostring(nb.state) .. "|" .. tostring(nb.number)) or "none"
@@ -700,13 +960,179 @@ if timer then
 end
 
 -- Native listeners are registered after the game's snapshot parsers.
-local function ObserveNative(key, value, eventType, data)
+local function ObserveNative(key, value, eventType, data, snapshot)
 	if not recording then return end
 	local run = CurrentRunId()
-	if nativeRun ~= run then nativeSeen, nativeRun = {}, run end
+	if nativeRun ~= run then nativeSeen, nativeLast, nativeRun = {}, {}, run end
 	if nativeSeen[key] == value then return end
 	nativeSeen[key] = value
+	if snapshot then
+		data.previous = Previous(nativeLast[key], snapshot)
+		nativeLast[key] = snapshot
+	end
 	SurvivorUI_RebornRecord(eventType, data)
+end
+
+local function ObserveCaps(trigger)
+	if not recording or type(AZS_CAPS) ~= "table" then return end
+	local parts, caps = {}, {}
+	GearSignature(AZS_CAPS, parts)
+	for key, value in pairs(AZS_CAPS) do caps[key] = value end
+	local runTime, phase = RunClock()
+	ObserveNative("caps", table.concat(parts), "card_caps",
+		{ caps = caps, trigger = trigger, runTime = Round(runTime), phase = phase }, caps)
+end
+
+local function ObserveStats()
+	if not recording or type(AZS_RUNSTATS) ~= "table" then return end
+	local stats, parts = {}, {}
+	for i, field in ipairs(STAT_FIELDS) do
+		stats[field] = tonumber(AZS_RUNSTATS[field])
+		parts[i] = tostring(stats[field])
+	end
+	local runTime, phase = RunClock()
+	ObserveNative("stats", table.concat(parts, "|"), "native_stats", { stats = stats, runTime = Round(runTime), phase = phase,
+		level = type(AZS_RUN) == "table" and tonumber(AZS_RUN.lvl) or nil }, stats)
+end
+
+local function ObserveLevel()
+	if not recording or type(AZS_RUN) ~= "table" then return end
+	local run, level = CurrentRunId(), tonumber(AZS_RUN.lvl)
+	local xp, xpn, clock, stored = tonumber(AZS_RUN.xp), tonumber(AZS_RUN.xpn), tonumber(AZS_RUN.t), tonumber(AZS_RUN.sl)
+	if run == lastRun and level and lastLevel and level > lastLevel then
+		SurvivorUI_RebornRecord("level_up", { from = lastLevel, to = level, runTime = clock, phase = AZS_RUN.ph,
+			xp = xp, xpn = xpn, stored = stored, endless = tonumber(AZS_RUN.endless),
+			xpGain = type(AZS_RUNSTATS) == "table" and tonumber(AZS_RUNSTATS.xp) or nil,
+			before = { runTime = lastClock, xp = lastXp, xpn = lastXpn, stored = lastStored } })
+	end
+	lastRun, lastLevel, lastXp, lastXpn, lastClock, lastStored = run, level, xp, xpn, clock, stored
+end
+
+local function EffectState(source)
+	local run = CurrentRunId()
+	if effectRun ~= run then effectRun, effectState = run, {} end
+	effectState[source] = effectState[source] or { rows = {} }
+	return effectState[source]
+end
+
+local function RecordEdges(source, edges, runTime, phase)
+	if edges[1] then
+		SurvivorUI_RebornRecord("effect_edge", { source = source, runTime = Round(runTime), phase = phase, edges = edges })
+	end
+end
+
+-- AZSBUFFS rows carry `left` seconds and AZSPLAYERBUFFS rows `ends` on the
+-- run clock. Both become an expiry on the run clock, which stops while the
+-- run is paused, so a pause is not mistaken for a refresh.
+local function ObserveBuffEdges(source, rows, idField)
+	if not recording or type(rows) ~= "table" then return end
+	local state, seen, edges = EffectState(source), {}, {}
+	local runTime, phase = RunClock()
+	for _, row in ipairs(rows) do
+		local id = type(row) == "table" and row[idField] or nil
+		if id ~= nil and not seen[id] then
+			seen[id] = true
+			local expiry = tonumber(row.ends)
+			if idField == "spell" then expiry = runTime and tonumber(row.left) and runTime + tonumber(row.left) end
+			local stacks = tonumber(row.stacks) or 1
+			local prior = state.rows[id]
+			local edge
+			if not state.primed then
+				edge = "present"
+			elseif not prior then
+				edge = "start"
+			elseif expiry and prior.expiry and expiry > prior.expiry + EXPIRY_TOLERANCE then
+				edge = "refresh"
+			elseif stacks ~= prior.stacks then
+				edge = "stacks"
+			end
+			if edge and table.getn(edges) < MAX_EDGES then
+				table.insert(edges, { edge = edge, [idField] = id, stacks = stacks, priorStacks = prior and prior.stacks or nil,
+					left = expiry and runTime and Round(expiry - runTime) or nil, duration = tonumber(row.duration) })
+			end
+			prior = prior or {}
+			prior.expiry, prior.stacks = expiry, stacks
+			state.rows[id] = prior
+		end
+	end
+	for id, prior in pairs(state.rows) do
+		if not seen[id] then
+			if table.getn(edges) < MAX_EDGES then
+				table.insert(edges, { edge = "end", [idField] = id, stacks = prior.stacks,
+					expected = prior.expiry and runTime and Round(prior.expiry - runTime) or nil })
+			end
+			state.rows[id] = nil
+		end
+	end
+	state.primed = true
+	RecordEdges(source, edges, runTime, phase)
+end
+
+-- A cooldown starts when its expiry on the run clock jumps forward. AZSSPELLS
+-- rows carry `cd` seconds left of `cdmax`; AZSTIMERS rows (talent and jewelry
+-- clocks) carry the run second `ready` of a `wait`.
+local function ObserveCooldowns(source, rows)
+	if not recording or type(rows) ~= "table" then return end
+	local runTime, phase = RunClock()
+	if not runTime then return end
+	local state, edges, spells = EffectState(source), {}, source == "AZS_SPELLS"
+	for _, row in ipairs(rows) do
+		local id, expiry, duration
+		if type(row) == "table" and spells then
+			id, duration, expiry = tonumber(row.spell), tonumber(row.cdmax), tonumber(row.cd)
+			expiry = expiry and runTime + expiry
+		elseif type(row) == "table" then
+			id, duration, expiry = row.name, tonumber(row.wait), tonumber(row.ready)
+		end
+		if id ~= nil and expiry and duration and duration >= COOLDOWN_EDGE_MIN then
+			local prior = state.rows[id]
+			if prior and expiry > runTime and expiry > prior.expiry + EXPIRY_TOLERANCE then
+				local cast = expiry - duration
+				if table.getn(edges) < MAX_EDGES then
+					table.insert(edges, { edge = "cooldown", [spells and "spell" or "name"] = id, key = spells and row.key or nil,
+						kind = not spells and row.kind or nil, cd = Round(expiry - runTime), cdmax = duration,
+						cast = Round(cast), sinceLast = prior.cast and Round(cast - prior.cast) or nil })
+				end
+				prior.cast = cast
+			end
+			prior = prior or {}
+			prior.expiry = expiry
+			state.rows[id] = prior
+		end
+	end
+	RecordEdges(source, edges, runTime, phase)
+end
+
+local function ObserveSummons()
+	if not recording then return end
+	local parts, groups, totems, total = {}, {}, {}, nil
+	if type(AZS_GetSummonGroups) == "function" then
+		local ok, rows, count = pcall(AZS_GetSummonGroups)
+		if ok and type(rows) == "table" then
+			total = tonumber(count)
+			for i = 1, math.min(table.getn(rows), MAX_SUMMON_ROWS) do
+				local g = rows[i]
+				groups[i] = { key = g.key, kind = g.kind, count = g.count, permanent = g.permanent, temporary = g.temporary,
+					remaining = Round(tonumber(g.remaining)) }
+				table.insert(parts, tostring(g.key) .. ":" .. tostring(g.count) .. ":" .. tostring(g.permanent))
+			end
+		end
+	end
+	table.insert(parts, "/")
+	if type(AZS_GetTotems) == "function" then
+		local ok, rows = pcall(AZS_GetTotems)
+		if ok and type(rows) == "table" then
+			for i = 1, math.min(table.getn(rows), MAX_SUMMON_ROWS) do
+				local row = rows[i]
+				totems[i] = { key = row.key, spell = tonumber(row.spell), count = tonumber(row.count), cap = tonumber(row.cap),
+					duration = tonumber(row.duration), remaining = Round(tonumber(row.remaining)) }
+				table.insert(parts, tostring(row.key) .. ":" .. tostring(row.count) .. ":" .. tostring(row.cap))
+			end
+		end
+	end
+	local runTime, phase = RunClock()
+	ObserveNative("summons", table.concat(parts, "|"), "summon_state",
+		{ total = total, groups = groups, totems = totems, runTime = Round(runTime), phase = phase })
 end
 
 if AZS and type(AZS.On) == "function" then
@@ -726,11 +1152,7 @@ if AZS and type(AZS.On) == "function" then
 		if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Offer(hand) end
 		if not recording or type(hand) ~= "table" then return end
 		local stats = AZS_RUNSTATS
-		if type(AZS_CAPS) == "table" then
-			local parts = {}
-			GearSignature(AZS_CAPS, parts)
-			ObserveNative("caps", table.concat(parts), "card_caps", { caps = AZS_CAPS })
-		end
+		ObserveCaps("AZSCARDS")
 		SurvivorUI_RebornRecord("card_offer", { hand = hand, stats = stats and {
 			dmg = stats.dmg, buff = stats.buff, crit = stats.crit, critd = stats.critd,
 		} })
@@ -754,8 +1176,18 @@ if AZS and type(AZS.On) == "function" then
 	end)
 	AZS.On("AZSEND", function()
 		if not recording or type(AZS_END) ~= "table" then return end
-		SurvivorUI_RebornRecord("native_end", { result = AZS_END.result, time = AZS_END.t, endless = AZS_END.endl })
+		SurvivorUI_RebornRecord("native_end", { result = AZS_END.result, time = AZS_END.t, endless = AZS_END.endl,
+			level = tonumber(AZS_END.lvl), txp = tonumber(AZS_END.txp) })
 	end)
+	AZS.On("AZSSTATS", ObserveStats)
+	AZS.On("AZSCAPS", function() ObserveCaps("AZSCAPS") end)
+	AZS.On("AZSRUN", ObserveLevel)
+	AZS.On("AZSBUFFS", function() ObserveBuffEdges("AZS_BUFFS", AZS_BUFFS, "spell") end)
+	AZS.On("AZSPLAYERBUFFS", function() ObserveBuffEdges("AZS_PLAYER_BUFFS", AZS_PLAYER_BUFFS, "key") end)
+	AZS.On("AZSSPELLS", function() ObserveCooldowns("AZS_SPELLS", AZS_SPELLS) end)
+	AZS.On("AZSTIMERS", function() ObserveCooldowns("AZS_TIMERS", AZS_TIMERS) end)
+	AZS.On("AZSPETS", ObserveSummons)
+	AZS.On("AZSTOTEMS", ObserveSummons)
 	AZS.On("AZSHEX", function(msg)
 		if recording then ObserveNative("hex", msg, "native_hex", { rows = AZS_HEXES }) end
 	end)
