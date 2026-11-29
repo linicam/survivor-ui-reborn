@@ -239,6 +239,7 @@ end
 
 -- For others (the odds of a spell card now): Common to Legendary, 0 to 1.
 function SurvivorUI_CardOdds(level, luck)
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then return nil end
 	return Odds(1 + luck + LevelBonus(level))
 end
 
@@ -571,6 +572,28 @@ local function FillCard(only)
 	local luck, estimate = Luck() or 0, SurvivorUI_XpEstimate()
 	local level = estimate and estimate.lvl or tonumber(AZS_RUN and AZS_RUN.lvl) or 1
 	local m = 1 + luck + LevelBonus(level)
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		card:SetWidth(SINGLE_WIDTH)
+		card.cap:SetWidth(SINGLE_WIDTH - 20)
+		card.title:SetText(SurvivorUI_TF("Luck {1}", string.format("%+.0f%%", luck * 100)))
+		card.cap:SetText(SurvivorUI_T("Reborn rarity probabilities are unavailable."))
+		for _, head in ipairs(card.heads) do head:Hide() end
+		for _, row in ipairs(card.rows) do
+			row.name:Hide()
+			for _, cell in ipairs(row.cells) do cell.track:Hide(); cell.bar:Hide(); cell.text:Hide() end
+		end
+		for _, source in ipairs(card.sources) do
+			source:Hide()
+			if source.value then source.value:Hide() end
+		end
+		card.three:Hide()
+		card.amulets:Hide()
+		card.sourceHead:Hide()
+		card.jewelry:Hide()
+		card.hoard:Hide()
+		card:SetHeight(25 + card.title:GetHeight() + card.cap:GetHeight())
+		return
+	end
 	-- The luck the cards roll with: the hero's, and the level's (1% a level,
 	-- 30% at most).
 	card.title:SetText(SurvivorUI_TF("Luck: {1} + {2} (from Lv. {3})", string.format("%.0f%%", luck * 100),
@@ -676,6 +699,19 @@ end
 -- (a game before AZS_STATS) or switched off (XP bar tab).
 local function FillLuck(level)
 	local luck = Luck()
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		for _, side in ipairs(sides) do side:Hide() end
+		panel.ribbon:Hide()
+		Shown(panel.luck, luck and LuckOn())
+		Shown(hover, luck and LuckOn())
+		if luck and LuckOn() then
+			panel.luck:SetText("|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%", luck * 100)).."|r")
+			if card:IsShown() then FillCard() end
+		else
+			card:Hide()
+		end
+		return
+	end
 	FillSides(luck, level)
 	if not (luck and LuckOn()) then
 		panel.luck:Hide()

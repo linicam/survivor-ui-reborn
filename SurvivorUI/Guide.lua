@@ -1083,6 +1083,10 @@ end
 
 local function BuildLuck(page)
 	local title = Title(page, SurvivorUI_T("Luck: better cards"))
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		Para(page, SurvivorUI_T("Reborn rarity probabilities are unavailable."), 1)
+		return
+	end
 	local why = Tinted(page, YELLOW, 0, 0, 18, 18)
 	why:ClearAllPoints()
 	why:SetPoint("LEFT", title, "RIGHT", 8, 0)
