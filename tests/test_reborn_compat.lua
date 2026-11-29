@@ -925,6 +925,10 @@ do
 	raidNoticeHook(RaidWarningFrame, warningText)
 	check("curse: Chinese damage warning keeps percentage and duration",
 		warningText ~= damage and warningText:find("40%", 1, true) and warningText:find("20秒", 1, true))
+	warningText = "Проклятие тяготеет над тобой: исцеление снижено на 60% (25 с)!"
+	raidNoticeHook(RaidWarningFrame, warningText)
+	check("curse: screenshot healing warning is translated", warningText:find("60%", 1, true)
+		and warningText:find("25秒", 1, true))
 	locale, localeTime, curseClock = "en", 1012, 360
 	local first = { id = 71, kind = "curse", text = AZS_BANNERS[1].text, time = localeTime }
 	AZS_BANNERS = { first }
@@ -933,11 +937,16 @@ do
 	AZS_BANNERS = { first, { id = 72, kind = "curse", text = "狂乱消退了。", time = localeTime + 1 } }
 	eq("curse: verified frenzy ending clears speed early", EnemySpeedCurse(), nil)
 	eq("curse: ending replay retains raw message", AZS_BANNERS[2].text, "狂乱消退了。")
+	local priorZone = AZS_ZONE
+	AZS_ZONE = { run = "azs:r12345678" }
 	local objectives = SurvivorUI_RebornObjectiveText({ fin = 1200, target = 1320, hunt = "4,15", gk = 13 }, 1200)
 	eq("objectives: native target and hunt remain distinct", objectives, "Target time 22:00  ·  Minibosses 4/15")
 	eq("objectives: missing fields do not substitute boss data", SurvivorUI_RebornObjectiveText({ fin = 1200, bk = 4 }), nil)
 	eq("objectives: malformed hunt does not invent progress", SurvivorUI_RebornObjectiveText({ hunt = "4,0" }), nil)
 	eq("objectives: zero progress is observed", SurvivorUI_RebornObjectiveText({ hunt = "0,15" }), "Minibosses 0/15")
+	eq("objectives: campaign progress stays frozen in Endless",
+		SurvivorUI_RebornObjectiveText({ endless = 1, hunt = "15,15" }), "Campaign minibosses 0/15")
+	AZS_ZONE = priorZone
 end
 
 AZS_SPELLTIPS = {}

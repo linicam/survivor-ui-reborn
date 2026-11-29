@@ -82,14 +82,20 @@ end
 
 -- Adventure objectives are independent of run length and boss timing.
 local campaignHunt, huntRun
-function SurvivorUI_RebornObjectiveText(run, seconds)
-	if not SurvivorUI_RebornActive() or type(run) ~= "table" then return nil end
+local function ObserveCampaignHunt(run)
 	local identity = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
 	if identity ~= huntRun then campaignHunt, huntRun = nil, identity end
 	local endless = tonumber(run.endless) == 1 or tonumber(run.endl) == 1
 	if identity and not endless and type(run.hunt) == "string" then campaignHunt = run.hunt end
+	return endless
+end
+function SurvivorUI_RebornObjectiveText(run, seconds)
+	if not SurvivorUI_RebornActive() or type(run) ~= "table" then return nil end
+	local endless = ObserveCampaignHunt(run)
 	local target = tonumber(run.target)
-	local hunted, goal = string.match(tostring(endless and campaignHunt or run.hunt), "^(%d+),(%d+)$")
+	local value = run.hunt
+	if endless then value = campaignHunt end
+	local hunted, goal = string.match(tostring(value), "^(%d+),(%d+)$")
 	if not (target and target > 0 and target < math.huge) then target = nil end
 	hunted, goal = tonumber(hunted), tonumber(goal)
 	if not target and not (goal and goal > 0) then return nil end
@@ -1144,6 +1150,7 @@ local function RegisterAbilitiesHandler()
 			pcall(AZS.On, "AZSENDLOOT", function() ObserveEquipment("pendingLoot", AZS_END_LOOT) end)
 			pcall(AZS.On, "AZSEND", ObserveEnd)
 			pcall(AZS.On, "AZSRUN", function()
+				if AZS_RUN and SurvivorUI_RebornActive() then ObserveCampaignHunt(AZS_RUN) end
 				if equipmentReady and equipmentRun == EquipmentRun() and AZS_RUN and not equipment.endless then
 					local endless = tonumber(AZS_RUN.endless) == 1
 					if endless and equipment.endless == false then
