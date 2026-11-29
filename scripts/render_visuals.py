@@ -56,6 +56,12 @@ def main():
                 render(json.loads(luck.read_text(encoding="utf-8")), target,
                        f"{locale} · text +{bump} · production XpBar.lua · host render")
                 print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
+                guide = tmp / f"guide-{locale}-{scale}.json"
+                run(args.lua, "tests/render_guide_luck.lua", "reborn", locale, str(bump), str(guide))
+                target = out / f"guide-luck-{locale}-{scale}.png"
+                render(json.loads(guide.read_text(encoding="utf-8")), target,
+                       f"{locale} · fonts +{bump} · production Guide.lua Luck page · host render")
+                print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
 
 
 if __name__ == "__main__":
