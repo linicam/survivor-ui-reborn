@@ -470,6 +470,13 @@ assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d65:569:1004 
 	== "demon 569 → 1004", "Session 037 seq 1650 carries authoritative cumulative totals")
 assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d25:88310000:110390000"))
 	== "demon 88310000 → 110390000", "large native totals do not depend on absolute residual")
+local queuedHand = { kind = "spell", lvl = 15 }
+assert(Preview(queuedHand, Skill("demonic_knowledge", 35691, 8, 0, "d34:12762:17135")) == "demon 12762 → 17135",
+	"Session 037 seq 2769: queued hands carry level-independent cumulative totals")
+assert(Preview(queuedHand, card) == nil, "effective tips still require the hand's level")
+assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 1, 3, "d46:0:46", 1)) == "demon 0 → 46",
+	"Session 036 seq 118-127: the acquisition total matches the learned description")
+assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 1, 0, "", 1)) == nil)
 local drainNew = Skill("drain_life", 689, 1, 3, "d34:0:34", 1)
 Offer("spell", drainNew)
 Emit("AZSCARDTIP", "i=1;text=在3秒内造成276点暗影伤害。")
@@ -741,6 +748,23 @@ AZS_STATS = { dmg = 3.74, gdmg = 1.946 }
 Emit("AZS")
 Stats(274, 20, 80)
 assert(damage.Preview(jewelHand, pairedRing).statBefore == 274, "both native sheets and worn jewelry agree")
+Stats(274, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing), "Session 037 seq 1425-1443: an unchanged resend stays current")
+Stats(251, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "the pre-pick aggregate is still rejected after confirmation")
+AZS_BUFFS = { { spell = 47241, stacks = 1 } }
+Emit("AZSBUFFS")
+assert(not damage.Preview(jewelHand, pairedRing))
+Stats(274, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing).statBefore == 274, "a fresh unchanged sheet follows a buff edge")
+Stats(279, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "an unexplained aggregate change still needs its own evidence")
+local luckTrinket = { slot = "trinket", bonus = "chosen", name = "Chosen", icon = "INV_Jewelry_Talisman_08" }
+Offer("jewel", Jewel(luckTrinket, "new", "幸运+30%", "", 1))
+Pick()
+Gear(Row(ring, { 195, "伤害+194.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }))
+Stats(274, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing), "Session 037 seq 1478-1483: a non-damage pick keeps the sheet current")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")
@@ -794,6 +818,33 @@ assert(TooltipText({ key = "drain_life", rank = 1, snapshotRank = 1, cdmax = 1.0
 local demonTip = TooltipText({ key = "demonic_knowledge", rank = 10, passive = true, text = bondText })
 assert(demonTip:find("累计强化", 1, true) and demonTip:find("当前效果", 1, true))
 assert(demonTip:find("伤害+255%", 1, true) and demonTip:find("攻击间隔-20%", 1, true))
+
+-- Strike spells share one per-hit grammar. Their forecast pairs the
+-- rank-aligned native description with the offered native description.
+Start("azs:r00000010", 0, 12)
+Learned({ { key = "fear", spell = 5782, rank = 1 }, { key = "shadow_bolt", spell = 686, rank = 1 } }, true)
+Tip("fear", "对20码范围内最多3个敌人各造成54点暗影伤害。使敌人恐惧逃跑，持续4秒。每4.7秒施放一次。")
+local fearRank = Skill("fear", 5782, 2, 2, "d34:46:96")
+Offer("spell", fearRank)
+assert(not damage.Preview(AZS_CARDS, fearRank), "per-hit damage is never extrapolated without the offer")
+Emit("AZSCARDTIP", "i=1;text=对20码范围内最多3个敌人各造成73点暗影伤害。使敌人恐惧逃跑，持续4秒。每4.7秒施放一次。")
+assert(Preview(AZS_CARDS, fearRank) == "hit 54 → 73", "Session 037 seq 1138-1141")
+Tip("shadow_bolt", "对30码范围内最近的敌人造成116点暗影伤害。每1.2秒施放一次。")
+local boltRank = Skill("shadow_bolt", 686, 2, 0, "d18:0:18")
+Offer("spell", boltRank)
+Emit("AZSCARDTIP", "i=1;text=对30码范围内最近的敌人造成137点暗影伤害。每1.2秒施放一次。")
+assert(Preview(AZS_CARDS, boltRank) == "hit 116 → 137", "Session 033 seq 71-75")
+assert(Preview({ kind = "spell", lvl = 11 }, boltRank) == nil, "a queued hand needs level-aligned descriptions")
+local soulNew = Skill("soul_fire", 6353, 1, 1, "d25:0:25", 1)
+Offer("spell", soulNew)
+Emit("AZSCARDTIP", "i=1;text=对35码范围内最近的敌人造成3907点火焰伤害。每3.4秒施放一次。")
+local offeredSoul = assert(damage.Preview(AZS_CARDS, soulNew))
+assert(offeredSoul.unit == "hit" and offeredSoul.after == 3907 and offeredSoul.before == nil,
+	"Session 036 seq 543-552: the offered acquisition equals the learned description")
+local novaNew = Skill("hellfire", 1949, 1, 0, "d18:0:18", 1)
+Offer("spell", novaNew)
+Emit("AZSCARDTIP", "i=1;text=对你周围12码范围内的所有敌人造成50点火焰伤害。每4秒施放一次。")
+assert(not damage.Preview(AZS_CARDS, novaNew), "nova damage has no paired rank evidence")
 
 AZS_RequestAbilities = nil
 Start("original", 0, 1)

@@ -39,6 +39,15 @@ local semantics = {
 	},
 }
 
+-- Spell IDs of the native 0.8.3 strike shape, whose observed zhCN text
+-- states one hit on the nearest enemy or on each of several enemies.
+-- No co-affix is verified as independent, so these need the offered text.
+local strikePatterns = { "最近的敌人造成(%d+)点", "个敌人各造成(%d+)点" }
+for key, spell in pairs({ shadow_bolt = 686, death_coil = 6789, fear = 5782, soul_fire = 6353,
+	chaos_bolt = 50796, haunt = 48181 }) do
+	semantics[key] = { spell = spell, unit = "hit", patterns = strikePatterns }
+end
+
 local sheetFields = { "dmg", "crit", "critd" }
 local jewelryStats = {
 	["damage"] = "dmg", ["伤害"] = "dmg",
@@ -370,7 +379,7 @@ local function DirectBoost(card, skill, offered)
 	if math.abs(expected - found.after) <= tolerance then return found end
 end
 
-local function Spell(current, card)
+local function Spell(current, card, queued)
 	local skill = semantics[card.key]
 	if not (skill and Model.Number(card.spell) == skill.spell) then return nil, "skill_scope" end
 	local wireTip = current.offerTips and current.offerTips[card]
@@ -378,15 +387,20 @@ local function Spell(current, card)
 	local new = Model.Number(card.new)
 	local rank = Model.Number(card.rank)
 	local observedRank = current.ranks[card.key]
-	if new == 1 and skill.patterns and rank == 1 and not observedRank then
+	local acquisition = new == 1 and rank == 1 and not observedRank
+	if acquisition and skill.patterns then
+		if queued then return nil, "run_scope" end
 		if offered then return { unit = skill.unit, after = offered } end
 		return nil, "offer_tip"
 	end
-	if new ~= 0 then return nil, "skill_scope" end
+	if new ~= 0 and not (acquisition and skill.unit == "demon") then return nil, "skill_scope" end
 	local boost = DirectBoost(card, skill, offered)
 	if not boost then return nil, "skill_affix" end
-	if not rank or rank < 2 or (observedRank and rank ~= observedRank + 1) then return nil, "skill_rank" end
+	if not acquisition and (not rank or rank < 2 or (observedRank and rank ~= observedRank + 1)) then
+		return nil, "skill_rank"
+	end
 	if skill.unit == "demon" then return { unit = skill.unit, before = boost.before, after = boost.after } end
+	if queued then return nil, "run_scope" end
 	local tip = current.tips[card.key]
 	if not EffectiveContext(current) then return nil, "pending_choice" end
 	if not tip or tip.revision ~= revision or tip.rank + 1 ~= rank
@@ -477,14 +491,26 @@ function Damage.Preview(hand, card)
 	if not card or (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false) then return end
 	local current = Context()
 	local level = Model.Number(hand.lvl)
-	if not current or not current.active or (level and level ~= current.level) then return nil, "run_scope" end
-	if hand.kind == "spell" then return Spell(current, card) end
+	if not current or not current.active then return nil, "run_scope" end
+	-- Level-ups queued during one fight keep their own hand level. Only
+	-- level-dependent native descriptions need it to match the run.
+	local queued = level and level ~= current.level
+	if hand.kind == "spell" then return Spell(current, card, queued) end
+	if queued then return nil, "run_scope" end
 	if hand.kind == "jewel" then return Jewelry(current, card) end
 end
 
 local function MatchingSheet(current, stats, legacy)
 	local baseline = current.gearBaseline
 	if not baseline then return true end
+	-- An unchanged resend under the same worn sheet effects repeats values
+	-- that already passed this check, possibly through the paired legacy sheet.
+	local accepted = current.acceptedSheet
+	local resent = accepted ~= nil
+	for _, stat in ipairs(sheetFields) do
+		resent = resent and accepted[stat] == stats[stat] and accepted.bonuses[stat] == stats.bonuses[stat]
+	end
+	if resent then return true end
 	for _, stat in ipairs(sheetFields) do
 		local change = current.bonuses[stat] - baseline.bonuses[stat]
 		local before, after = baseline[stat], stats[stat]
@@ -532,6 +558,7 @@ local function ObserveStats()
 	current.observedDamage = stats.dmg
 	current.stats = eligible and stats or nil
 	if eligible then
+		current.acceptedSheet = stats
 		current.critAwaitingStats = nil
 		current.gearBaselineMatched = current.gearBaseline ~= nil or nil
 	end
