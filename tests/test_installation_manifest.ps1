@@ -50,6 +50,12 @@ try {
 
     $missing = New-Install "No Manifest" $null
     Assert-Test ($null -eq (Find-InstallationManifest $missing.SavedVariables)) "a missing manifest is not invented"
+    $outer = New-Install "Outer" '{"version":"9.9.9","serial":1}'
+    $nested = Join-Path $outer.Root "Games/Azeroth Survivors/WTF/Account/ACCOUNT NAME/SavedVariables/SurvivorUI.lua"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $nested) | Out-Null
+    Set-Content -LiteralPath $nested -Value "SurvivorUIRebornDiagnostics = {}" -Encoding UTF8
+    Assert-Test ($null -eq (Find-InstallationManifest $nested)) "a manifest above the game root is never taken"
+    Assert-Test ($null -eq (Find-InstallationManifest (Join-Path $work "loose/SurvivorUI.lua"))) "a path without WTF has no game root"
     Assert-Test ((Read-InstallationManifest $null).status -eq "missing") "a missing manifest reports missing"
     Assert-Test ($null -eq (Find-InstallationManifest $null)) "an unknown SavedVariables path finds nothing"
 
@@ -122,6 +128,16 @@ try {
     Assert-Test ($script:remoteFiles["test/build-fixture/metadata.json"] -eq $uploaded) "the uploaded metadata is never rewritten"
     $old = $script:remoteFiles["test/historical-fixture/metadata.json"] | ConvertFrom-Json
     Assert-Test ($old.installation.association -eq "unverified" -and $old.installation.version -eq "0.8.3") "the historical session keeps the attribution it was uploaded with"
+    $script:VerifiedIndex = @{}
+    $script:remoteFiles["test/build-fixture/events-001.json"] = "damaged"
+    $result = Process-DiagnosticSession "build-fixture" $false
+    $repaired = $script:remoteFiles["test/build-fixture/metadata.json"] | ConvertFrom-Json
+    Assert-Test ($result.Status -eq "recovered") "a damaged remote copy is repaired"
+    Assert-Test ($script:remoteFiles["test/build-fixture/metadata.json"] -eq $uploaded -and $repaired.installation.association -eq "same_installation") "a repair keeps the original attribution"
+    $manifest = $script:remoteFiles["test/build-fixture/manifest.json"] | ConvertFrom-Json
+    foreach ($name in $manifest.files.PSObject.Properties.Name) {
+        Assert-Test ((Sha256Hex $script:remoteFiles["test/build-fixture/$name"]) -eq $manifest.files.$name) "the repaired manifest matches $name"
+    }
     Write-Host "PASS: installation manifest and game build provenance"
 } finally {
     if (Test-Path -LiteralPath $work) {

@@ -204,13 +204,19 @@ function Find-SavedVariables {
 # It describes the installation when the helper runs, which can be newer
 # than the build a session was recorded on; the session's own build comes
 # from the in-game server handshake (gameBuild).
+# Only the game root (the folder holding WTF) is checked, so an unrelated
+# .azs folder higher up is never taken for the installation.
 function Find-InstallationManifest($savedVariablesPath) {
     if (-not $savedVariablesPath) { return $null }
     $dir = Split-Path -Parent $savedVariablesPath
     while ($dir) {
-        $candidate = Join-Path (Join-Path $dir ".azs") "installed.json"
-        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
         $parent = Split-Path -Parent $dir
+        if ((Split-Path -Leaf $dir) -eq "WTF") {
+            if (-not $parent) { return $null }
+            $candidate = Join-Path (Join-Path $parent ".azs") "installed.json"
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+            return $null
+        }
         if (-not $parent -or $parent -eq $dir) { break }
         $dir = $parent
     }
@@ -222,6 +228,9 @@ function Read-InstallationManifest($path) {
     try {
         $item = Get-Item -LiteralPath $path
         $json = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+        # Arithmetic rather than ToUnixTimeSeconds, which needs .NET 4.6.
+        $epoch = New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc)
+        $modifiedAt = [long][Math]::Floor(($item.LastWriteTimeUtc - $epoch).TotalSeconds)
     } catch {
         return [ordered]@{ status = "unreadable" }
     }
@@ -230,7 +239,7 @@ function Read-InstallationManifest($path) {
     if (-not $version -or -not [long]::TryParse([string]$json.serial, [ref]$serial)) { return [ordered]@{ status = "malformed" } }
     return [ordered]@{
         status = "read"; version = $version; serial = $serial
-        modifiedAt = [DateTimeOffset]::new($item.LastWriteTimeUtc).ToUnixTimeSeconds()
+        modifiedAt = $modifiedAt
     }
 }
 
@@ -690,6 +699,27 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
             return $result
         }
         $result.Status = "recovered"
+        # A repair keeps the metadata and summary the session was first
+        # uploaded with, so a later installation never replaces its attribution.
+        $kept = $false
+        foreach ($name in @("metadata.json", "summary.md")) {
+            $expected = $remoteManifest.files.$name
+            if (-not $expected) { continue }
+            $remoteText = GetRemoteText "$base/$name"
+            if ($null -ne $remoteText -and (Sha256Hex $remoteText) -eq $expected) {
+                $files[$name] = $remoteText
+                WriteExactText (Join-Path $exportDir $name) $remoteText
+                $kept = $true
+            }
+        }
+        if ($kept) {
+            $manifest.files = [ordered]@{}
+            foreach ($name in @($files.Keys)) {
+                if ($name -ne "manifest.json") { $manifest.files[$name] = Sha256Hex $files[$name] }
+            }
+            $files["manifest.json"] = $manifest | ConvertTo-Json -Depth 10 -Compress
+            WriteExactText (Join-Path $exportDir "manifest.json") $files["manifest.json"]
+        }
     }
 
     foreach ($name in $files.Keys) {

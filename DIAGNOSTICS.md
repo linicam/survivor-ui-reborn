@@ -75,7 +75,8 @@ New exports include per-event `dropped` counts in `metadata.json` when
 available. Existing complete uploads keep their original manifests.
 
 The helper also reads the launcher's `<game root>\.azs\installed.json`,
-found by walking up from the SavedVariables path, and exports it as
+where the game root is the folder holding the SavedVariables path's `WTF`
+folder, and exports it as
 `installation` with `provenance` `upload_time_manifest`. Its `association`
 is `same_installation` only when the manifest has not changed since the
 session started, `different_build` when the session's handshake names another
@@ -83,8 +84,9 @@ version, `version_match` when the versions agree but the installation changed
 later, and `unverified` otherwise. Only `same_installation` ties the serial
 to the session. A missing, unreadable or malformed manifest is reported as
 such and the upload continues. The helper never writes the manifest.
-An uploaded session's metadata is never rewritten, and a re-upload is
-checked by its events. The local verification index fingerprints only the
+An uploaded session's metadata is never rewritten: a re-upload is checked
+by its events, and repairing a damaged remote copy keeps the uploaded
+metadata and summary when they still match the remote manifest. The local verification index fingerprints only the
 session's own metadata and events, so a game update does not send verified
 sessions back through a full remote check. The first run of a helper with
 this fingerprint checks each kept session against the remote once, without
