@@ -37,9 +37,10 @@ def main():
         for locale in LOCALES:
             for scale, bump in SCALES:
                 hands, closeups = tmp / f"hands-{locale}-{scale}.json", tmp / f"closeups-{locale}-{scale}.json"
-                run(args.lua, "tests/render_cards.lua", locale, str(bump), str(hands), str(closeups))
+                design = tmp / f"design-{locale}-{scale}.json"
+                run(args.lua, "tests/render_cards.lua", locale, str(bump), str(hands), str(closeups), str(design))
                 note = f"{locale} · text +{bump} · production CardsNotice.lua on the native 0.8.3 card stand-in · host render"
-                for kind, dump in (("hands", hands), ("closeups", closeups)):
+                for kind, dump in (("hands", hands), ("closeups", closeups), ("design", design)):
                     target = out / f"cards-{locale}-{scale}-{kind}.png"
                     render(json.loads(dump.read_text(encoding="utf-8")), target, note)
                     print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
