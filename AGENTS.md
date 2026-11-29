@@ -1,11 +1,12 @@
 # SurvivorUI Reborn
 
+- Communicate with the user in Simplified Chinese, including task progress, analysis and conclusions, delivery summaries, problem reports, and in-game acceptance checklists.
 - Use English for code comments, developer documentation, commit messages, pull request titles, and pull request descriptions. Game localization text and multilingual test data needed for locale coverage may use the relevant languages.
 - Follow [Code Review Guidelines](docs/CODE_REVIEW_GUIDELINES.md) for independent code reviews.
 
 ## Development delivery and independent review
 
-- This workflow applies only to SurvivorUI Reborn, including the current Gear & Difficulty Analyzer task. Communicate with the user in Simplified Chinese. Write developer documentation and code comments in English, following existing game localization conventions.
+- This workflow applies only to SurvivorUI Reborn, including the current Gear & Difficulty Analyzer task. Follow the language rules above and existing game localization conventions.
 - For each task, inspect repository state and applicable instructions, implement the approved requirements, and run relevant tests, regression checks, and validation. Self-review correctness, product requirements, UX, performance, compatibility, and maintainability. Fix material findings and update relevant developer documentation.
 - Review staged changes for scope and sensitive content before committing. Create or use an appropriate development branch, commit task changes, and push to GitHub at meaningful task or milestone boundaries. Create a Draft PR or update the relevant existing PR, reusing it for fixes to the same task. Branch creation, development commits and pushes, Draft PR creation, relevant PR updates, CI execution and inspection, and local test builds and validation are authorized without separate approval.
 - Obtain separate explicit authorization before pushing to `main` or another protected production branch, force-pushing or rewriting published history, discarding unrelated user changes, merging a PR or enabling auto-merge, creating release tags or publishing releases, or changing the user's installed addon files. Other publication still requires approval. Keep private diagnostic captures, credentials, personal information, private development notes, and unrelated local files out of published changes and artifacts unless separately authorized.
