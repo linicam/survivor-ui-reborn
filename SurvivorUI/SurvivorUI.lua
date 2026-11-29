@@ -1002,7 +1002,8 @@ do
 		-- The cooldown sweep must refresh in combat too, when the
 		-- secure attribute may not change: poll the spell's cooldown.
 		frame:SetScript("OnUpdate", function(self, elapsed)
-			self.cdElapsed = (self.cdElapsed or 0) + (elapsed or 0)
+			self = self or this
+			self.cdElapsed = (self.cdElapsed or 0) + (elapsed or arg1 or 0)
 			if self.cdElapsed < 0.1 or not self.spell then
 				return
 			end
@@ -1024,6 +1025,37 @@ end
 do
 local extraButtonsReady = false
 local lastExtraButtonState = nil
+local passiveIcon
+function SurvivorUI_SetRacialPassive(ability)
+	if not (ability and ability.icon) then
+		if passiveIcon then passiveIcon:Hide() end
+		return
+	end
+	if not passiveIcon then
+		passiveIcon = CreateFrame("Frame", nil, row)
+		passiveIcon:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 0, -4)
+		passiveIcon:SetWidth(math.floor(BUTTON_SIZE * 0.72))
+		passiveIcon:SetHeight(math.floor(BUTTON_SIZE * 0.72))
+		passiveIcon:EnableMouse(true)
+		passiveIcon.icon = passiveIcon:CreateTexture(nil, "ARTWORK")
+		passiveIcon.icon:SetAllPoints(passiveIcon)
+		passiveIcon:SetScript("OnEnter", function()
+			local value = passiveIcon.ability
+			if not (value and GameTooltip) then return end
+			GameTooltip:SetOwner(passiveIcon, "ANCHOR_RIGHT")
+			GameTooltip:SetText(value.name or value.key)
+			if value.text and value.text ~= "" then GameTooltip:AddLine(value.text, 0.9, 0.9, 0.9, true) end
+			GameTooltip:Show()
+		end)
+		passiveIcon:SetScript("OnLeave", function()
+			if GameTooltip and GameTooltip:IsOwned(passiveIcon) then GameTooltip:Hide() end
+		end)
+	end
+	passiveIcon.ability = ability
+	passiveIcon.icon:SetTexture(ability.icon)
+	passiveIcon:Show()
+end
+
 local function RecordExtraButton(state, data)
 	if state == lastExtraButtonState then
 		return

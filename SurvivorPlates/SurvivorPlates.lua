@@ -378,6 +378,7 @@ local anchorUnits, plateUnits, unitPlates = {}, {}, {}
 local lit, litId, litOverlay     -- the enemy to line: its name, its unit's id, its plate
 local hovered                    -- the plate under the mouse
 local targetName, targetKind
+local plateSampleAt, plateSampleKey = 0, nil
 
 -- Other addons find the plates here: the art a plate is recognized by is
 -- blanked once it is skinned. Each entry has .plate and .stock.name.
@@ -436,10 +437,10 @@ if C_NamePlate and type(C_NamePlate.GetNamePlateForUnit) == "function" and AZS_U
 					plate = C_NamePlate.GetNamePlateForUnit(unit)
 					local guid = UnitGUID and UnitGUID(unit)
 					local id = guid and tonumber(string.sub(guid, -6), 16)
-					if plate and id then
+					if plate then
 						local previous = plateUnits[plate]
 						if previous then unitPlates[previous.token] = nil end
-						plateUnits[plate] = { token = unit, id = tostring(id), kind = KIND_OF[AZS_UnitKind(unit)] }
+						plateUnits[plate] = { token = unit, id = id and tostring(id), kind = KIND_OF[AZS_UnitKind(unit)] }
 						unitPlates[unit] = plate
 					end
 				end
@@ -452,7 +453,11 @@ local function EnemyKind(overlay, name, isTarget, now)
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
 	local unit = plateUnits[overlay.plate]
 	if unit then
-		local kind = (isTarget and targetKind) or anchorUnits[unit.id] or unit.kind
+		if not unit.kind and now >= (unit.nextKind or 0) then
+			unit.kind = KIND_OF[AZS_UnitKind(unit.token)]
+			unit.nextKind = now + 0.5
+		end
+		local kind = (isTarget and targetKind) or (unit.id and anchorUnits[unit.id]) or unit.kind
 		if kind then return kind, claimed and kind == overlay.claim end
 	end
 	if claimed then return overlay.claim, true end
@@ -478,9 +483,11 @@ local function Claim()
 		return
 	end
 	local world, now, taken = WorldFrame:GetEffectiveScale(), GetTime(), {}
+	local eliteAnchors, eliteMisses = 0, 0
 	for index = 1, count do
 		local spot, anchor = entries[index], anchors[index]
 		if spot and spot.state == "onScreen" and spot.x then
+			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
 			local best, bestFar
 			for each = 1, shownCount do
 				local overlay = visible[each]
@@ -499,6 +506,19 @@ local function Claim()
 			if best then
 				taken[best] = true
 				best.claim, best.claimName, best.claimAt, best.unit = anchor.kind, anchor.name, now, anchor.unit
+			elseif anchor.kind == "elite" then
+				eliteMisses = eliteMisses + 1
+			end
+		end
+	end
+	if now >= plateSampleAt and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
+		plateSampleAt = now + 5
+		local run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
+		local key = tostring(run).."|"..eliteAnchors.."|"..eliteMisses
+		if key ~= plateSampleKey then
+			plateSampleKey = key
+			if eliteMisses > 0 then
+				SurvivorUI_RebornRecord("elite_plate_coverage", { anchors = eliteAnchors, unmatched = eliteMisses, frames = shownCount })
 			end
 		end
 	end

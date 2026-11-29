@@ -81,10 +81,15 @@ local function FormatRunTime(seconds)
 end
 
 -- Adventure objectives are independent of run length and boss timing.
+local campaignHunt, huntRun
 function SurvivorUI_RebornObjectiveText(run, seconds)
 	if not SurvivorUI_RebornActive() or type(run) ~= "table" then return nil end
+	local identity = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
+	if identity ~= huntRun then campaignHunt, huntRun = nil, identity end
+	local endless = tonumber(run.endless) == 1 or tonumber(run.endl) == 1
+	if identity and not endless and type(run.hunt) == "string" then campaignHunt = run.hunt end
 	local target = tonumber(run.target)
-	local hunted, goal = string.match(tostring(run.hunt), "^(%d+),(%d+)$")
+	local hunted, goal = string.match(tostring(endless and campaignHunt or run.hunt), "^(%d+),(%d+)$")
 	if not (target and target > 0 and target < math.huge) then target = nil end
 	hunted, goal = tonumber(hunted), tonumber(goal)
 	if not target and not (goal and goal > 0) then return nil end
@@ -94,7 +99,7 @@ function SurvivorUI_RebornObjectiveText(run, seconds)
 		if seconds and seconds >= target then clock = "|cffff7777"..clock.."|r" end
 	end
 	if goal and goal > 0 and goal < math.huge and hunted < math.huge then
-		hunt = string.format(T("Minibosses %d/%d"), hunted, goal)
+		hunt = string.format(T(endless and "Campaign minibosses %d/%d" or "Minibosses %d/%d"), hunted, goal)
 		if hunted >= goal then hunt = "|cff80df80"..hunt.."|r" end
 	end
 	if clock and hunt then return clock.."  ·  "..hunt end
@@ -830,15 +835,22 @@ local function RefreshAbilitiesCache(source)
 	-- same stale cd and must keep the original timestamp.
 	if abilities and AZS_ABILITIES_UPDATED ~= racialSampleStamp then
 		racialSampleStamp = AZS_ABILITIES_UPDATED
+		local preceding = racialCooldownSample
 		racialCooldownSample = nil
+		local passive
 		for i = 1, table.getn(merged) do
 			local a = merged[i]
+			if a.kind == "racial" and a.passive then passive = passive or a end
 			if a.kind == "racial" and not a.passive and a.spell and a.spell > 0 then
 				racialCooldownSample = {
 					spell = a.spell, cd = a.cd or 0, cdmax = a.cdmax or 0,
 					atRun = AZS_GetRunTime and AZS_GetRunTime() or 0,
 				}
-				if SurvivorUI_RebornRecord then
+				local sample = racialCooldownSample
+				local corrected = not preceding or preceding.spell ~= sample.spell or preceding.cdmax ~= sample.cdmax
+					or (preceding.cd > 0) ~= (sample.cd > 0)
+					or (sample.cd > 0 and math.abs(preceding.atRun + preceding.cd - sample.atRun - sample.cd) > 1.5)
+				if corrected and SurvivorUI_RebornRecord then
 					SurvivorUI_RebornRecord("racial_cooldown", {
 						spell = a.spell, cd = a.cd, cdmax = a.cdmax,
 						stamp = AZS_ABILITIES_UPDATED,
@@ -848,6 +860,7 @@ local function RefreshAbilitiesCache(source)
 				end
 			end
 		end
+		if SurvivorUI_SetRacialPassive then SurvivorUI_SetRacialPassive(passive) end
 	end
 	return merged
 end
@@ -1095,7 +1108,10 @@ end
 -- does not exist yet at load time, the stamp poll in
 -- SurvivorUI_RebornAbilities() still picks the snapshot up.
 local nativeSpellTips = {}
-SurvivorUI_RebornRegisterReset(function() nativeSpellTips = {} end)
+SurvivorUI_RebornRegisterReset(function()
+	nativeSpellTips = {}
+	if SurvivorUI_SetRacialPassive then SurvivorUI_SetRacialPassive(nil) end
+end)
 
 local function RegisterAbilitiesHandler()
 	if AZS and AZS.On then
@@ -1498,6 +1514,9 @@ local function CurseEffectId(text)
 	if string.match(text, "^враги движутся на %d+%% быстрее$") then
 		return "enemy_speed", pct, false, true
 	end
+	if string.match(text, "^исцеление снижено на %d+%%$") then
+		return "healing_reduced", pct, false, true
+	end
 	if string.find(text, "精英正在伏击", 1, true) then
 		return "elite_ambush", nil, true
 	end
@@ -1558,7 +1577,8 @@ if hooksecurefunc and RaidNotice_AddMessage then
 		if not (frame and frame == RaidWarningFrame and type(text) == "string"
 			and SurvivorUI_RebornActive()) then return end
 		if SurvivorUIDB and SurvivorUIDB.rebornCurseWarnings == false then return end
-		local effect, seconds = string.match(text, "^Проклятие тяготеет над тобой: (.-) %((%d+) с%)!$")
+		local plain = string.gsub(string.gsub(text, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+		local effect, seconds = string.match(plain, "^Проклятие тяготеет над тобой: (.-) %((%d+) с%)!$")
 		if not seconds then return end
 		local id, pct, _, verified = CurseEffectId(effect)
 		if not verified then return end

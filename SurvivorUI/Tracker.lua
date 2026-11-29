@@ -656,6 +656,7 @@ end
 -- zone's bosses stand for those, every one slain for the victory.
 local endlessFrom                 -- the bosses slain as endless mode began
 local runSeen                     -- the run seen before endless mode
+local campaignBosses, campaignFrozen = {}, nil
 local function EndlessSlain(game)
 	if Num(game.endl) ~= 1 then
 		endlessFrom, runSeen = nil, true
@@ -671,13 +672,13 @@ end
 -- time; the next to come says how long. In endless mode the game brings the
 -- zone's bosses back on these same lines: frozen, each stays as it stood at
 -- the victory, slain at the second it first fell.
-local function FillBossLine(line, entry, index, seconds, isNext, frozen)
+local function FillBossLine(line, entry, index, seconds, isNext, frozen, observedCampaignState)
 	local name = Field(entry, "name", 3) or "?"
 	local at = Num(Field(entry, "at", 2))
 	local state = Field(entry, "state", 5) or "due"
 	local key = index..name
 	if frozen then
-		state = "dead"
+		state = observedCampaignState or "dead"
 	elseif state == "up" then
 		bossSeenUp[key] = true
 	elseif state == "dead" and bossSeenUp[key] and not bossKilled[key] then
@@ -689,7 +690,12 @@ local function FillBossLine(line, entry, index, seconds, isNext, frozen)
 	line.backing:Hide()
 	line.target = nil
 	line:EnableMouse(false)
-	if state == "dead" then
+	if state == "ended" or state == "unavailable" then
+		local color = STATE_COLORS.due
+		line.name:SetTextColor(color[1], color[2], color[3])
+		line.time:SetText(SurvivorUI_T(state == "ended" and "Campaign ended" or "Unavailable"))
+		line.time:SetTextColor(color[1], color[2], color[3])
+	elseif state == "dead" then
 		local color = STATE_COLORS.dead
 		line.name:SetTextColor(color[1], color[2], color[3])
 		-- Only the second it fell, when that was seen. The schedule
@@ -1128,6 +1134,7 @@ local function Draw(game, phase)
 	-- The clock going back means a new run: forget the last one's bosses.
 	if lastSeconds and seconds + 3 < lastSeconds then
 		bossSeenUp, bossKilled = {}, {}
+		campaignBosses, campaignFrozen = {}, nil
 	end
 	-- Reborn: a new run id means a new run even when the clock does not
 	-- rewind cleanly. The reset watcher fires once per transition
@@ -1137,6 +1144,7 @@ local function Draw(game, phase)
 		SurvivorUI_RebornRegisterReset(function()
 			bossSeenUp, bossKilled = {}, {}
 			endlessFrom = nil
+			campaignBosses, campaignFrozen = {}, nil
 		end)
 	end
 	if SurvivorUI_RebornCheckRun then
@@ -1303,10 +1311,23 @@ local function Draw(game, phase)
 		and SurvivorUIDB.trackerTags ~= false
 	local slots = math.max(tight and 0 or BOSS_SLOTS, Num(zone.bt), count)
 	local nextShown = false
+	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
 	for index = 1, count do
 		local entry = schedule[index]
-		-- In endless mode, the list as it stood at the victory: all slain.
-		local state = endless and "dead" or Field(entry, "state", 5) or "due"
+		local state = Field(entry, "state", 5) or "due"
+		local campaignState
+		if reborn then
+			local key = index..(Field(entry, "name", 3) or "?")
+			if not endless then
+				campaignBosses[key] = state
+			elseif not campaignFrozen then
+				local previous = campaignBosses[key]
+				campaignBosses[key] = (previous == "dead" or (previous and state == "dead")) and "dead"
+					or (previous and "ended" or "unavailable")
+			end
+			campaignState = endless and (campaignBosses[key] or "unavailable") or nil
+		end
+		state = campaignState or (endless and "dead" or state)
 		local isNext = state == "due" and not nextShown
 		if isNext then
 			nextShown = true
@@ -1340,9 +1361,10 @@ local function Draw(game, phase)
 		end
 
 		local line = BossLine(index)
-		FillBossLine(line, entry, index, seconds, isNext, endless)
+		FillBossLine(line, entry, index, seconds, isNext, endless, campaignState)
 		y = Put(line, y, 13)
 	end
+	if reborn and endless then campaignFrozen = true end
 	for index = count + 1, table.getn(head.ticks) do
 		head.ticks[index]:Hide()
 	end

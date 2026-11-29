@@ -926,6 +926,10 @@ SurvivorUI_CooldownNumber = CooldownNumber
 -- 0.2 (FloorHourglass.lua, SurvivorUI_TrueCooldown, by the spell's key).
 local function CooldownText(entry)
 	local cd = tonumber(Field(entry, "cdmax", 5)) or 0
+	if entry.kind == "racial" and not entry.passive and SurvivorUI_RebornRacialCooldown then
+		local left, maximum = SurvivorUI_RebornRacialCooldown(entry.spell)
+		if left ~= nil then cd = left > 0 and left or maximum end
+	end
 	if cd <= 0 then
 		return ""
 	end
@@ -1735,16 +1739,15 @@ local function Draw()
 	-- The row under the actives: the racial in the original game, no
 	-- row at all in Reborn. Passives follow it (original: none) or
 	-- follow the actives directly (Reborn).
-	local racialRow = Row(SLOTS + 1)
-	racialRow.icon:SetVertexColor(1, 1, 1)
-	if rebornActives then
-		racialRow.base:Hide()
-		racialRow:Hide()
-	elseif racialEntry then
-		Fill(racialRow, racialEntry, Slot(count, count), true)
-	else
-		racialRow.base:Hide()
-		racialRow:Hide()
+	if not rebornActives then
+		local racialRow = Row(SLOTS + 1)
+		racialRow.icon:SetVertexColor(1, 1, 1)
+		if racialEntry then
+			Fill(racialRow, racialEntry, Slot(count, count), true)
+		else
+			racialRow.base:Hide()
+			racialRow:Hide()
+		end
 	end
 	-- Passives (Reborn only): one row each, snapshot order with
 	-- racial passives last, directly under the actives.
@@ -1770,8 +1773,11 @@ local function Draw()
 		list:SetHeight(LIST_HEIGHT)
 	end
 	if rebornActives then
-		local cap = math.max(SLOTS, math.min(table.getn(rebornActives), 8))
-		list.count:SetText((table.getn(rebornActives) >= cap and "|cffff8080" or "|cffd0d0d0")..math.min(table.getn(rebornActives), cap).." / "..cap.."|r")
+		local learned = 0
+		for _, ability in ipairs(rebornActives) do
+			if ability.kind == "class" then learned = learned + 1 end
+		end
+		list.count:SetText((learned >= SLOTS and "|cffff8080" or "|cffd0d0d0")..learned.." / "..SLOTS.."|r")
 	else
 		list.count:SetText((slotted >= activeSlots and "|cffff8080" or "|cffd0d0d0")..math.min(slotted, activeSlots).." / "..activeSlots.."|r")
 	end
