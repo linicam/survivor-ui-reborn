@@ -559,7 +559,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			luckDetail = luck
 		end
 	end
-	local noteSize = compact and 11 or 13
+	local noteSize = compact and 11 or 12
 	local noteCount = 0
 	local function RenderNotes(list)
 		for _, note in ipairs(list or {}) do

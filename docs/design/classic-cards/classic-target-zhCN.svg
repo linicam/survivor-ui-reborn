@@ -1,1 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="790" viewBox="0 0 520 395" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, Noto Sans, sans-serif"><title>Classic 卡片目标设计</title><desc>Illustrative design reference, not a production renderer capture. Each card uses a 238 by 328 unit reference frame. Icons are schematic.</desc><rect width="520" height="395" fill="#101015"/><text x="14" y="17" font-size="13" font-weight="700" fill="#eee9f1" text-anchor="start">Classic 卡片 · 目标设计</text><text x="506" y="17" font-size="10" font-weight="400" fill="#aaa1b1" text-anchor="end">0.8.3 · 238 × 328</text><g transform="translate(14 39)"><rect x=".5" y=".5" width="237" height="327" rx="2" fill="#191321" stroke="#b16af5"/><rect x="14" y="14" width="38" height="38" rx="2" fill="#392a46" stroke="#806194"/><path d="M33 17L37 30L48 34L37 38L33 49L29 38L18 34L29 30Z" fill="#f7a257"/><text x="62" y="26" font-size="14" font-weight="700" fill="#c084fc" text-anchor="start">史诗</text><text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8" text-anchor="start">灼热之痛</text><text x="222" y="25" font-size="12" font-weight="400" fill="#c9c1d0" text-anchor="end">1</text><text x="14" y="70" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">等级 5 → 6</text><path d="M14 82H224" stroke="#554164" stroke-width="1"/><text x="14" y="108" font-size="19" font-weight="700" fill="#c084fc" text-anchor="start">伤害 +34%</text><text x="14" y="125" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">累计 86% → 149%</text><text x="14" y="151" font-size="19" font-weight="700" fill="#c084fc" text-anchor="start">冷却 −23%</text><text x="14" y="168" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">累计 10% → 31%</text><path d="M14 183H224" stroke="#554164" stroke-width="1"/><text x="14" y="202" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">每枚飞弹伤害</text><text x="14" y="223" font-size="16" font-weight="600" fill="#e9e4ec" text-anchor="start">608 →</text><text x="66" y="223" font-size="16" font-weight="600" fill="#86efac" text-anchor="start">815</text><rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/><text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">放逐 3</text></g><g transform="translate(268 39)"><rect x=".5" y=".5" width="237" height="327" rx="2" fill="#191321" stroke="#b16af5"/><rect x="14" y="14" width="38" height="38" rx="2" fill="#392a46" stroke="#806194"/><circle cx="33" cy="35" r="10" fill="none" stroke="#c084fc" stroke-width="3"/><path d="M26 22L33 17L40 22L33 29Z" fill="#c084fc"/><text x="62" y="26" font-size="14" font-weight="700" fill="#c084fc" text-anchor="start">史诗</text><text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8" text-anchor="start">埃库利亚指环</text><text x="222" y="25" font-size="12" font-weight="400" fill="#c9c1d0" text-anchor="end">2</text><text x="14" y="70" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">强化已装备戒指</text><path d="M14 82H224" stroke="#554164" stroke-width="1"/><text x="14" y="108" font-size="19" font-weight="700" fill="#c084fc" text-anchor="start">伤害 +10.3%</text><text x="14" y="125" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">首饰累计加成 184.3% → 194.6%</text><path d="M14 145H224" stroke="#554164" stroke-width="1"/><text x="14" y="164" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">人物伤害加成</text><text x="14" y="184" font-size="14" font-weight="600" fill="#e9e4ec" text-anchor="start">251% → 261.3%</text><text x="14" y="210" font-size="11" font-weight="400" fill="#c5bacb" text-anchor="start">预计实际伤害提升</text><text x="14" y="230" font-size="16" font-weight="600" fill="#86efac" text-anchor="start">+2.93%</text><rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/><text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">放逐 3</text></g><text x="14" y="386" font-size="9" font-weight="400" fill="#aaa1b1" text-anchor="start">示意图 · 非实机截图 · 品质与图标仅用于演示</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="2056" height="790" viewBox="0 0 1028 395" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, Noto Sans, sans-serif"><title>Classic 卡片目标设计</title><desc>Illustrative design reference, not a production renderer capture. Each card uses a 238 by 328 unit reference frame. Icons and values are schematic.</desc><rect width="1028" height="395" fill="#101015"/><text x="14" y="17" font-size="13" font-weight="700" fill="#eee9f1">Classic 卡片 · 目标设计</text><text x="1014" y="17" font-size="10" fill="#aaa1b1" text-anchor="end">0.8.3 · 238 × 328</text><g transform="translate(14 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#191321" stroke="#b16af5"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#392a46" stroke="#806194"/>
+<path d="M33 17L37 30L48 34L37 38L33 49L29 38L18 34L29 30Z" fill="#f7a257"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#c084fc">史诗</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">灼热之痛</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">1</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">等级 5 → 6</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#c084fc">伤害 +34%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">累计 86% → 149%</text>
+<text x="14" y="142" font-size="12"><tspan fill="#c5bacb">预计每枚飞弹</tspan><tspan fill="#e9e4ec" font-weight="600">  608 → </tspan><tspan fill="#86efac" font-weight="600">815</tspan></text>
+<text x="14" y="172" font-size="19" font-weight="700" fill="#c084fc">冷却时间 −23%</text>
+<text x="14" y="188" font-size="11" fill="#c5bacb">累计 10% → 31%</text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">放逐 3</text>
+</g><g transform="translate(268 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#191321" stroke="#b16af5"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#392a46" stroke="#806194"/>
+<circle cx="33" cy="35" r="10" fill="none" stroke="#c084fc" stroke-width="3"/><path d="M26 22L33 17L40 22L33 29Z" fill="#c084fc"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#c084fc">史诗</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">埃库利亚指环</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">2</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">强化你佩戴的戒指</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#c084fc">伤害 +10.3%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">首饰累计 184.3% → 194.6%</text>
+<text x="14" y="142" font-size="12"><tspan fill="#c5bacb">人物伤害加成</tspan><tspan fill="#e9e4ec" font-weight="600">  251% → </tspan><tspan fill="#86efac" font-weight="600">261.3%</tspan></text>
+<text x="14" y="160" font-size="12"><tspan fill="#c5bacb">预计直接伤害提升</tspan><tspan fill="#e9e4ec" font-weight="600">  </tspan><tspan fill="#86efac" font-weight="600">+2.93%</tspan></text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">放逐 3</text>
+</g><g transform="translate(522 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#121722" stroke="#4d8fe0"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#26344a" stroke="#4f6a94"/>
+<path d="M22 46L26 22L33 30L40 22L44 46Z" fill="#9b7bd1"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#60a5fa">稀有</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">恶魔知识</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">3</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">等级 7 → 8</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#60a5fa">恶魔伤害 +34%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">累计 227% → 304%</text>
+<text x="14" y="154" font-size="19" font-weight="700" fill="#60a5fa">攻击间隔 −13%</text>
+<text x="14" y="170" font-size="11" fill="#c5bacb">累计 13% → 24%</text>
+<text x="14" y="187" font-size="12" fill="#f0b85a">自身上限 20%：实际 13% → 20%</text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">放逐 3</text>
+</g><g transform="translate(776 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#121722" stroke="#4d8fe0"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#26344a" stroke="#4f6a94"/>
+<path d="M33 18L46 33L33 48L20 33Z" fill="none" stroke="#60a5fa" stroke-width="3"/><circle cx="33" cy="33" r="4" fill="#60a5fa"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#60a5fa">稀有</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">天选者印记</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">4</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">强化你佩戴的饰品</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#60a5fa">幸运 +18.9%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">首饰累计 22.5% → 41.4%</text>
+<text x="14" y="142" font-size="12"><tspan fill="#c5bacb">人物幸运</tspan><tspan fill="#e9e4ec" font-weight="600">  109% → </tspan><tspan fill="#86efac" font-weight="600">127.9%</tspan></text>
+<text x="14" y="160" font-size="12"><tspan fill="#c5bacb">每张传说概率</tspan><tspan fill="#e9e4ec" font-weight="600">  12.4% → </tspan><tspan fill="#86efac" font-weight="600">14.6%</tspan></text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">放逐 3</text>
+</g><text x="14" y="386" font-size="9" fill="#aaa1b1">示意图 · 非实机截图 · 品质、图标与数值仅用于演示</text></svg>
