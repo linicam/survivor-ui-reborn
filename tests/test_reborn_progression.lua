@@ -450,10 +450,10 @@ local actualTip = "向26码范围内的随机敌人发射2枚飞弹，每枚造�
 Tip("searing_pain", actualTip)
 local spellHand = { kind = "spell", lvl = 16 }
 local card = Skill("searing_pain", 5676, 6, 4, "c23:10:31 d34:86:149")
-assert(Preview(spellHand, card) == nil, "the second buff feed has not reported")
+assert(Preview(spellHand, card) == "projectile 608 → 815", "effective damage does not require an unrelated buff feed")
 Emit("AZSPLAYERBUFFS")
 Tip("searing_pain", actualTip)
-assert(Preview(spellHand, card) == nil, "the tooltip preceded the scoped stats")
+assert(Preview(spellHand, card) == "projectile 608 → 815", "a fresh effective tooltip does not require a subsequent sheet")
 Stats(84)
 Tip("searing_pain", actualTip)
 assert(Preview(spellHand, card) == "projectile 608 → 815")
@@ -466,6 +466,10 @@ assert(Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149 u30:0:30
 assert(Preview(spellHand, Skill("searing_pain", 5676, 6, 4, "d34:86:149 d25:86:133")) == nil)
 assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d18:227:286"))
 	== "demon 227 → 286")
+assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d65:569:1004 t2:6:8"))
+	== "demon 569 → 1004", "Session 037 seq 1650 carries authoritative cumulative totals")
+assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d25:88310000:110390000"))
+	== "demon 88310000 → 110390000", "large native totals do not depend on absolute residual")
 local jewelCard = Jewel(ring, "grow", "伤害+28.3%", "伤害=35.7%=64%=+", 2)
 assert(Preview({ kind = "jewel" }, jewelCard) == "direct 15.4")
 assert(Preview({ kind = "jewel" },
@@ -483,6 +487,8 @@ Emit("AZSBUFFS")
 Emit("AZSBUFFS")
 assert(refreshed == 1)
 assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard) == nil)
+Tip("searing_pain", actualTip)
+assert(Preview(spellHand, card) == "projectile 608 → 815", "a tip observed during the current buff state is eligible")
 AZS_BUFFS = {}
 Emit("AZSBUFFS")
 language = "zh"
@@ -694,6 +700,21 @@ Stats(250)
 assert(not Preview(jewelHand, third), "an advanced sheet must not be combined with unchanged gear")
 Stats(200)
 assert(Preview(jewelHand, third) == "direct 16.7")
+
+Start("azs:r00000009", 210, 21)
+AZS_BUFFS = { { spell = 47241, stacks = 1 } }
+Emit("AZSBUFFS")
+Gear(Row(ring, { 184, "伤害+184.3%", 4 }))
+Stats(251, 20, 80)
+AZS_BUFFS = { { spell = 47241, stacks = 1 }, { spell = 642, stacks = 1 } }
+Emit("AZSBUFFS")
+local observedRing = Jewel(ring, "grow", "伤害+10.4%", "伤害=184.3%=194.6%=+", 0)
+local observedGain = assert(damage.Preview(jewelHand, observedRing), "Session 037 seq 1755")
+assert(math.abs(observedGain.gain - 2.9344729) < 0.0001 and observedGain.statBefore == 251)
+assert(math.abs(observedGain.statAfter - 261.3) < 0.0001)
+AZS_BUFFS = {}
+Emit("AZSBUFFS")
+assert(not damage.Preview(jewelHand, observedRing), "a known damage-buff edge invalidates the sheet")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")

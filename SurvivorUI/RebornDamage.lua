@@ -108,6 +108,8 @@ local function Research(event, stats)
 	SurvivorUI_RebornRecord("damage_context", {
 		event = event, revision = revision, run = scope.run, endless = scope.endless, level = scope.level,
 		phase = event == "run" and AZS_RUN.ph or nil, buffs = scope.buffs, playerBuffs = scope.playerBuffs,
+		hunt = event == "run" and AZS_RUN.hunt or nil, bk = event == "run" and AZS_RUN.bk or nil,
+		bo = event == "run" and AZS_RUN.bo or nil, bs = event == "run" and AZS_RUN.bs or nil,
 		dmg = stats and Model.Number(stats.dmg), buff = stats and Model.Number(stats.buff),
 		crit = stats and Model.Number(stats.crit), critd = stats and Model.Number(stats.critd), cap = scope.critCap,
 		sheet = event == "stats" and (scope.stats and "accepted" or "waiting") or nil,
@@ -246,7 +248,7 @@ function Damage.CardPick(hand, card)
 		local picked = current.pendingJewelry[key]
 		local signature = OfferSignature(hand)
 		if picked and picked.offer == offer and picked.hand == signature then return end
-		if current.stats and current.stats.buff == 0 and current.buffs == "" and current.playerBuffs == "" then
+		if current.stats then
 			current.gearBaseline = current.stats
 		end
 		current.gearBaselineMatched = nil
@@ -294,10 +296,8 @@ local function ObserveOffer()
 	RefreshCards()
 end
 
-local function Fresh(current)
-	return current and current.active and current.level and current.stats and current.jewelry
-		and current.buffs == "" and current.playerBuffs == "" and current.stats.buff == 0
-		and not Pending(current)
+local function EffectiveContext(current)
+	return current and current.active and current.level and not Pending(current)
 end
 
 function Damage.SpellTip(key, rank, text)
@@ -306,7 +306,9 @@ function Damage.SpellTip(key, rank, text)
 	if not (current and skill and skill.patterns) then return end
 	local amount = ParseAmount(text, skill.patterns)
 	local previous = current.tips[key]
-	local eligible = Fresh(current) and amount and rank and current.ranks[key] == rank
+	-- This is already an effective native damage description. It needs
+	-- the current rank and context, not a separate quiet-buff sheet.
+	local eligible = EffectiveContext(current) and amount and rank and current.ranks[key] == rank
 	if eligible and previous and previous.revision == revision and previous.rank == rank and previous.text == text then return end
 	if eligible or previous then
 		current.tips[key] = eligible and { revision = revision, rank = rank, text = text, amount = amount } or nil
@@ -327,12 +329,18 @@ local function DirectBoost(card, skill)
 		if affix.code == "d" then
 			if found then return end
 			found = affix
-		elseif not skill.independent[affix.code] then
+		elseif skill.patterns and not skill.independent[affix.code] then
 			return
 		end
 	end
-	if found and found.before and found.after
-		and math.abs((100 + found.before) * (1 + found.amount / 100) - 100 - found.after) <= 2 then return found end
+	if not (found and found.before and found.after and found.after > found.before) then return end
+	-- The cumulative demon value is already provided by the offer, even
+	-- when rounding or other native factors change the implied multiplier.
+	if not skill.patterns then return found end
+	local expected = (100 + found.before) * (1 + found.amount / 100) - 100
+	-- The wire gives integer percentages, including the offered factor.
+	local tolerance = 0.5 + 0.5 * (1 + found.amount / 100) + (100 + found.before + 0.5) * 0.005
+	if math.abs(expected - found.after) <= tolerance then return found end
 end
 
 local function Spell(current, card)
@@ -345,7 +353,7 @@ local function Spell(current, card)
 	if not rank or rank < 2 or (observedRank and rank ~= observedRank + 1) then return end
 	if skill.unit == "demon" then return { unit = skill.unit, before = boost.before, after = boost.after } end
 	local tip = current.tips[card.key]
-	if not Fresh(current) or not tip or tip.revision ~= revision or tip.rank + 1 ~= rank
+	if not EffectiveContext(current) or not tip or tip.revision ~= revision or tip.rank + 1 ~= rank
 		or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then return end
 	local ratio = Model.DamageRatio(0, boost.amount)
 	return { unit = skill.unit, before = tip.amount, after = math.floor(tip.amount * ratio + 0.5) }
@@ -383,18 +391,20 @@ local function JewelryGain(current, card)
 	-- The preview totals are for the whole stat, so verify the delta
 	-- against the single positive effect the card says it adds.
 	if before and after and math.abs(before - current.bonuses[stat]) <= 0.21
-		and math.abs((after - before) - gain) <= 0.21 then return stat, gain end
+		and math.abs((after - before) - gain) <= 0.21 then return stat, after - before end
 end
 
 local function Jewelry(current, card)
-	if not Fresh(current) then return end
+	if not EffectiveContext(current) or not current.stats or not current.jewelry then return end
 	local stat, gain = JewelryGain(current, card)
 	if not stat then return end
 	local stats = current.stats
 	if stat == "dmg" then
 		local ratio = Model.DamageRatio(stats.dmg, stats.dmg + gain)
 		local relative = ratio and 100 * (ratio - 1)
-		if relative and relative >= 0.05 then return { unit = "direct", gain = relative } end
+		if relative and relative >= 0.005 then
+			return { unit = "direct", gain = relative, stat = stat, statBefore = stats.dmg, statAfter = stats.dmg + gain }
+		end
 		return
 	end
 
@@ -411,7 +421,11 @@ local function Jewelry(current, card)
 		afterBonus = bonus + gain
 	end
 	local relative = 100 * (Model.ExpectedHitRatio(1, chance, bonus, afterChance, afterBonus) - 1)
-	if relative >= 0.05 then return { unit = "expected", gain = relative } end
+	if relative >= 0.005 then
+		local before, after = chance, afterChance
+		if stat == "critd" then before, after = bonus, afterBonus end
+		return { unit = "expected", gain = relative, stat = stat, statBefore = before, statAfter = after }
+	end
 end
 
 function Damage.Preview(hand, card)
@@ -446,20 +460,22 @@ end
 local function ObserveStats()
 	local current = Context()
 	if not current or type(AZS_RUNSTATS) ~= "table" then return end
-	local stats = { buff = Model.Number(AZS_RUNSTATS.buff), bonuses = current.bonuses }
+	local stats = { bonuses = current.bonuses }
 	for _, field in ipairs(sheetFields) do stats[field] = Model.Number(AZS_RUNSTATS[field]) end
-	local eligible = not Pending(current) and current.buffs ~= nil
-		and current.playerBuffs ~= nil and current.jewelry ~= nil and stats.dmg ~= nil
+	local eligible = EffectiveContext(current) and current.jewelry ~= nil and stats.dmg ~= nil
 		and MatchingSheet(current, stats)
 	local previous = current.stats
+	local damageChanged = current.observedDamage ~= nil and current.observedDamage ~= stats.dmg
+	current.observedDamage = stats.dmg
 	current.stats = eligible and stats or nil
 	if eligible then
 		current.critAwaitingStats = nil
 		current.gearBaselineMatched = current.gearBaseline ~= nil or nil
 	end
-	if (previous ~= nil) ~= eligible or (previous and (stats.dmg ~= previous.dmg or stats.buff ~= previous.buff)) then
+	if damageChanged then
 		Invalidate()
-	elseif previous and (stats.crit ~= previous.crit or stats.critd ~= previous.critd) then
+	elseif (previous ~= nil) ~= (current.stats ~= nil)
+		or previous and (stats.crit ~= previous.crit or stats.critd ~= previous.critd) then
 		visibleDirty = true
 	end
 	Research("stats", AZS_RUNSTATS)
@@ -490,15 +506,22 @@ local function ObserveBuffs(field, rows, id)
 		if SurvivorUI_RebornActive() and AZS_ZONE and tonumber(AZS_ZONE.hub) ~= 1 then earlyBuffs[field] = rows end
 		return
 	end
-	local parts = {}
+	local parts, sheetParts = {}, {}
 	for _, row in ipairs(rows) do
-		table.insert(parts, Pack(row, { id, "stacks" }))
+		local part = Pack(row, { id, "stacks" })
+		table.insert(parts, part)
+		-- Divine Shield changes incoming damage only.
+		if field == "buffs" and tonumber(row.spell) ~= 642 then table.insert(sheetParts, part) end
 	end
 	table.sort(parts)
 	local signature = table.concat(parts, "|")
 	if current[field] ~= signature then
 		current[field] = signature
-		InvalidateStats(current)
+		table.sort(sheetParts)
+		local statSignature = table.concat(sheetParts, "|")
+		local prior = current.statBuffs
+		if field == "buffs" then current.statBuffs = statSignature end
+		if field == "playerBuffs" or (prior or "") ~= statSignature then InvalidateStats(current) else Invalidate() end
 		Research(field)
 		RefreshCards()
 	elseif SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() and current[field.."Repeat"] ~= revision then
