@@ -51,6 +51,138 @@ local function VisibleTexts(scene)
 	return out
 end
 
+local function Inside(inner, outer)
+	return inner.left >= outer.left - 0.5 and inner.right <= outer.right + 0.5
+		and inner.bottom >= outer.bottom - 0.5 and inner.top <= outer.top + 0.5
+end
+
+local function Box(scene, region)
+	local left, bottom, right, top = scene.frames.Rect(region)
+	return left and { left = left, bottom = bottom, right = right, top = top }
+end
+
+local function TooltipLines()
+	local lines = {}
+	for index = 1, GameTooltip:NumLines() do lines[index] = Plain(GameTooltip.rows[index]:GetText()) end
+	return lines
+end
+
+local function Hover(region)
+	this = region
+	region.scripts.OnEnter()
+	local lines = TooltipLines()
+	if region.scripts.OnLeave then region.scripts.OnLeave() end
+	return lines
+end
+
+-- The fixture build (tests/fixtures/hud_warlock_build.lua) through the
+-- production pipeline: Build rows, the bar's buttons and both tooltips.
+local function CheckBuild(name, scene, spec, texts)
+	local build, zh = spec.build, scene.locale == "zhCN"
+	local barRank, barSlot, classCount, racialIcons = {}, {}, 0, {}
+	for index, spell in ipairs(build.spells) do barRank[spell.key], barSlot[spell.key] = spell.rank, index end
+	local rows = {}
+	for _, region in ipairs(scene.frames.regions) do
+		if region.abilityKey and region:IsVisible() and Owner(region) == SurvivorUIBuild then rows[region.abilityKey] = region end
+	end
+	local buildBox, wornBox, rowBox = Box(scene, SurvivorUIBuild), Box(scene, SurvivorUIWorn), Box(scene, SurvivorUIRow)
+	for _, ability in ipairs(build.abilities) do
+		if ability.kind == "class" then classCount = classCount + 1 else racialIcons[ability.icon] = true end
+		local row, rank = rows[ability.key], barRank[ability.key] or ability.rank
+		Check(row ~= nil, name .. ": Build shows " .. ability.key)
+		if row then
+			Check(row.ability == ability.name, name .. ": Build names " .. ability.key .. " '" .. tostring(row.ability) .. "'")
+			Check(Plain(row.rank:GetText()) == tostring(rank), name .. ": Build ranks " .. ability.key .. " "
+				.. Plain(row.rank:GetText()) .. ", the bar's " .. rank)
+			Check(row.icon:GetTexture() == ability.icon, name .. ": Build icon of " .. ability.key)
+			local tip = Hover(row)
+			local rankLine = SurvivorUI_TF("Rank {1}", rank)
+			local ranked = false
+			for _, line in ipairs(tip) do ranked = ranked or string.sub(line, 1, string.len(rankLine)) == rankLine end
+			Check(tip[1] == ability.name and ranked, name .. ": Build tooltip of " .. ability.key .. " reads '"
+				.. tostring(tip[1]) .. "' with '" .. rankLine .. "'")
+			if barSlot[ability.key] then
+				Check(row.actionSlot == barSlot[ability.key], name .. ": Build reads " .. ability.key .. " from button "
+					.. tostring(row.actionSlot) .. ", the bar holds it on " .. barSlot[ability.key])
+				local button = getglobal("ActionButton" .. barSlot[ability.key])
+				local icon = getglobal(button:GetName() .. "Icon")
+				local box = Box(scene, button)
+				Check(button:IsVisible() and icon:IsVisible() and icon:GetTexture() == ability.icon and box and Inside(box, rowBox),
+					name .. ": the bar shows " .. ability.key .. " on button " .. barSlot[ability.key])
+				local barTip = Hover(button)
+				Check(barTip[1] == ability.name and tonumber(string.match(barTip[2] or "", "(%d+)")) == rank,
+					name .. ": the bar's tooltip of " .. ability.key .. " reads '" .. tostring(barTip[1]) .. "', '"
+					.. tostring(barTip[2]) .. "'")
+			end
+			if zh then
+				Check(not string.find(Plain(row.name:GetText()), "%a"), name .. ": Build row '" .. Plain(row.name:GetText()) .. "' localized")
+			end
+		end
+	end
+	local count = Plain(SurvivorUIBuild.count:GetText())
+	Check(count == classCount .. " / 6", name .. ": class slots read '" .. count .. "', " .. classCount .. " class rows")
+	for slot = 1, 12 do
+		Check(not racialIcons[GetActionTexture(slot) or ""], name .. ": action slot " .. slot .. " holds no racial")
+	end
+
+	local stomp, extra = rows.war_stomp, SurvivorUIExtra12
+	local counter = extra.survivorCounter
+	local left = counter and counter:IsVisible() and tonumber(Plain(counter.text:GetText()))
+	Check(extra:IsVisible() and extra.spell == 20549 and extra.icon:GetTexture() == build.abilities[8].icon,
+		name .. ": War Stomp sits on the = button")
+	Check(left and left > 0 and left < 15, name .. ": the = button counts War Stomp's cooldown (" .. tostring(left) .. ")")
+	local rowLeft = stomp and tonumber(string.match(Plain(stomp.cd:GetText()), "([%d.]+)"))
+	-- Build redraws every 0.25 s, the button's count every 0.1 s; both show tenths.
+	Check(left and rowLeft and math.abs(left - rowLeft) <= 0.3, name .. ": Build's War Stomp cooldown "
+		.. tostring(rowLeft) .. " matches the button's " .. tostring(left))
+	Check(stomp and stomp.actionSlot == 12, name .. ": Build reads War Stomp from the = button")
+
+	local passive
+	for _, region in ipairs(scene.frames.regions) do
+		if type(region.ability) == "table" and region.ability.key == "the_human_spirit" then passive = region end
+	end
+	local passiveBox = passive and Box(scene, passive)
+	Check(passive and passive:IsVisible() and passive.icon:GetTexture() == build.abilities[7].icon and passiveBox
+		and passiveBox.left >= 0 and passiveBox.bottom >= 0, name .. ": The Human Spirit's icon shows under the bar")
+	if passive then
+		Check(Hover(passive)[1] == build.abilities[7].name, name .. ": The Human Spirit's icon tooltip")
+		for _, text in ipairs(texts) do
+			if text.owner ~= SurvivorUIRow and text.owner ~= GameTooltip then
+				Check(not Overlap(passiveBox, text), name .. ": The Human Spirit's icon clears '" .. Plain(text.region.text) .. "'")
+			end
+		end
+	end
+
+	-- Every row on screen. The Jewelry panel's 5-unit bottom padding passes the
+	-- stand-in's 720-unit screen by 0.8 in enUS +2 late Endless; a 1.12 client's
+	-- UIParent is 768 / UI scale tall, not checked on Reborn.
+	local screen = { left = 0, bottom = 0, right = scene.frames.width, top = scene.frames.height }
+	for _, panel in ipairs({ SurvivorUIBuild, SurvivorUIWorn }) do
+		for _, line in ipairs(panel.childFrames) do
+			local box = line:IsVisible() and Box(scene, line)
+			if box then Check(Inside(box, screen), name .. ": " .. panel:GetName() .. " rows stay on screen") end
+		end
+	end
+	for _, box in ipairs({ buildBox, wornBox }) do
+		for _, other in ipairs({ SurvivorUITracker, SurvivorUIBosses, SurvivorUIRow }) do
+			local otherBox = other and other:IsVisible() and Box(scene, other)
+			Check(not (otherBox and Overlap(box, otherBox)), name .. ": Build and Jewelry clear " .. tostring(other and other:GetName()))
+		end
+	end
+	for _, text in ipairs(texts) do
+		local owner = text.owner == SurvivorUIBuild and buildBox or text.owner == SurvivorUIWorn and wornBox
+		if owner then
+			local plain = Plain(text.region.text)
+			Check(Inside(text, owner), name .. ": '" .. plain .. "' stays inside its panel")
+			local width = text.region.width
+			if width and width > 0 and not string.find(plain, "\n") then
+				Check(text.region:GetStringWidth() <= width + 0.5, name .. ": '" .. plain .. "' fits its cell")
+			end
+			if zh then Check(not string.find(plain, "%a"), name .. ": '" .. plain .. "' localized") end
+		end
+	end
+end
+
 for _, locale in ipairs({ "enUS", "zhCN" }) do
 	for _, bump in ipairs({ 0, 2 }) do
 		for _, spec in ipairs(dofile("tests/hud_scenes.lua")(locale)) do
@@ -82,6 +214,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 				end
 			end
 			Check(SurvivorUITracker:IsVisible(), name .. ": Tracker shows")
+			if spec.build then CheckBuild(name, scene, spec, texts) end
 			if spec.name == "bosses" then
 				local rift = locale == "zhCN" and "格拉斯（裂隙）" or "Gluth (Rift)"
 				local found

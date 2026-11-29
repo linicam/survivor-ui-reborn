@@ -1433,6 +1433,12 @@ end
 -- now and then (Amarolk's, 2026-10-25), more trouble than a drag is worth;
 -- the bar is locked against a drag instead (SurvivorUI.lua, from v3.0.32).
 function SurvivorUI_SpellSlot(index)
+	-- Reborn's list carries no racial: its last spell sits on its own button.
+	-- Diagnostic sessions 002-006 read the sixth spell's tooltip from slot 6;
+	-- session 001 found slot 12 empty.
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		return index
+	end
 	local count = table.getn(AZS_SPELLS or {})
 	return (index == count and count > 0) and 12 or index
 end

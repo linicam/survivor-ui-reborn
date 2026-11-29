@@ -1773,8 +1773,10 @@ local function Draw()
 		list:SetHeight(LIST_HEIGHT)
 	end
 	if rebornActives then
+		-- A class passive takes one of the six class slots: every recorded full
+		-- build is five actives and the passive, with the card tray's slm=6.
 		local learned = 0
-		for _, ability in ipairs(rebornActives) do
+		for _, ability in ipairs(rebornAll) do
 			if ability.kind == "class" then learned = learned + 1 end
 		end
 		list.count:SetText((learned >= SLOTS and "|cffff8080" or "|cffd0d0d0")..learned.." / "..SLOTS.."|r")

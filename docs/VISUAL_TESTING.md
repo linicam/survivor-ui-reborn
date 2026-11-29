@@ -24,7 +24,7 @@ lua5.1 tests/test_hud_layout.lua                 # whole-addon HUD assertions, L
 | `progression-<locale>-<scale>.png` | Skill upgrade viewer grouped by skill and ordered by time, for a saved Campaign |
 | `luck-<locale>-<scale>.png` | XP bar and Luck card |
 | `guide-luck-<locale>-<scale>.png` | The Guide's Luck page; the Guide takes no font bump, so +2 raises every font on the stand-in as a stress test |
-| `hud-<locale>-<scale>-<scene>.png` | The whole in-run HUD, 1280×720: a Campaign with elites, boss, Rift boss and guardian with Boss Bars on, Campaign victory with an unresolved boss, the Campaign-to-Endless transition, a long Endless run, and the pause menu with Run History and the Guide open |
+| `hud-<locale>-<scale>-<scene>.png` | The whole in-run HUD, 1280×720, with a Warlock build in every scene: a Campaign with elites, boss, Rift boss and guardian with Boss Bars on, the same with the Build tooltip of the class passive, Campaign victory with an unresolved boss, the Campaign-to-Endless transition, a long Endless run, and the pause menu with Run History and the Guide open |
 
 The HUD scenes load every file of the addon in `.toc` order, which uses Lua 5.0's implicit `arg` varargs, so they need Lua 5.1; `test_hud_layout.lua` skips on other versions and `render_visuals.py` skips the HUD without `--lua51`. Their "+2" is the font bump a face can carry (`SurvivorUI.lua` FACES), applied before the other files load.
 
@@ -51,11 +51,12 @@ Native game files are never committed.
 | `tests/render_cards.lua`, `tests/render_progression.lua`, `tests/render_luck_card.lua`, `tests/render_guide_luck.lua` | Dump laid-out regions as JSON. |
 | `scripts/render_frames.py` | Draws a dump. |
 | `tests/test_card_layout.lua` | Bounds, overlap, hierarchy, rarity color, Banish, missing forecast, Shift and native-style assertions. |
-| `tests/support/client.lua` | Client API stand-ins for loading the whole addon: units (a level-30 Warlock at full health), empty auras, spells, chat and cooldowns, slash commands, timing, stock frames (never parented to UIParent, so never drawn) and frame enumeration. |
-| `tests/hud_scenes.lua` | HUD scenes: AZSRUN, AZSZONE, AZSSCHED, AZSUNITS, AZSLAIRS and AZSRIFT in recorded shapes, per-scene saved settings, and earlier states shown first in the same session. |
+| `tests/support/client.lua` | Client API stand-ins for loading the whole addon: units (a level-30 Warlock at full health), empty auras and chat, action slots filled in `AZS_SPELLS` order with their spell names and icons, the stock bar buttons `ActionButton1-12`, `CooldownFrame_SetTimer`, the bar's tooltip as the native `Spells.lua` hook writes it, slash commands, timing, other stock frames (never parented to UIParent, so never drawn) and frame enumeration. |
+| `tests/hud_scenes.lua` | HUD scenes: AZSRUN, AZSZONE, AZSSCHED, AZSUNITS, AZSLAIRS and AZSRIFT in recorded shapes, a build, per-scene saved settings, earlier states shown first in the same session, and a hovered Build row. |
+| `tests/fixtures/hud_warlock_build.lua` | The build: `AZSABILITIES`, `AZSSPELLS`, `AZSSPELLTIP` and `AZSGEAR` rows sanitized from private Session 037 (abilities seq 1186 and 2337, tip seq 2341, gear seq 2998), five class actives, Demonic Knowledge, The Human Spirit and War Stomp, and a rank-100 stress variant. enUS text is a host translation. |
 | `tests/hud_scene.lua`, `tests/show_hud.lua` | Load the addon, fire its load events, apply native state and run frames; handler errors are collected per file. |
 | `tests/render_hud.lua` | Dumps each HUD scene's screen. |
-| `tests/test_hud_layout.lua` | No handler errors, text on screen, no text overlap between modules, no untranslated zhCN words, Boss Bars when enabled, popup stacking and Escape order over the pause menu, the Rift boss label, and the Tracker and Dial Endless countdown following `nbat`, holding while paused, falling back to `nb` and ending at a boss arrival. |
+| `tests/test_hud_layout.lua` | No handler errors, text on screen, no text overlap between modules, no untranslated zhCN words; Build, bar buttons and both tooltips showing the same abilities and ranks, class slots counting the class passive and no racial, War Stomp's cooldown on the = button and in Build, The Human Spirit's icon, Build and Jewelry clear of other modules, inside their panels and localized; Boss Bars when enabled, popup stacking and Escape order over the pause menu, the Rift boss label, and the Tracker and Dial Endless countdown following `nbat`, holding while paused, falling back to `nb` and ending at a boss arrival. |
 
 ## What is simulated
 
@@ -63,6 +64,6 @@ Native game files are never committed.
 - **Native cards.** `native_cards.lua` reproduces the 0.8.3 numbers and text flow, not the native code. Native art, rim and crystal textures, icons and the Banish border are placeholders. The Banish frame is drawn inside its transparent padding as an estimate.
 - **Input and lifecycle.** Mouse focus, hit testing, key handling, animation, Escape and the tray are not run. Hover is triggered by calling the card's `OnEnter`, and `MouseIsOver` reports the scene's hovered card.
 - **Data.** Forecasts, worn gear and hands are scene values modelled on recorded wire shapes. `SurvivorUI_RebornCardCapLines` passes text through.
-- **HUD.** The native addon's globals and messages are scene values, events fire once in load order, frames advance in fixed 0.1 s steps, and the native HUD itself (run bar, boss bars, spell bar) is not drawn. Tinted images (coins, icons) are translucent outlines and additive glows are left out. The action bar and unit frames show empty slots because no spells or auras are simulated, and Run History opens with no saved runs.
+- **HUD.** The native addon's globals and messages are scene values, events fire once in load order, frames advance in fixed 0.1 s steps, and the native HUD itself (run bar, boss bars, spell bar) is not drawn. The server answers an ability request on the next frame; a later state answers one more, standing for the requests of the skipped minutes. Game icons are placeholders lettered from their file names, other tinted images are translucent outlines, and additive glows are left out. Action slot cooldowns are 0, the hidden scanning tooltip reads no lines (so Build's Info column is empty), auras are empty, and Run History opens with no saved runs.
 
 Treat these renders as evidence of the addon's layout logic. Native fonts, input and composition need the installed client.

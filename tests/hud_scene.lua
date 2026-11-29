@@ -6,8 +6,9 @@
 -- Simulated: the client API (tests/support/client.lua), GameTooltip, glyph
 -- metrics (shipped Noto fonts), the native addon's globals and messages
 -- (scene values modelled on recorded AZSRUN, AZSUNITS, AZSLAIRS and AZSRIFT
--- shapes), events (fired once in load order) and frame time (fixed steps).
--- The native HUD itself is not drawn.
+-- shapes, and recorded AZSABILITIES, AZSSPELLS, AZSSPELLTIP and AZSGEAR rows
+-- with the native API's handling of them), events (fired once in load order)
+-- and frame time (fixed steps). The native HUD itself is not drawn.
 table.getn = table.getn or function(t) return #t end
 unpack = unpack or table.unpack
 math.mod = math.mod or math.fmod
@@ -15,6 +16,11 @@ string.gfind = string.gfind or string.gmatch
 
 return function(options)
 	local locale, bump = options.locale or "enUS", options.bump or 0
+	-- A fresh client: no native table or stamp of an earlier scene in this
+	-- process (the clock restarts, so a stale stamp could equal a new one).
+	for key in pairs(_G) do
+		if string.find(key, "^AZS_") then _G[key] = nil end
+	end
 	local Frames = dofile("tests/support/frames.lua").Install()
 	Frames.UseFontMetrics(locale)
 	GameTooltip = dofile("tests/support/tooltip.lua")()
@@ -29,7 +35,9 @@ return function(options)
 	AZS_GetPhase = function() return phase end
 	AZS_GetRunTime = function() return runTime end
 	AZS_GetRunLength = function() return AZS_RUN and tonumber(AZS_RUN.fin) or 0 end
-	AZS_RequestAbilities = function() end
+	-- The server answers a request with the AZSABILITIES line on the next frame.
+	local requested, build = false, nil
+	AZS_RequestAbilities = function() requested = true end
 	AZS_GetLairs = function() return AZS_LAIRS end
 	AZS_IsHudShown = function() return true end
 	AZS_SetHudShown = function() end
@@ -53,13 +61,15 @@ return function(options)
 	local scene = { frames = Frames, client = client, locale = locale, bump = bump, errors = {} }
 	-- A handler that fails on a missing client stand-in is recorded, not fatal,
 	-- so one module's gap does not hide the others; tests assert on the list.
-	local function Run(region, handler, ...)
-		this = region
-		local ok, err = pcall(handler, region, ...)
+	local function Record(ok, err)
 		if not ok then
 			local where = string.match(tostring(err), "([%w_]+%.lua):%d+") or "?"
 			scene.errors[where] = scene.errors[where] or tostring(err)
 		end
+	end
+	local function Run(region, handler, ...)
+		this = region
+		Record(pcall(handler, region, ...))
 	end
 	function scene.Fire(name, ...)
 		event = name
@@ -71,7 +81,40 @@ return function(options)
 		end
 	end
 	function scene.Emit(name, message)
-		for _, fn in ipairs(listeners[name] or {}) do fn(message) end
+		for _, fn in ipairs(listeners[name] or {}) do Record(pcall(fn, message)) end
+	end
+	local function Rows(source)
+		local out = {}
+		for index, row in ipairs(source or {}) do
+			out[index] = {}
+			for key, value in pairs(row) do out[index][key] = value end
+		end
+		return out
+	end
+	-- Each line's globals are set first, as the native AzerothSurvivorsAPI
+	-- handlers run before any addon's.
+	local function Answer()
+		if not (requested and build) then return end
+		requested = false
+		AZS_ABILITIES, AZS_ABILITIES_UPDATED = Rows(build.abilities), GetTime()
+		scene.Emit("AZSABILITIES", "")
+	end
+	local function SendBuild(next)
+		build = next
+		for _, ability in ipairs(build.abilities) do client.SetSpell(ability.spell, ability.name, ability.icon) end
+		AZS_SPELLS, AZS_SPELLS_UPDATED, AZS_SPELLS_AT = Rows(build.spells), GetTime(), GetTime()
+		client.SetActions(AZS_SPELLS)
+		scene.Emit("AZSSPELLS", "")
+		AZS_SPELLTIPS = {}
+		for _, spell in ipairs(build.spells) do
+			local text = build.tips[spell.key]
+			if text then
+				AZS_SPELLTIPS[spell.key] = text
+				scene.Emit("AZSSPELLTIP", "key=" .. spell.key .. ";text=" .. text)
+			end
+		end
+		AZS_GEAR, AZS_GEAR_UPDATED = Rows(build.gear), GetTime()
+		scene.Emit("AZSGEAR", "")
 	end
 	-- One frame: every visible frame's OnUpdate, after the native clock moves.
 	function scene.Tick(seconds)
@@ -79,6 +122,7 @@ return function(options)
 		client.Advance(seconds)
 		if phase == "playing" then runTime = runTime + seconds end
 		if AZS_RUN then AZS_RUN.t = runTime end
+		Answer()
 		arg1 = seconds
 		for index = 1, table.getn(Frames.regions) do
 			local region = Frames.regions[index]
@@ -90,14 +134,24 @@ return function(options)
 	end
 	function scene.Set(state)
 		phase = state.phase or phase
+		-- A state minutes later stands for the snapshot requests the addon made
+		-- meanwhile (its racial resync asks every cooldown): one is answered.
+		if build and AZS_ABILITIES_UPDATED and state.time and math.abs(state.time - runTime) > 5 then requested = true end
 		if state.time then runTime = state.time end
 		-- Only the native tables a state names are replaced, as each arrives on its own line.
+		local zoned = state.zone and state.zone ~= AZS_ZONE
 		AZS_RUN, AZS_ZONE, AZS_SCHEDULE = state.run or AZS_RUN, state.zone or AZS_ZONE, state.schedule or AZS_SCHEDULE
 		AZS_UNITS, AZS_LAIRS = state.units or AZS_UNITS, state.lairs or AZS_LAIRS
 		AZS_RIFT, AZS_STATS = state.rift or AZS_RIFT, state.stats or AZS_STATS
 		AZS_LAIRS_UPDATED = (AZS_LAIRS_UPDATED or 0) + 1
 		AZS_UNITS_UPDATED = (AZS_UNITS_UPDATED or 0) + 1
 		if state.run then state.run.t = runTime end
+		if zoned then
+			AZS_ABILITIES, AZS_ABILITIES_UPDATED = {}, nil
+			scene.Emit("AZSZONE", "")
+		end
+		if state.run then scene.Emit("AZSRUN", "") end
+		if state.build and state.build ~= build then SendBuild(state.build) end
 	end
 	function scene.Phase() return phase end
 	function scene.RunTime() return runTime end

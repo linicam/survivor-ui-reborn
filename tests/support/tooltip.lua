@@ -1,6 +1,7 @@
 -- A host stand-in for GameTooltip on the frame stand-in: owner, anchor, a title
--- and wrapped lines in a dark box beside its owner, for rendering hover states.
--- The client's tooltip art, clamping and line metrics are not simulated.
+-- and wrapped lines in a dark box beside its owner, or where an ANCHOR_NONE
+-- caller puts it, clamped to the screen, for rendering hover states. The
+-- client's tooltip art, double lines and line metrics are not simulated.
 -- Requires tests/support/frames.lua to be installed first.
 local WIDTH, PAD = 260, 8
 
@@ -16,8 +17,9 @@ return function()
 	local function Row(index)
 		local row = tip.rows[index]
 		if not row then
-			row = tip:CreateFontString(nil, "OVERLAY")
+			row = tip:CreateFontString("GameTooltipTextLeft" .. index, "OVERLAY")
 			tip.rows[index] = row
+			tip:CreateFontString("GameTooltipTextRight" .. index, "OVERLAY"):Hide()
 		end
 		row:SetFont("Tooltip font", index == 1 and 14 or 12, "OUTLINE")
 		return row
@@ -25,6 +27,7 @@ return function()
 	function tip:SetOwner(owner, anchor) self.owner, self.anchor, self.count = owner, anchor, 0 end
 	function tip:IsOwned(owner) return self.owner == owner and self:IsShown() end
 	function tip:ClearLines() self.count = 0 end
+	function tip:NumLines() return self.count end
 	function tip:AddLine(text, r, g, b, wrap)
 		self.count = self.count + 1
 		local row = Row(self.count)
@@ -57,11 +60,21 @@ return function()
 		end
 		self:SetWidth(width + 2 * PAD)
 		self:SetHeight(y + PAD - 3)
-		self:ClearAllPoints()
-		if self.anchor == "ANCHOR_RIGHT" and self.owner then
-			self:SetPoint("BOTTOMLEFT", self.owner, "TOPRIGHT", 0, 0)
-		else
-			self:SetPoint("BOTTOM", self.owner or UIParent, "TOP", 0, 4)
+		-- ANCHOR_NONE leaves the placing to the caller's own points.
+		if self.anchor ~= "ANCHOR_NONE" or self:GetNumPoints() == 0 then
+			self:ClearAllPoints()
+			if self.anchor == "ANCHOR_RIGHT" and self.owner then
+				self:SetPoint("BOTTOMLEFT", self.owner, "TOPRIGHT", 0, 0)
+			else
+				self:SetPoint("BOTTOM", self.owner or UIParent, "TOP", 0, 4)
+			end
+		end
+		-- Clamped to the screen, as the client's GameTooltip is.
+		local left, bottom, right, top = self:GetLeft(), self:GetBottom(), self:GetRight(), self:GetTop()
+		if left then
+			local dx = math.max(0, -left) - math.max(0, right - UIParent:GetWidth())
+			local dy = math.max(0, -bottom) - math.max(0, top - UIParent:GetHeight())
+			for _, point in ipairs(self.points) do point[4], point[5] = point[4] + dx, point[5] + dy end
 		end
 		self.shown = true
 	end

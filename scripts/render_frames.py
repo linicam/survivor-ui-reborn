@@ -161,6 +161,20 @@ def draw_region(image, draw, region, x, y, w, h, font_path):
         fill = blend(image, box, region["backdrop"]) if region.get("backdrop") else None
         outline = blend(image, box, region["border"]) if region.get("border") else None
         draw.rectangle(box, fill=fill, outline=outline, width=1 if name != "banish" else 2)
+    elif name != "icon" and "interface\\icons\\" in (region.get("texture") or "").lower():
+        # A game icon is not redistributed: a placeholder lettered from its file name
+        # ("Spell_Shadow_ShadowBolt" SB), dimmed as its vertex color dims it.
+        box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
+        shade = sum((region.get("color") or [1, 1, 1])[:3]) / 3 * opacity(region)
+        draw.rectangle(box, fill=blend(image, box, [0.23, 0.19, 0.28, shade]),
+                       outline=blend(image, box, [0.5, 0.38, 0.58, shade]), width=2)
+        words = [part for part in region["texture"].replace("/", "\\").split("\\")[-1].split("_") if not part.isdigit()]
+        letters = "".join(ch for ch in (words[-1] if words else "") if ch.isupper())[:3]
+        if letters and h >= 10:
+            # In the top-left corner, clear of a cooldown count in the middle.
+            font = ImageFont.truetype(str(font_path), max(8, int(h * 0.3)))
+            draw.text((x + 3, y + 2), letters, font=font, anchor="lt",
+                      fill=blend(image, box, [0.84, 0.69, 0.43, shade]))
     elif region.get("color") and not flat(region.get("texture")):
         # A tinted image (an icon, glow or art) is not redistributed: a translucent tinted outline.
         box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
@@ -168,8 +182,14 @@ def draw_region(image, draw, region, x, y, w, h, font_path):
         draw.rectangle(box, fill=blend(image, box, color), outline=rgb(region["color"]))
     elif region.get("color"):
         box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
-        color = list(region["color"][:3]) + [(region["color"][3] if len(region["color"]) > 3 else 1) * opacity(region)]
-        draw.rectangle(box, fill=blend(image, box, color))
+        alpha = (region["color"][3] if len(region["color"]) > 3 else 1) * opacity(region)
+        if alpha >= 1:
+            draw.rectangle(box, fill=rgb(region["color"]))
+        else:
+            # Composited per pixel, so what lies under a translucent wash still shows.
+            left, top = int(box[0]), int(box[1])
+            size = (int(box[2] - box[0]) + 1, int(box[3] - box[1]) + 1)
+            image.paste(rgb(region["color"]), (left, top, left + size[0], top + size[1]), Image.new("L", size, int(alpha * 255)))
     elif name == "icon":
         # Placeholder for the native spell or item icon, which is not redistributed.
         draw.rectangle([x, y, x + w - 1, y + h - 1], fill=(58, 48, 72), outline=(128, 97, 148), width=2)

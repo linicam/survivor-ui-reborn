@@ -182,6 +182,7 @@ function methods:GetTextColor() local c = self.textColor or { 1, 1, 1, 1 }; retu
 function methods:SetJustifyH(value) self.justifyH = value end
 function methods:GetJustifyH() return self.justifyH or "CENTER" end
 function methods:SetTexture(path) self.texture = path end
+function methods:GetTexture() return self.texture end
 function methods:SetBlendMode(mode) self.blend = mode end
 function methods:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 function methods:SetAlpha(value) self.alpha = value end
@@ -219,6 +220,8 @@ function methods:GetObjectType() return self.kind end
 function methods:GetRegions() return unpack(self.childRegions) end
 function methods:GetChildren() return unpack(self.childFrames) end
 function methods:GetName() return self.frameName end
+function methods:SetID(id) self.id = id end
+function methods:GetID() return self.id or 0 end
 function methods:GetEffectiveScale() return 1 end
 function methods:GetScale() return 1 end
 function methods:GetFrameLevel() return self.frameLevel or 1 end
