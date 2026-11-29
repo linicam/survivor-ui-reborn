@@ -44,6 +44,8 @@
 
 ### Visual acceptance
 
+- For Classic skill and jewelry card work, use the [shared Classic card design reference](docs/design/classic-cards/README.md) as the product hierarchy target. Compare production renders against it; the illustrative SVGs are not renderer output or native acceptance evidence.
+
 - Visual quality is part of correctness for every UI-related change. Acceptance requires both functional validation and visual inspection. Fix material visual issues and inspect fresh renders before delivery, even when functional tests pass.
 - Generate and inspect representative rendered screenshots of the affected surfaces using the production UI renderer. Include the states, supported locales, and UI scales that exercise the change. For layout or text changes, cover English and Simplified Chinese at normal and increased scale. Prefer in-game captures when available and identify host-rendered screenshots and any mocked frame behavior or substitute fonts.
 - Check typography, alignment, spacing, visual hierarchy, readability, localization quality, and consistency with the rest of SurvivorUI. Look for clipping, awkward wrapping, overlap, unstable layout, and controls that lose prominence or become hard to use. Keep typography, colors, spacing, and component patterns cohesive across addon modules.
