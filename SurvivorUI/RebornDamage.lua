@@ -49,31 +49,43 @@ for key, spell in pairs({ shadow_bolt = 686, death_coil = 6789, fear = 5782, sou
 end
 
 local sheetFields = { "dmg", "crit", "critd" }
+-- Validated apart from the damage sheet, so they can never suppress it.
+local growthFields = { "cdr", "xp" }
 local jewelryStats = {
 	["damage"] = "dmg", ["伤害"] = "dmg",
 	["critical strike"] = "crit", ["critical strike chance"] = "crit", ["critical chance"] = "crit",
 	["crit chance"] = "crit", ["暴击几率"] = "crit", ["暴击率"] = "crit",
 	["critical damage"] = "critd", ["crit damage"] = "critd", ["暴击伤害"] = "critd",
+	["cooldown reduction"] = "cdr", ["冷却缩减"] = "cdr",
+	["experience"] = "xp", ["experience gain"] = "xp", ["经验值"] = "xp",
 }
+-- Sessions 035 and 037 show a worn cooldown piece as "冷却时间-18.9%" and its
+-- growth total as "冷却缩减=18.9%=27.2%=+". English wording is unrecorded.
+local reducingStats = { ["cooldown"] = "cdr", ["cooldowns"] = "cdr", ["冷却时间"] = "cdr" }
+
+local function Trim(label)
+	return string.lower((string.match(label or "", "^%s*(.-)%s*$")))
+end
 
 local function JewelryStat(label)
-	return jewelryStats[string.lower((string.match(label or "", "^%s*(.-)%s*$")))]
+	return jewelryStats[Trim(label)]
 end
 
 local function PositiveEffect(line)
 	line = line or ""
-	local label, number = string.match(line, "^(.-)%s*%+([%d.]+)%%%s*$")
-	if not label then number, label = string.match(line, "^%s*%+([%d.]+)%%%s+(.+)$") end
-	local key, value = JewelryStat(label), Model.Number(number)
-	if key and value and value > 0 then return key, value end
+	local label, sign, number = string.match(line, "^(.-)%s*([%+%-])([%d.]+)%%%s*$")
+	if not label then sign, number, label = string.match(line, "^%s*([%+%-])([%d.]+)%%%s+(.+)$") end
+	local key = sign == "+" and JewelryStat(label) or sign == "-" and reducingStats[Trim(label)]
+	local value = Model.Number(number)
+	if key and value and value > 0 then return key, value, label end
 end
 
 -- Serial numbers track observed changes, including a transition away from
 -- a baseline and back. Repeated native packets carry no new state change.
-local scope, revision, visibleDirty, earlyEquipment, earlyBuffs, earlyCap = nil, 0, false, {}, {}
+local scope, revision, visibleDirty, earlyEquipment, earlyBuffs, earlyCaps = nil, 0, false, {}, {}
 local function Reset()
 	scope, visibleDirty = nil, true
-	earlyEquipment, earlyBuffs, earlyCap = {}, {}, nil
+	earlyEquipment, earlyBuffs, earlyCaps = {}, {}, nil
 	revision = revision + 1
 end
 SurvivorUI_RebornRegisterReset(Reset)
@@ -100,9 +112,10 @@ local function Context()
 	if not scope or scope.run ~= run or scope.endless ~= endless then
 		-- Caps describe the same hero build across Campaign and Endless.
 		-- The native stream separately announces changes to these limits.
-		local cap = scope and scope.run == run and scope.critCap or nil
+		local same = scope and scope.run == run
 		scope = { run = run, endless = endless, level = level, active = active, tips = {}, ranks = {},
-			pendingSkills = {}, pendingJewelry = {}, critCap = cap }
+			pendingSkills = {}, pendingJewelry = {}, critCap = same and scope.critCap or nil,
+			cdrCap = same and scope.cdrCap or nil }
 		Invalidate()
 	elseif scope.active ~= active then
 		scope.level, scope.active = level, active
@@ -134,6 +147,7 @@ local function Research(event, stats)
 		bo = event == "run" and AZS_RUN.bo or nil, bs = event == "run" and AZS_RUN.bs or nil,
 		dmg = stats and Model.Number(stats.dmg), buff = stats and Model.Number(stats.buff),
 		crit = stats and Model.Number(stats.crit), critd = stats and Model.Number(stats.critd), cap = scope.critCap,
+		cdr = stats and Model.Number(stats.cdr), xp = stats and Model.Number(stats.xp), cdrCap = scope.cdrCap,
 		sheet = event == "stats" and (scope.stats and "accepted" or "waiting") or nil,
 		pendingSkill = next(scope.pendingSkills) ~= nil or nil,
 		pendingJewelry = next(scope.pendingJewelry) ~= nil or nil,
@@ -176,7 +190,7 @@ function Damage.Equipment(kind, rows)
 		earlyEquipment[kind] = rows
 		return
 	end
-	local parts, items, bonuses = {}, {}, { dmg = 0, crit = 0, critd = 0 }
+	local parts, items, bonuses = {}, {}, { dmg = 0, crit = 0, critd = 0, cdr = 0, xp = 0 }
 	for _, row in ipairs(rows) do
 		if row then
 			local value = Pack(row, kind == "jewelry" and jewelryFields or armorFields)
@@ -323,18 +337,34 @@ local function EffectiveContext(current)
 	return current and current.active and current.level and not Pending(current)
 end
 
+-- Every observed 0.8.3 zhCN description ends with its effective recast
+-- interval at a 0.1 s resolution, as AZSSPELLS cdmax does. English is unrecorded.
+local intervalPatterns = { "每([%d.]+)秒施放一次", "[Ee]very ([%d.]+) sec" }
+-- Self buffs whose description states one duration before the interval.
+local sustained = { metamorphosis = { "持续([%d.]+)秒", "for ([%d.]+) sec" } }
+
+local function Describe(key, text, spell)
+	local skill = semantics[key]
+	local amount = skill and skill.patterns and (not spell or Model.Number(spell) == skill.spell)
+		and ParseAmount(text, skill.patterns)
+	local seconds = ParseAmount(text, intervalPatterns)
+	if seconds and seconds <= 0 then seconds = nil end
+	local duration = seconds and sustained[key] and ParseAmount(text, sustained[key])
+	if amount or seconds then return { amount = amount or nil, seconds = seconds, duration = duration or nil } end
+end
+
 function Damage.SpellTip(key, rank, text)
 	local current = Context()
-	local skill = semantics[key]
-	if not (current and skill and skill.patterns) then return end
-	local amount = ParseAmount(text, skill.patterns)
+	if not current then return end
+	local described = Describe(key, text)
 	local previous = current.tips[key]
-	-- This is already an effective native damage description. It needs
-	-- the current rank and context, not a separate quiet-buff sheet.
-	local eligible = EffectiveContext(current) and amount and rank and current.ranks[key] == rank
+	-- This is already an effective native description. It needs the current
+	-- rank and context, not a separate quiet-buff sheet.
+	local eligible = EffectiveContext(current) and described and rank and current.ranks[key] == rank
 	if eligible and previous and previous.revision == revision and previous.rank == rank and previous.text == text then return end
 	if eligible or previous then
-		current.tips[key] = eligible and { revision = revision, rank = rank, text = text, amount = amount } or nil
+		if eligible then described.revision, described.rank, described.text = revision, rank, text end
+		current.tips[key] = eligible and described or nil
 		visibleDirty = true
 		RefreshCards()
 	end
@@ -344,11 +374,10 @@ function Damage.CardTip(index, text)
 	local current, hand = Context(), AZS_CARDS
 	if not (EffectiveContext(current) and hand and current.offer == hand and hand.kind == "spell") then return end
 	local card = hand.cards and hand.cards[index]
-	local skill = card and semantics[card.key]
-	if not (skill and skill.patterns and Model.Number(card.spell) == skill.spell) then return end
-	local amount = ParseAmount(text, skill.patterns)
-	if not amount then return end
-	current.offerTips[card] = { amount = amount, revision = revision }
+	local described = card and Describe(card.key, text, card.spell)
+	if not described then return end
+	described.revision = revision
+	current.offerTips[card] = described
 	visibleDirty = true
 	RefreshCards()
 end
@@ -379,7 +408,7 @@ local function DirectBoost(card, skill, offered)
 	if math.abs(expected - found.after) <= tolerance then return found end
 end
 
-local function Spell(current, card, queued)
+local function SpellDamage(current, card, queued)
 	local skill = semantics[card.key]
 	if not (skill and Model.Number(card.spell) == skill.spell) then return nil, "skill_scope" end
 	local wireTip = current.offerTips and current.offerTips[card]
@@ -403,7 +432,7 @@ local function Spell(current, card, queued)
 	if queued then return nil, "run_scope" end
 	local tip = current.tips[card.key]
 	if not EffectiveContext(current) then return nil, "pending_choice" end
-	if not tip or tip.revision ~= revision or tip.rank + 1 ~= rank
+	if not (tip and tip.amount) or tip.revision ~= revision or tip.rank + 1 ~= rank
 		or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then
 		if offered then return { unit = skill.unit, after = offered } end
 		return nil, "effective_tip"
@@ -412,6 +441,102 @@ local function Spell(current, card, queued)
 	if not skill.independent then return nil, "offer_tip" end
 	local ratio = Model.DamageRatio(0, boost.amount)
 	return { unit = skill.unit, before = tip.amount, after = math.floor(tip.amount * ratio + 0.5) }
+end
+
+-- Skill-local wire totals are raw, so any excess above the cap is known.
+local function SkillCapState(before, after, cap)
+	local state = before >= cap and "at_cap" or after < cap and "effective"
+		or after == cap and "reaches_cap" or "overflow"
+	return { state = state, value = cap, scope = "skill",
+		effectiveBefore = math.min(before, cap), effectiveAfter = math.min(after, cap) }
+end
+
+-- A character sheet arrives already held to its cap, so a sheet at the cap
+-- hides how far the raw total exceeds it.
+local function CharacterCapState(before, gain, cap, growth)
+	local after = before + gain
+	local state = before >= cap and (growth and "item_growth_no_gain" or "unknown_excess")
+		or after < cap - 1e-9 and "effective" or after <= cap + 1e-9 and "reaches_cap" or "overflow"
+	return { state = state, value = cap, scope = "character",
+		effectiveBefore = math.min(before, cap), effectiveAfter = math.min(after, cap) }
+end
+
+local function Boost(card, code)
+	local found
+	for _, boost in ipairs(Model.Boosts(card.lines) or {}) do
+		if boost.code == code then
+			if found then return end
+			found = boost
+		end
+	end
+	return found
+end
+
+local function SkillRank(current, card)
+	local new, rank, observed = Model.Number(card.new), Model.Number(card.rank), current.ranks[card.key]
+	if new == 1 and rank == 1 and not observed then return "acquisition" end
+	if new == 0 and rank and rank >= 2 and (not observed or rank == observed + 1) then return "rank" end
+end
+
+-- The offered cumulative total of a capped skill-local line, such as Demonic
+-- Knowledge's attack interval reduction. It never caps the final interval.
+local function CappedLine(current, card)
+	local skill = semantics[card.key]
+	local cap = skill and Model.Number(card.spell) == skill.spell and Model.SkillCap(card.key, "c")
+	local boost = cap and Boost(card, "c")
+	if not (boost and boost.before and boost.after and boost.after >= boost.before and SkillRank(current, card)) then
+		return
+	end
+	local state = SkillCapState(boost.before, boost.after, cap)
+	return { unit = "interval_reduction", code = "c", before = boost.before, after = boost.after, cap = state,
+		gain = state.effectiveAfter - state.effectiveBefore, verifiedZero = state.state == "at_cap" or nil }
+end
+
+-- Recast interval, frequency and buff coverage from the rank-aligned current
+-- description and the offered description, both native effective values.
+local function Schedule(current, card, queued)
+	local cooldown, lasting = Boost(card, "c"), sustained[card.key] and Boost(card, "u")
+	local kind = SkillRank(current, card)
+	local offered = current.offerTips and current.offerTips[card]
+	if not ((cooldown or lasting) and kind) or queued or not (offered and offered.revision == revision and offered.seconds) then
+		return
+	end
+	local tip
+	if kind == "rank" then
+		tip = current.tips[card.key]
+		if not EffectiveContext(current) or not (tip and tip.seconds) or tip.revision ~= revision
+			or tip.rank + 1 ~= Model.Number(card.rank) or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then
+			return
+		end
+	end
+	local before, after, results = tip and tip.seconds, offered.seconds, {}
+	if cooldown then
+		table.insert(results, { unit = "cooldown", code = "c", before = before, after = after })
+		-- Both intervals are rounded to 0.1 s. Show a ratio only when that
+		-- rounding can move it by two percent at most.
+		if before and 0.05 / before + 0.05 / after <= 0.02 then
+			table.insert(results, { unit = "frequency", code = "c", gain = 100 * (before / after - 1) })
+		end
+	end
+	-- Valid while the buff recasts as soon as it is ready and a recast resets
+	-- it to its full duration, as observed in Sessions 036 and 037.
+	if sustained[card.key] and offered.duration and (not tip or tip.duration) then
+		table.insert(results, { unit = "coverage", code = cooldown and "c" or "u",
+			before = tip and math.min(1, tip.duration / before), after = math.min(1, offered.duration / after) })
+	end
+	if results[1] then return results end
+end
+
+local function Spell(current, card, queued)
+	local damage, reason = SpellDamage(current, card, queued)
+	local extras = Schedule(current, card, queued) or {}
+	local line = CappedLine(current, card)
+	if line then table.insert(extras, 1, line) end
+	local primary = damage or table.remove(extras, 1)
+	if not primary then return nil, reason end
+	if damage and Boost(card, "d") then damage.code = "d" end
+	if extras[1] then primary.extras = extras end
+	return primary
 end
 
 local function JewelryGain(current, card)
@@ -446,22 +571,47 @@ local function JewelryGain(current, card)
 	-- The preview totals are for the whole stat, so verify the delta
 	-- against the single positive effect the card says it adds.
 	if before and after and math.abs(before - current.bonuses[stat]) <= 0.21
-		and math.abs((after - before) - gain) <= 0.21 then return stat, after - before end
+		and math.abs((after - before) - gain) <= 0.21 then return stat, after - before, change.label end
+end
+
+-- A growth stat on the native sheet: character cooldown reduction or
+-- experience gain, validated against the worn jewelry like the damage sheet.
+local function GrowthGain(current, card, stat, gain, label)
+	local stats = current.stats
+	local before = stats.growth and stats[stat]
+	if not before or before < 0 then return nil, "growth_sheet" end
+	local forecast = { stat = stat, statBefore = before, label = label }
+	if stat == "xp" then
+		forecast.unit, forecast.statAfter = "xp", before + gain
+		forecast.gain = 100 * ((100 + before + gain) / (100 + before) - 1)
+		return forecast
+	end
+	local cap = current.cdrCap
+	if current.cdrAwaitingStats or not cap or before > cap or cap >= 100 then return nil, "cooldown_cap" end
+	forecast.cap = CharacterCapState(before, gain, cap, card.mode == "grow")
+	forecast.unit, forecast.statAfter = "frequency", forecast.cap.effectiveAfter
+	-- The theoretical change of every cooldown still above its 20% floor.
+	forecast.gain = 100 * ((100 - before) / (100 - forecast.statAfter) - 1)
+	if forecast.gain == 0 then forecast.verifiedZero = true end
+	return forecast
 end
 
 local function Jewelry(current, card)
 	if card.slot ~= "ring" and card.slot ~= "trinket" then return nil, "jewelry_scope" end
 	if not EffectiveContext(current) then return nil, "pending_choice" end
 	if not current.jewelry then return nil, "worn_jewelry" end
-	local stat, gain = JewelryGain(current, card)
+	local stat, gain, label = JewelryGain(current, card)
 	if not stat then return nil, "jewelry_delta" end
 	if not current.stats then return nil, "character_sheet" end
 	local stats = current.stats
+	if stat == "cdr" or stat == "xp" then return GrowthGain(current, card, stat, gain, label) end
 	if stat == "dmg" then
 		local ratio = Model.DamageRatio(stats.dmg, stats.dmg + gain)
 		local relative = ratio and 100 * (ratio - 1)
-		if relative and relative >= 0.005 then
-			return { unit = "direct", gain = relative, stat = stat, statBefore = stats.dmg, statAfter = stats.dmg + gain }
+		-- A tiny positive gain stays a forecast; presentation decides its rounding.
+		if relative and relative > 0 then
+			return { unit = "direct", gain = relative, stat = stat, statBefore = stats.dmg, statAfter = stats.dmg + gain,
+				label = label }
 		end
 		return nil, "no_gain"
 	end
@@ -471,18 +621,20 @@ local function Jewelry(current, card)
 	if current.critAwaitingStats then return nil, "critical_sheet" end
 	local chance, bonus = stats.crit, stats.critd
 	if not (chance and chance >= 0 and chance <= 100 and bonus and bonus >= 0) then return nil, "critical_sheet" end
-	local afterChance, afterBonus = chance, bonus
+	local afterChance, afterBonus, cap = chance, bonus, nil
 	if stat == "crit" then
 		if not current.critCap or chance > current.critCap then return nil, "critical_cap" end
-		afterChance = math.min(chance + gain, current.critCap)
+		cap = CharacterCapState(chance, gain, current.critCap, card.mode == "grow")
+		afterChance = cap.effectiveAfter
 	else
 		afterBonus = bonus + gain
 	end
 	local relative = 100 * (Model.ExpectedHitRatio(1, chance, bonus, afterChance, afterBonus) - 1)
-	if relative >= 0.005 then
+	if relative > 0 or (cap and afterChance == chance) then
 		local before, after = chance, afterChance
 		if stat == "critd" then before, after = bonus, afterBonus end
-		return { unit = "expected", gain = relative, stat = stat, statBefore = before, statAfter = after }
+		return { unit = "expected", gain = relative, stat = stat, statBefore = before, statAfter = after, label = label,
+			cap = cap, verifiedZero = relative == 0 or nil }
 	end
 	return nil, "no_gain"
 end
@@ -500,25 +652,25 @@ function Damage.Preview(hand, card)
 	if hand.kind == "jewel" then return Jewelry(current, card) end
 end
 
-local function MatchingSheet(current, stats, legacy)
+local function MatchingSheet(current, stats, legacy, fields)
 	local baseline = current.gearBaseline
 	if not baseline then return true end
 	-- An unchanged resend under the same worn sheet effects repeats values
 	-- that already passed this check, possibly through the paired legacy sheet.
 	local accepted = current.acceptedSheet
 	local resent = accepted ~= nil
-	for _, stat in ipairs(sheetFields) do
+	for _, stat in ipairs(fields) do
 		resent = resent and accepted[stat] == stats[stat] and accepted.bonuses[stat] == stats.bonuses[stat]
 	end
 	if resent then return true end
-	for _, stat in ipairs(sheetFields) do
+	for _, stat in ipairs(fields) do
 		local change = current.bonuses[stat] - baseline.bonuses[stat]
 		local before, after = baseline[stat], stats[stat]
 		if change ~= 0 or (before and after) then
 			if not before or not after then return false end
 			local expected = before + change
-			if stat == "crit" and change ~= 0 then
-				local cap = current.critCap
+			if (stat == "crit" or stat == "cdr") and change ~= 0 then
+				local cap = stat == "crit" and current.critCap or current.cdrCap
 				if not cap or (before >= cap and change < 0) then return false end
 				expected = math.min(expected, cap)
 			end
@@ -548,24 +700,27 @@ local function ObserveStats()
 	if not current or type(AZS_RUNSTATS) ~= "table" then return end
 	local stats = { bonuses = current.bonuses }
 	for _, field in ipairs(sheetFields) do stats[field] = Model.Number(AZS_RUNSTATS[field]) end
+	for _, field in ipairs(growthFields) do stats[field] = Model.Number(AZS_RUNSTATS[field]) end
 	local legacy = current.legacy
 	current.legacy = nil
 	if legacy and GetTime() - legacy.at > 0.25 then legacy = nil end
 	local eligible = EffectiveContext(current) and current.jewelry ~= nil and stats.dmg ~= nil
-		and MatchingSheet(current, stats, legacy)
+		and MatchingSheet(current, stats, legacy, sheetFields)
+	stats.growth = eligible and MatchingSheet(current, stats, nil, growthFields) or nil
 	local previous = current.stats
 	local damageChanged = current.observedDamage ~= nil and current.observedDamage ~= stats.dmg
 	current.observedDamage = stats.dmg
 	current.stats = eligible and stats or nil
 	if eligible then
 		current.acceptedSheet = stats
-		current.critAwaitingStats = nil
+		current.critAwaitingStats, current.cdrAwaitingStats = nil, nil
 		current.gearBaselineMatched = current.gearBaseline ~= nil or nil
 	end
 	if damageChanged then
 		Invalidate()
 	elseif (previous ~= nil) ~= (current.stats ~= nil)
-		or previous and (stats.crit ~= previous.crit or stats.critd ~= previous.critd) then
+		or previous and (stats.crit ~= previous.crit or stats.critd ~= previous.critd
+			or stats.cdr ~= previous.cdr or stats.xp ~= previous.xp or stats.growth ~= previous.growth) then
 		visibleDirty = true
 	end
 	Research("stats", AZS_RUNSTATS)
@@ -573,16 +728,20 @@ local function ObserveStats()
 end
 
 local function ObserveCaps()
-	local cap = type(AZS_CAPS) == "table" and Model.Number(AZS_CAPS.crit) or nil
-	if cap and (cap < 0 or cap > 100) then cap = nil end
+	local caps = {}
+	for _, stat in ipairs({ "crit", "cdr" }) do
+		local cap = type(AZS_CAPS) == "table" and Model.Number(AZS_CAPS[stat]) or nil
+		if cap and cap >= 0 and cap <= 100 then caps[stat] = cap end
+	end
 	local current = Context()
 	if not current then
-		if SurvivorUI_RebornActive() and AZS_ZONE and tonumber(AZS_ZONE.hub) ~= 1 then earlyCap = cap end
+		if SurvivorUI_RebornActive() and AZS_ZONE and tonumber(AZS_ZONE.hub) ~= 1 then earlyCaps = caps end
 		return
 	end
-	if current.critCap ~= cap then
-		if current.critCap then current.critAwaitingStats = true end
-		current.critCap = cap
+	if current.critCap ~= caps.crit or current.cdrCap ~= caps.cdr then
+		if current.critCap and current.critCap ~= caps.crit then current.critAwaitingStats = true end
+		if current.cdrCap and current.cdrCap ~= caps.cdr then current.cdrAwaitingStats = true end
+		current.critCap, current.cdrCap = caps.crit, caps.cdr
 		visibleDirty = true
 		Research("caps")
 		RefreshCards()
@@ -623,7 +782,7 @@ end
 local function ObserveRun()
 	local current = Context()
 	if current then
-		if earlyCap then current.critCap, earlyCap = earlyCap, nil end
+		if earlyCaps then current.critCap, current.cdrCap, earlyCaps = earlyCaps.crit, earlyCaps.cdr, nil end
 		if next(earlyEquipment) or next(earlyBuffs) then
 			if earlyEquipment.jewelry then Damage.Equipment("jewelry", earlyEquipment.jewelry) end
 			if earlyEquipment.armor then Damage.Equipment("armor", earlyEquipment.armor) end

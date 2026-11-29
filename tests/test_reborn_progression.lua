@@ -620,8 +620,26 @@ WornCrit(31, 130)
 Stats(200, 98, 130)
 lateChance.detail = "暴击几率=31%=41%=+"
 assert(Preview(jewelHand, lateChance) == "expected 1.1")
+local overflowing = damage.Preview(jewelHand, lateChance)
+assert(overflowing.cap.state == "overflow" and overflowing.cap.scope == "character" and overflowing.cap.value == 100
+	and overflowing.statAfter == 100 and overflowing.label == "暴击几率" and not overflowing.verifiedZero)
 Stats(200, 100, 130)
-assert(Preview(jewelHand, lateChance) == nil, "effective chance is capped")
+local capped = damage.Preview(jewelHand, lateChance)
+assert(capped and capped.gain == 0 and capped.verifiedZero and capped.cap.state == "item_growth_no_gain"
+	and capped.cap.effectiveBefore == 100 and capped.cap.effectiveAfter == 100,
+	"a capped sheet makes item growth a verified zero character gain")
+local cappedNew = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare crit trinket",
+	effect = "暴击几率+5%", note = "占用一个饰品栏位 · 1 2" })
+assert(cappedNew.verifiedZero and cappedNew.cap.state == "unknown_excess", "a capped sheet hides any raw excess")
+Stats(200, 90, 130)
+assert(damage.Preview(jewelHand, Jewel(critRing, "grow", "暴击几率+10%", "暴击几率=31%=41%=+", 2)).cap.state
+	== "reaches_cap")
+assert(damage.Preview(jewelHand, Jewel(critRing, "grow", "暴击几率+5%", "暴击几率=31%=36%=+", 2)).cap.state
+	== "effective")
+Stats(200, 0, 130)
+local _, zeroReason = damage.Preview(jewelHand,
+	Jewel(critDamageTrinket, "grow", "暴击伤害+30%", "暴击伤害=130%=160%=+", 3))
+assert(zeroReason == "no_gain", "a zero gain without a cap stays unavailable")
 assert(Preview(jewelHand, Jewel(critRing, "grow", "暴击几率+10%, 伤害+5%", "暴击几率=31%=41%=+^伤害=20%=25%=+", 2)) == nil)
 WornDamage(150)
 Stats(200)
@@ -845,6 +863,125 @@ local novaNew = Skill("hellfire", 1949, 1, 0, "d18:0:18", 1)
 Offer("spell", novaNew)
 Emit("AZSCARDTIP", "i=1;text=对你周围12码范围内的所有敌人造成50点火焰伤害。每4秒施放一次。")
 assert(not damage.Preview(AZS_CARDS, novaNew), "nova damage has no paired rank evidence")
+
+-- Scheduling forecasts and skill-local caps (docs/research/combat-scheduling.md).
+Start("azs:r00000011", 0, 20)
+Learned({ { key = "demonic_knowledge", spell = 35691, rank = 12 }, { key = "metamorphosis", spell = 47241, rank = 1 },
+	{ key = "searing_pain", spell = 5676, rank = 4 } }, true)
+local function Line(card)
+	return damage.Preview({ kind = "spell", lvl = 20 }, card)
+end
+local overflowLine = Line(Skill("demonic_knowledge", 35691, 13, 0, "c7:17:23"))
+assert(overflowLine.unit == "interval_reduction" and overflowLine.code == "c" and overflowLine.before == 17
+	and overflowLine.after == 23 and overflowLine.cap.state == "overflow" and overflowLine.cap.scope == "skill"
+	and overflowLine.cap.value == 20 and overflowLine.cap.effectiveAfter == 20 and overflowLine.gain == 3,
+	"Session 037 seq 1451-1457: the learned description then reads 20%")
+assert(Line(Skill("demonic_knowledge", 35691, 13, 0, "c3:17:20")).cap.state == "reaches_cap")
+assert(Line(Skill("demonic_knowledge", 35691, 13, 0, "c10:0:10")).cap.state == "effective")
+local atCapLine = Line(Skill("demonic_knowledge", 35691, 13, 0, "c7:20:26"))
+assert(atCapLine.cap.state == "at_cap" and atCapLine.gain == 0 and atCapLine.verifiedZero)
+assert(Line(Skill("demonic_knowledge", 35691, 14, 0, "c7:17:23")) == nil, "the rank gate still applies")
+local demonBoth = Line(Skill("demonic_knowledge", 35691, 13, 0, "d65:68:177 c23:10:31"))
+assert(demonBoth.unit == "demon" and demonBoth.code == "d" and demonBoth.extras[1].unit == "interval_reduction"
+	and demonBoth.extras[1].cap.effectiveAfter == 20, "Session 035 seq 412-416")
+assert(SurvivorUI_RebornAnalysisModel.SkillCap("demonic_knowledge", "c") == 20
+	and SurvivorUI_RebornAnalysisModel.SkillCap("demonic_knowledge", "d") == nil)
+
+local metaText = "使你造成的所有伤害提高35%%，持续12秒。每%s秒施放一次。"
+Tip("metamorphosis", string.format(metaText, "24.9"))
+local metaRank = Skill("metamorphosis", 47241, 2, 2, "c13:10:22")
+Offer("spell", metaRank)
+assert(not damage.Preview(AZS_CARDS, metaRank), "the offered interval needs its own native description")
+Emit("AZSCARDTIP", "i=1;text="..string.format(metaText, "21.6"))
+local meta = damage.Preview(AZS_CARDS, metaRank)
+assert(meta.unit == "cooldown" and meta.code == "c" and meta.before == 24.9 and meta.after == 21.6)
+assert(meta.extras[1].unit == "frequency" and math.abs(meta.extras[1].gain - 100 * (24.9 / 21.6 - 1)) < 1e-9)
+assert(meta.extras[2].unit == "coverage" and math.abs(meta.extras[2].before - 12 / 24.9) < 1e-9
+	and math.abs(meta.extras[2].after - 12 / 21.6) < 1e-9, "Sessions 036-037: recast every cdmax, 12 s each")
+assert(damage.Preview({ kind = "spell", lvl = 19 }, metaRank) == nil, "a queued hand needs level-aligned descriptions")
+AZS_BUFFS = { { spell = 47241, stacks = 1 } }
+Emit("AZSBUFFS")
+Offer("spell", metaRank)
+Emit("AZSCARDTIP", "i=1;text="..string.format(metaText, "21.6"))
+assert(damage.Preview(AZS_CARDS, metaRank) == nil, "a current description from before a buff edge is stale")
+Tip("metamorphosis", string.format(metaText, "24.9"))
+assert(damage.Preview(AZS_CARDS, metaRank).after == 21.6)
+local empowerNew = Skill("demonic_empowerment", 47193, 1, 1, "c7:0:7", 1)
+Offer("spell", empowerNew)
+Emit("AZSCARDTIP", "i=1;text=你的恶魔造成的伤害提高20%，攻击速度提高30%，持续11秒。当有一个在你身边作战时施放。需要天赋「恶魔仆从」。每22秒施放一次。")
+local empower = damage.Preview(AZS_CARDS, empowerNew)
+assert(empower.unit == "cooldown" and empower.before == nil and empower.after == 22 and not empower.extras,
+	"Session 037 seq 65-76: the offered acquisition interval equals the learned one")
+local painText = "向26码范围内的随机敌人发射1枚飞弹，每枚造成%d点火焰伤害。每%s秒施放一次。"
+Tip("searing_pain", string.format(painText, 300, "1.2"))
+local painRank = Skill("searing_pain", 5676, 5, 4, "c23:10:31 d65:234:451")
+Offer("spell", painRank)
+Emit("AZSCARDTIP", "i=1;text="..string.format(painText, 495, "0.9"))
+local pain = damage.Preview(AZS_CARDS, painRank)
+assert(pain.unit == "projectile" and pain.code == "d" and pain.before == 300 and pain.after == 495)
+assert(#pain.extras == 1 and pain.extras[1].unit == "cooldown" and pain.extras[1].before == 1.2
+	and pain.extras[1].after == 0.9, "Session 033 seq 1016-1017: 0.1 s rounding gives no reliable ratio here")
+
+local quick = { slot = "ring", bonus = "quick_strike", name = "迅击之戒", icon = "INV_Jewelry_Ring_07" }
+local insignia = { slot = "trinket", bonus = "insignia", name = "部落徽记", icon = "INV_Jewelry_TrinketPVP_02" }
+local function Sheet(cdr, xp, dmg)
+	AZS_RUNSTATS = { dmg = dmg or 42, buff = 0, crit = 19, critd = 80, cdr = cdr, xp = xp }
+	Emit("AZSSTATS")
+end
+local function WornGrowth(cdr, xp)
+	Gear(Row(quick, { cdr, "冷却时间-"..cdr.."%", 1 }), Row(insignia, { xp, "经验值+"..xp.."%", 1 }))
+end
+AZS_BUFFS, AZS_PLAYER_BUFFS = {}, {}
+Emit("AZSBUFFS")
+AZS_CAPS = { cdr = 80, crit = 100 }
+Emit("AZSCAPS")
+WornGrowth(18.9, 25.2)
+Sheet(40, 25)
+local cdrGrow = Jewel(quick, "grow", "冷却时间-8.3%", "冷却缩减=18.9%=27.2%=+", 0)
+local faster = damage.Preview(jewelHand, cdrGrow)
+assert(faster.unit == "frequency" and faster.stat == "cdr" and faster.statBefore == 40
+	and math.abs(faster.statAfter - 48.3) < 1e-9 and faster.cap.state == "effective" and faster.label == "冷却缩减"
+	and math.abs(faster.gain - 100 * (60 / 51.7 - 1)) < 1e-9, "Session 035 seq 772-775: the sheet moved from 40 to 48")
+local xpGrow = Jewel(insignia, "grow", "经验值+7%", "经验值=25.2%=32.2%=+", 0)
+local wiser = damage.Preview(jewelHand, xpGrow)
+assert(wiser.unit == "xp" and wiser.statBefore == 25 and math.abs(wiser.statAfter - 32) < 1e-9
+	and math.abs(wiser.gain - 5.6) < 1e-9, "Session 035 seq 654-658: the sheet moved from 25 to 32")
+local damageNew = { mode = "new", slot = "trinket", name = "Test damage trinket", effect = "伤害+10%",
+	note = "占用一个饰品栏位 · 1 2" }
+Offer("jewel", cdrGrow)
+Pick()
+WornGrowth(27.2, 25.2)
+Sheet(40, 25)
+local nextCdr = Jewel(quick, "grow", "冷却时间-18.6%", "冷却缩减=27.2%=45.8%=+", 0)
+local _, staleReason = damage.Preview(jewelHand, nextCdr)
+assert(staleReason == "growth_sheet", "a pre-pick cooldown sheet cannot certify the pick")
+assert(Preview(jewelHand, damageNew) == "direct 7.0", "a stale growth field never suppresses the damage sheet")
+Sheet(48, 25)
+assert(damage.Preview(jewelHand, nextCdr).statBefore == 48)
+
+Start("azs:r00000012", 0, 20)
+AZS_CAPS = { cdr = 80, crit = 100 }
+Emit("AZSCAPS")
+WornGrowth(63.3, 25.2)
+Sheet(80, 25)
+local cappedCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
+assert(cappedCdr.gain == 0 and cappedCdr.verifiedZero and cappedCdr.cap.state == "item_growth_no_gain"
+	and cappedCdr.statAfter == 80)
+local newCdr = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare cooldown trinket",
+	effect = "冷却时间-9%", note = "占用一个饰品栏位 · 1 2" })
+assert(newCdr.verifiedZero and newCdr.cap.state == "unknown_excess")
+Sheet(67, 25)
+local overflowCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
+assert(overflowCdr.cap.state == "overflow" and overflowCdr.statAfter == 80
+	and math.abs(overflowCdr.gain - 65) < 1e-9, "Session 035 seq 937-940: 66.8 + 17.4 is held at 80")
+AZS_CAPS = { cdr = 90, crit = 100 }
+Emit("AZSCAPS")
+assert(damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0)) == nil,
+	"a moved cap needs a later sheet")
+Sheet(1000000, 25, 1000000)
+local tiny = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Tiny damage trinket",
+	effect = "伤害+0.01%", note = "占用一个饰品栏位 · 1 2" })
+assert(tiny and tiny.gain > 0 and tiny.gain < 0.005 and not tiny.verifiedZero, "a tiny positive gain is not a zero")
 
 AZS_RequestAbilities = nil
 Start("original", 0, 1)
