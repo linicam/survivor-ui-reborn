@@ -4,6 +4,13 @@
 - Use English for code comments, developer documentation, commit messages, pull request titles, and pull request descriptions. Game localization text and multilingual test data needed for locale coverage may use the relevant languages.
 - Follow [Code Review Guidelines](docs/CODE_REVIEW_GUIDELINES.md) for independent code reviews.
 
+## Project isolation and cross-device collaboration
+
+- These rules apply only to SurvivorUI Reborn. Keep project-specific instructions, settings, memory, skills, hooks, dependencies, caches, research material and build output inside the project workspace and the two authorized repositories. Do not modify user-level or global agent configuration and memory, global Git or GitHub CLI settings, system environment or dependencies, or other projects. Ask the user before changing anything outside the project scope.
+- `AGENTS.md` is the shared specification for every agent. Agent-specific instructions reference it from the repository (for Claude, `CLAUDE.md` and `.claude/`). Set Git identity and credential helpers per repository or per command.
+- Claude and Codex work on separate devices. GitHub is the source of truth. Before a task, check the latest remote commits and PR state. Never overwrite another agent's commits or assume another device's local files exist. Hand tasks that need the Windows game client to Codex. Keep device-specific absolute paths out of shared documents.
+- The user communication language above applies to this project only.
+
 ## Development delivery and independent review
 
 - This workflow applies only to SurvivorUI Reborn, including the current Gear & Difficulty Analyzer task. Follow the language rules above and existing game localization conventions.
