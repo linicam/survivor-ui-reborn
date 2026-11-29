@@ -125,6 +125,14 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local searing = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(searing, zh and "18.77亿 → 30.96亿" or "1.88B → 3.1B"), locale .. ": large forecast is compact")
 
+		scene.Show("hit-forecasts")
+		local bolt = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(bolt, zh and "预计每次命中伤害" or "Est. damage per hit") and Find(bolt, "1032 → 1381"), locale .. ": per-hit forecast with both values")
+		local soul = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(soul, "2140") and not Find(soul, "→ 2140"), locale .. ": acquisition shows only the offered value")
+		local knowledge = scene.frames.Dump(scene.native.buttons[3])
+		Check(Find(knowledge, "0% → 46%") and Find(knowledge, zh and "恶魔伤害加成" or "Demon damage bonus"), locale .. ": demon acquisition total")
+
 		scene.Show("shift-compare")
 		local compared = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(compared, zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": Shift keeps the selected offer")

@@ -45,6 +45,7 @@ local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local forecastLabels = {
 	projectile = "Est. damage per projectile",
+	hit = "Est. damage per hit",
 	channel = "Estimated full-channel damage",
 	demon = "Demon damage bonus",
 	direct = "Est. direct damage gain",
@@ -53,6 +54,7 @@ local forecastLabels = {
 local sheetLabels = { dmg = "Hero damage bonus", crit = "Hero critical chance", critd = "Hero critical damage" }
 local forecastHelp = {
 	projectile = "Estimated non-critical damage for one projectile.",
+	hit = "Estimated non-critical damage of one hit on each enemy struck.",
 	channel = "Estimated non-critical damage over the full channel.",
 	demon = "Offered cumulative bonus to demon damage.",
 	direct = "Relative increase in the global direct-damage multiplier.",
@@ -511,8 +513,10 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		Font(skin.metricLabel, 10, "LEFT", MUTED)
 		Font(skin.metricValue, ceiling, "LEFT", PAPER)
 		skin.metricLabel:SetText(SurvivorUI_T(forecastLabels[forecast.unit]))
-		skin.metricValue:SetText(ForecastValue(forecast, true))
+		-- Whole values read better than 1.03K; compact units start where digits crowd the line.
+		skin.metricValue:SetText(ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000))
 		skin.metricValue:SetWidth(0)
+		if skin.metricValue:GetStringWidth() > inner then skin.metricValue:SetText(ForecastValue(forecast, true)) end
 		if skin.metricValue:GetStringWidth() > inner then skin.metricValue:SetText(ForecastValue(forecast, true, true)) end
 		if skin.metricValue:GetStringWidth() > inner then Font(skin.metricValue, math.min(14, ceiling), "LEFT", PAPER) end
 		Place(skin.metricLabel, "TOPLEFT", MARGIN, y, inner)

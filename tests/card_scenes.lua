@@ -43,6 +43,26 @@ return function(locale)
 		} },
 	})
 	Scene({
+		name = "hit-forecasts", label = T("Per-hit and acquisition forecasts", "单次命中与获取预测"), closeups = { 1, 2 },
+		hand = { kind = "spell", bn = 0, sl = 4, slm = 6, cards = {
+			{ key = "shadow_bolt", name = T("Shadow Bolt", "暗影箭"), spell = 686, rarity = 2, rank = 5, new = 0,
+				lines = "d34:86:149", icon = "Spell_Shadow_ShadowBolt" },
+			{ key = "soul_fire", name = T("Soul Fire", "灵魂之火"), spell = 6353, rarity = 3, rank = 1, new = 1,
+				lines = "d46:0:46", icon = "Spell_Fire_Fireball02" },
+			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 2, rank = 1, new = 1,
+				lines = "d46:0:46", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
+		}, tips = {
+			nil,
+			T("Hurls a ball of soul fire at the nearest enemy.", "向最近的敌人投掷一颗灵魂火球。"),
+			T("Your demons deal more damage and attack faster.", "你的恶魔造成更多伤害，攻击更快。"),
+		} },
+		forecasts = {
+			{ unit = "hit", before = 1032, after = 1381 },
+			{ unit = "hit", after = 2140 },
+			{ unit = "demon", before = 0, after = 46 },
+		},
+	})
+	Scene({
 		name = "jewelry-upgrades", label = T("Ring, trinket and amulet", "戒指、饰品与护符"), closeups = { 1, 2, 3 },
 		gear = {
 			{ slot = "ring", name = T("Band of Accuria", "埃库利亚指环"), rarity = 3, text = T("Damage +184.3%", "伤害+184.3%") },
