@@ -571,7 +571,10 @@ local function CombatRecord(window, to, cut)
 		end
 	end
 	if gaps[1] then table.insert(reasons, "gap") end
-	if window.gapsDropped then lost = nil end
+	if window.gapsDropped then
+		lost = nil
+		table.insert(reasons, "gaps_dropped")
+	end
 	if window.behind then table.insert(reasons, "backlog") end
 	for _, field in ipairs({ "series", "sources", "targets" }) do
 		if loss[field] > 0 then table.insert(reasons, field) end
@@ -633,6 +636,9 @@ end
 -- and their cursors are unaffected. Event sequence numbers make every native
 -- gap's lost count exact.
 local function CombatDrain()
+	-- A boundary sets closing around its flush; clear it here too, so an error
+	-- inside that flush cannot suppress every later window.
+	combat.closing = nil
 	if type(AZS_GetCombatTextEvents) ~= "function" then return end
 	if combat.run ~= CurrentRunId() then
 		CombatFinalize("run")

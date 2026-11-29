@@ -235,6 +235,7 @@ Reasons and their evidence:
 | Reason | Meaning | Evidence |
 | --- | --- | --- |
 | `gap` | The native ring dropped hits before the recorder read them | `loss.lost` (exact, from the native sequence numbers, summed over every gap overlapping the window) and `loss.gaps` (`from,to,lost` relative to the edge: the run seconds of the last hit before and the first hit after; the first 8, with `loss.gapCount` when there were more) |
+| `gaps_dropped` | More than 64 native gaps fell in 17 run seconds (a safeguard: timed drains alone give at most about 34; more needs extreme rates with frequent edge-triggered drains), so some were discarded before the window was written: the loss is unknown and the window is `unsuitable` | `loss.lost` is absent; `loss.gapCount` is a lower bound |
 | `ring` | The local ring did not reach 8 s before the edge | `before.from` is the oldest hit kept |
 | `start` | Observation began after the window's start (research on, a run change or a settlement) | `before.from` |
 | `cut:stop`, `cut:run`, `cut:end`, `cut:segment`, `cut:research_off` | Recorded early at a stop or logout, a run change, the settlement (`AZSEND`), a new segment or research off | `after.to` is where observation ended |
