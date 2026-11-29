@@ -789,9 +789,11 @@ local function TooltipText(ability)
 end
 local drainTip = TooltipText({ key = "drain_life", rank = 1, snapshotRank = 1, cdmax = 3.2, text = "持续造成363点暗影伤害。" })
 assert(drainTip:find("291", 1, true) and not drainTip:find("363", 1, true))
+assert(TooltipText({ key = "drain_life", rank = 1, snapshotRank = 1, cdmax = 1.078, text = "持续造成363点暗影伤害。" })
+	:find("当前冷却：1.08 秒", 1, true), "the cooldown uses the shared number formatter")
 local demonTip = TooltipText({ key = "demonic_knowledge", rank = 10, passive = true, text = bondText })
 assert(demonTip:find("累计强化", 1, true) and demonTip:find("当前效果", 1, true))
-assert(demonTip:find("伤害+255%", 1, true) and demonTip:find("缩短 20%", 1, true))
+assert(demonTip:find("伤害+255%", 1, true) and demonTip:find("攻击间隔-20%", 1, true))
 
 AZS_RequestAbilities = nil
 Start("original", 0, 1)

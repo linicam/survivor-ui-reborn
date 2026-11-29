@@ -1308,7 +1308,9 @@ function SurvivorUI_RebornAbilityTooltipLines(ability)
 		if cd and cd > 0 and not ability.passive then
 			local period = tonumber(string.match(text or "", "[Ee]very ([%d.]+) sec")
 				or string.match(text or "", "每([%d.]+)秒"))
-			if period ~= cd then table.insert(effective, { text = TF("Current cooldown: {1} s", cd), kind = "current" }) end
+			if period ~= cd then
+				table.insert(effective, { text = TF("Current cooldown: {1} s", SurvivorUI_RebornAnalysisModel.FormatNumber(cd)), kind = "current" })
+			end
 		end
 		progress.TooltipLines(ability, lines, effective)
 		return lines
@@ -1344,7 +1346,9 @@ function SurvivorUI_RebornAbilityTooltipLines(ability)
 		local description = skill.tip or ability.text or ""
 		local period = tonumber(string.match(description, "[Ee]very ([%d.]+) sec")
 			or string.match(description, "每([%d.]+)秒"))
-		if period ~= cd then table.insert(lines, { text = TF("Current cooldown: {1} s", cd), kind = "current" }) end
+		if period ~= cd then
+			table.insert(lines, { text = TF("Current cooldown: {1} s", SurvivorUI_RebornAnalysisModel.FormatNumber(cd)), kind = "current" })
+		end
 	end
 	if ability.passive then
 		table.insert(lines, { text = T("Passive"), kind = "passive" })
@@ -1383,7 +1387,7 @@ end
 local function SlotLabelOf(raw)
 	if raw and raw ~= "" then
 		local s = string.lower(tostring(raw))
-		if string.find(s, "neck") or string.find(s, "amulet") then return T("Neck") end
+		if string.find(s, "neck") or string.find(s, "amulet") then return T("Amulet") end
 		if string.find(s, "ring") then return T("Ring") end
 		if string.find(s, "trinket") then return T("Trinket") end
 	end

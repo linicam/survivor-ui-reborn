@@ -16,21 +16,28 @@ function Model.FormatNumber(value, language, compact, decimals)
 	local number = Model.Number(value)
 	if not number then return "—" end
 	decimals = decimals or 2
-	local suffix = ""
+	local function Print(n) return string.format("%."..decimals.."f", n) end
+	local scale, suffix = 1, ""
 	if compact then
-		if math.abs(number) >= 1e24 then
+		local units = language == "zh" and chineseUnits or englishUnits
+		local function Pick(n)
+			for _, unit in ipairs(units) do
+				if math.abs(n) >= unit[1] then return unit end
+			end
+		end
+		-- A value that rounds up to the next unit takes it: 999,995 is 1M, not 1000K.
+		local unit = Pick(number)
+		local rounded = tonumber(Print(number / (unit and unit[1] or 1))) * (unit and unit[1] or 1)
+		if math.abs(rounded) >= 1e24 then
 			local mantissa, exponent = string.match(string.format("%.2e", number), "^(.-)e%+?(%d+)$")
 			return (string.gsub(mantissa, "%.?0+$", "")).."e"..exponent
 		end
-		for _, unit in ipairs(language == "zh" and chineseUnits or englishUnits) do
-			if math.abs(number) >= unit[1] then
-				number, suffix = number / unit[1], unit[2]
-				break
-			end
-		end
+		unit = Pick(rounded) or unit
+		if unit then scale, suffix = unit[1], unit[2] end
 	end
-	local formatted = string.format("%."..decimals.."f", number)
+	local formatted = Print(number / scale)
 	if decimals > 0 then formatted = string.gsub(string.gsub(formatted, "0+$", ""), "%.$", "") end
+	if tonumber(formatted) == 0 then formatted = "0" end
 	return formatted..suffix
 end
 
