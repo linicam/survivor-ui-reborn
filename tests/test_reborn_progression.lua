@@ -470,6 +470,14 @@ assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d65:569:1004 
 	== "demon 569 → 1004", "Session 037 seq 1650 carries authoritative cumulative totals")
 assert(Preview(spellHand, Skill("demonic_knowledge", 35691, 8, 0, "d25:88310000:110390000"))
 	== "demon 88310000 → 110390000", "large native totals do not depend on absolute residual")
+local drainNew = Skill("drain_life", 689, 1, 3, "d34:0:34", 1)
+Offer("spell", drainNew)
+Emit("AZSCARDTIP", "i=1;text=在3秒内造成276点暗影伤害。")
+local offeredDrain = assert(damage.Preview(AZS_CARDS, drainNew))
+assert(offeredDrain.unit == "channel" and offeredDrain.after == 276 and offeredDrain.before == nil,
+	"Session 037 seq 130 already includes the first acquisition affix")
+Offer("spell", drainNew)
+assert(not damage.Preview(AZS_CARDS, drainNew), "a new offer must receive its own native tooltip")
 local jewelCard = Jewel(ring, "grow", "伤害+28.3%", "伤害=35.7%=64%=+", 2)
 assert(Preview({ kind = "jewel" }, jewelCard) == "direct 15.4")
 assert(Preview({ kind = "jewel" },
@@ -506,7 +514,8 @@ Emit("AZSPLAYERBUFFS")
 Stats(84)
 Tip("searing_pain", actualTip)
 Advance(17)
-assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard) == nil)
+assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard),
+	"level changes require a new effective tip but preserve an observed aggregate percentage sheet")
 Stats(84)
 assert(Preview({ kind = "jewel" }, jewelCard) and not SurvivorUI_RebornRecording())
 

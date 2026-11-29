@@ -29,6 +29,14 @@ local semantics = {
 		unit = "demon",
 		independent = { c = true, t = true },
 	},
+	drain_life = {
+		spell = 689,
+		unit = "channel",
+		patterns = {
+			"在%d+秒内造成(%d+)点暗影伤害",
+			"for (%d+) Shadow damage over [%d.]+ sec", "deals (%d+) Shadow damage over [%d.]+ sec",
+		},
+	},
 }
 
 local sheetFields = { "dmg", "crit", "critd" }
@@ -87,9 +95,14 @@ local function Context()
 		scope = { run = run, endless = endless, level = level, active = active, tips = {}, ranks = {},
 			pendingSkills = {}, pendingJewelry = {}, critCap = cap }
 		Invalidate()
-	elseif scope.level ~= level or scope.active ~= active then
+	elseif scope.active ~= active then
 		scope.level, scope.active = level, active
 		InvalidateStats(scope)
+	elseif scope.level ~= level then
+		-- Level can change the effective spell description. The native
+		-- character sheet's additive percentages come from the build.
+		scope.level = level
+		Invalidate()
 	end
 	return scope
 end
@@ -272,6 +285,7 @@ end
 
 local function ObserveOffer()
 	local current, hand = Context(), AZS_CARDS
+	if current then current.offer, current.offerTips = hand, {} end
 	if current and Pending(current) and type(hand) == "table" then
 		for _, picked in pairs(current.pendingSkills) do picked.reoffered = nil end
 		for _, picked in pairs(current.pendingJewelry) do picked.reoffered = nil end
@@ -317,26 +331,39 @@ function Damage.SpellTip(key, rank, text)
 	end
 end
 
+function Damage.CardTip(index, text)
+	local current, hand = Context(), AZS_CARDS
+	if not (EffectiveContext(current) and hand and current.offer == hand and hand.kind == "spell") then return end
+	local card = hand.cards and hand.cards[index]
+	local skill = card and semantics[card.key]
+	if not (skill and skill.patterns and Model.Number(card.spell) == skill.spell) then return end
+	local amount = ParseAmount(text, skill.patterns)
+	if not amount then return end
+	current.offerTips[card] = { amount = amount, revision = revision }
+	visibleDirty = true
+	RefreshCards()
+end
+
 -- Diagnostic tips use this observation context even for unsupported spells.
 function Damage.TipContext(key)
 	local current = Context()
 	return revision, current and current.ranks[key]
 end
 
-local function DirectBoost(card, skill)
+local function DirectBoost(card, skill, offered)
 	local found
 	for _, affix in ipairs(Model.Boosts(card.lines) or {}) do
 		if affix.code == "d" then
 			if found then return end
 			found = affix
-		elseif skill.patterns and not skill.independent[affix.code] then
+		elseif not offered and skill.independent and skill.patterns and not skill.independent[affix.code] then
 			return
 		end
 	end
 	if not (found and found.before and found.after and found.after > found.before) then return end
 	-- The cumulative demon value is already provided by the offer, even
 	-- when rounding or other native factors change the implied multiplier.
-	if not skill.patterns then return found end
+	if offered or not skill.patterns then return found end
 	local expected = (100 + found.before) * (1 + found.amount / 100) - 100
 	-- The wire gives integer percentages, including the offered factor.
 	local tolerance = 0.5 + 0.5 * (1 + found.amount / 100) + (100 + found.before + 0.5) * 0.005
@@ -345,16 +372,30 @@ end
 
 local function Spell(current, card)
 	local skill = semantics[card.key]
-	if not (skill and Model.Number(card.spell) == skill.spell and Model.Number(card.new) == 0) then return end
-	local boost = DirectBoost(card, skill)
-	if not boost then return end
+	if not (skill and Model.Number(card.spell) == skill.spell) then return nil, "skill_scope" end
+	local wireTip = current.offerTips and current.offerTips[card]
+	local offered = wireTip and wireTip.revision == revision and wireTip.amount
+	local new = Model.Number(card.new)
 	local rank = Model.Number(card.rank)
 	local observedRank = current.ranks[card.key]
-	if not rank or rank < 2 or (observedRank and rank ~= observedRank + 1) then return end
+	if new == 1 and skill.patterns and rank == 1 and not observedRank then
+		if offered then return { unit = skill.unit, after = offered } end
+		return nil, "offer_tip"
+	end
+	if new ~= 0 then return nil, "skill_scope" end
+	local boost = DirectBoost(card, skill, offered)
+	if not boost then return nil, "skill_affix" end
+	if not rank or rank < 2 or (observedRank and rank ~= observedRank + 1) then return nil, "skill_rank" end
 	if skill.unit == "demon" then return { unit = skill.unit, before = boost.before, after = boost.after } end
 	local tip = current.tips[card.key]
-	if not EffectiveContext(current) or not tip or tip.revision ~= revision or tip.rank + 1 ~= rank
-		or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then return end
+	if not EffectiveContext(current) then return nil, "pending_choice" end
+	if not tip or tip.revision ~= revision or tip.rank + 1 ~= rank
+		or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then
+		if offered then return { unit = skill.unit, after = offered } end
+		return nil, "effective_tip"
+	end
+	if offered then return { unit = skill.unit, before = tip.amount, after = offered } end
+	if not skill.independent then return nil, "offer_tip" end
 	local ratio = Model.DamageRatio(0, boost.amount)
 	return { unit = skill.unit, before = tip.amount, after = math.floor(tip.amount * ratio + 0.5) }
 end
@@ -395,9 +436,12 @@ local function JewelryGain(current, card)
 end
 
 local function Jewelry(current, card)
-	if not EffectiveContext(current) or not current.stats or not current.jewelry then return end
+	if card.slot ~= "ring" and card.slot ~= "trinket" then return nil, "jewelry_scope" end
+	if not EffectiveContext(current) then return nil, "pending_choice" end
+	if not current.jewelry then return nil, "worn_jewelry" end
 	local stat, gain = JewelryGain(current, card)
-	if not stat then return end
+	if not stat then return nil, "jewelry_delta" end
+	if not current.stats then return nil, "character_sheet" end
 	local stats = current.stats
 	if stat == "dmg" then
 		local ratio = Model.DamageRatio(stats.dmg, stats.dmg + gain)
@@ -405,17 +449,17 @@ local function Jewelry(current, card)
 		if relative and relative >= 0.005 then
 			return { unit = "direct", gain = relative, stat = stat, statBefore = stats.dmg, statAfter = stats.dmg + gain }
 		end
-		return
+		return nil, "no_gain"
 	end
 
 	-- The chance is already capped on the sheet. A chance upgrade needs
 	-- the separate cap packet to bound the change at this hero's limit.
-	if current.critAwaitingStats then return end
+	if current.critAwaitingStats then return nil, "critical_sheet" end
 	local chance, bonus = stats.crit, stats.critd
-	if not (chance and chance >= 0 and chance <= 100 and bonus and bonus >= 0) then return end
+	if not (chance and chance >= 0 and chance <= 100 and bonus and bonus >= 0) then return nil, "critical_sheet" end
 	local afterChance, afterBonus = chance, bonus
 	if stat == "crit" then
-		if not current.critCap or chance > current.critCap then return end
+		if not current.critCap or chance > current.critCap then return nil, "critical_cap" end
 		afterChance = math.min(chance + gain, current.critCap)
 	else
 		afterBonus = bonus + gain
@@ -426,13 +470,14 @@ local function Jewelry(current, card)
 		if stat == "critd" then before, after = bonus, afterBonus end
 		return { unit = "expected", gain = relative, stat = stat, statBefore = before, statAfter = after }
 	end
+	return nil, "no_gain"
 end
 
 function Damage.Preview(hand, card)
 	if not card or (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false) then return end
 	local current = Context()
 	local level = Model.Number(hand.lvl)
-	if not current or not current.active or (level and level ~= current.level) then return end
+	if not current or not current.active or (level and level ~= current.level) then return nil, "run_scope" end
 	if hand.kind == "spell" then return Spell(current, card) end
 	if hand.kind == "jewel" then return Jewelry(current, card) end
 end
@@ -524,8 +569,8 @@ local function ObserveBuffs(field, rows, id)
 		if field == "playerBuffs" or (prior or "") ~= statSignature then InvalidateStats(current) else Invalidate() end
 		Research(field)
 		RefreshCards()
-	elseif SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() and current[field.."Repeat"] ~= revision then
-		current[field.."Repeat"] = revision
+	elseif SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() and not current[field.."Repeat"] then
+		current[field.."Repeat"] = true
 		Research(field.."_repeat")
 	end
 end
@@ -554,4 +599,8 @@ if AZS and type(AZS.On) == "function" then
 	AZS.On("AZSPLAYERBUFFS", function() ObserveBuffs("playerBuffs", AZS_PLAYER_BUFFS, "key") end)
 	AZS.On("AZSRUN", ObserveRun)
 	AZS.On("AZSCARDS", ObserveOffer)
+	AZS.On("AZSCARDTIP", function(message)
+		local slot, description = string.match(message or "", "^i=(%d+);text=(.*)$")
+		if slot then Damage.CardTip(tonumber(slot), description) end
+	end)
 end
