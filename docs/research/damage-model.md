@@ -58,7 +58,7 @@ The earlier rules below document historical assumptions before this correction. 
 
 ### Coverage audit of the retained 0.8.3 sessions
 
-A standard-library replay of Sessions 036 and 037 drives the production modules with the recorded native observations. It reproduces the earlier replay slot by slot, then applies rank changes that the recorder kept after it stopped retaining full ability snapshots late in Session 037. The paired `abilities` context events show that production observed those ranks. The ten earlier "pending selection" jewelry slots and three demon rank mismatches were replay artifacts. [Pinned audit, reproduction command and coverage tables](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/52ad5a08bd02dbab9d22fe98a5c5f01822bc6db3/research/PR-011-polish)
+A standard-library replay of Sessions 036 and 037 drives the production modules with the recorded native observations. It reproduces the earlier replay slot by slot, then applies rank changes that the recorder kept after it stopped retaining full ability snapshots late in Session 037. The paired `abilities` context events show that production observed those ranks. The ten earlier "pending selection" jewelry slots and three demon rank mismatches were replay artifacts. [Pinned audit, reproduction command and coverage tables](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/3a006862924a9e4eb03cf866ee8dcdeda25d2bf6/research/PR-011-polish)
 
 | Session | Supported before this change | After | With per-hit strike forecasts |
 | --- | --- | --- | --- |
