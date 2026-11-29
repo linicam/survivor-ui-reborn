@@ -28,6 +28,9 @@ foreach ($fn in $functions) {
 $parsed = ParseDiagnostics 'SurvivorUIRebornDiagnostics={title="first\nsecond", value = -7.5e-2, order={"one","two"}, ready=true, pending=false}'
 Assert-Test ($parsed.title -eq "first`nsecond" -and $parsed.order[1] -eq "two") "fast parser retains strings, escape handling and positional fields"
 Assert-Test ($parsed.value -eq -0.075 -and $parsed.ready -and -not $parsed.pending) "fast parser retains scalar types"
+$longField = "field_" + ("a" * 100)
+$parsed = ParseDiagnostics ("SurvivorUIRebornDiagnostics={ " + $longField + (" " * 100) + "=42, flags={true,false} }")
+Assert-Test ($parsed[$longField] -eq 42 -and $parsed.flags[0] -and -not $parsed.flags[1]) "field lookahead preserves long keys and bare boolean values"
 
 $payload = "x" * 12000
 $events = @()

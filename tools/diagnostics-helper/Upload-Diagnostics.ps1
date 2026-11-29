@@ -98,8 +98,16 @@ function ParseTable {
             $script:Pos++; SkipWs
             if ($script:Src[$script:Pos] -ne '=') { Fail "Expected = after table key." }
             $script:Pos++
-        } else {
-            $field = $script:FieldPattern.Match($script:Src, $script:Pos)
+        } elseif ($script:Src[$script:Pos] -cmatch '[A-Za-z_]') {
+            # On Windows PowerShell, a failed \G match can scan the remaining input.
+            # Limit lookahead to the key and whitespace before its assignment.
+            $fieldLength = [Math]::Min(64, $script:Src.Length - $script:Pos)
+            $field = $script:FieldPattern.Match($script:Src, $script:Pos, $fieldLength)
+            while (-not $field.Success -and $script:Pos + $fieldLength -lt $script:Src.Length -and
+                $script:Src.Substring($script:Pos, $fieldLength) -cmatch '^[A-Za-z_][A-Za-z0-9_]*\s*\z') {
+                $fieldLength = [Math]::Min($fieldLength * 2, $script:Src.Length - $script:Pos)
+                $field = $script:FieldPattern.Match($script:Src, $script:Pos, $fieldLength)
+            }
             if ($field.Success) {
                 $key = $field.Groups[1].Value; $script:Pos += $field.Length
             }
