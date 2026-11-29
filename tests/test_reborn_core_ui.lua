@@ -334,7 +334,7 @@ do
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "815") and VisibleCardText(card, "Est. damage per projectile"))
+	assert(VisibleCardText(card, "815") and VisibleCardText(card, "Est. per projectile"))
 	assert(card.detail:GetText() == "Native damage text")
 	GameTooltip = Frame()
 	function GameTooltip:SetOwner(owner) self.owner = owner end
@@ -412,7 +412,8 @@ do
 	end }
 	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:286 c10:11:20" })
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "Demon damage bonus") and not VisibleCardText(card, "227% → 286%"))
+	assert(VisibleCardText(card, "227% → 286%") and not VisibleCardText(card, "Demon damage bonus"),
+		"the demon cumulative appears once, as the change's own total")
 	assert(VisibleCardText(card, "11% → 20%"), "other totals remain visible")
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()

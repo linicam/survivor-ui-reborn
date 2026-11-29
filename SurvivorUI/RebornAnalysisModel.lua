@@ -76,6 +76,16 @@ function Model.Boosts(wire)
 	if table.getn(boosts) > 0 then return boosts end
 end
 
+-- A skill's own cap on its upgrade lines, by card line letter. Reborn 0.8.3
+-- spells.toml gives Demonic Knowledge `haste_cap = 20`: its cooldown lines
+-- shorten the demons' attack interval by 20% at most in all. Other abilities
+-- and buffs can shorten the interval further; this caps only the skill's share.
+local skillCaps = { demonic_knowledge = { c = 20 } }
+
+function Model.SkillCap(key, code)
+	return skillCaps[key] and skillCaps[key][code]
+end
+
 -- Derived from the standard rank-card configuration in Reborn 0.7.4.
 local DAMAGE = { [0] = 18, 25, 34, 46, 65 }
 local COOLDOWN = { [0] = 7, 10, 13, 17, 23 }

@@ -87,6 +87,13 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			Check(total.y > primary.y and Close(total.x, primary.x), "total stacks below its modifier")
 			Check(metricValue.y > total.y, "forecast follows the modifiers")
 		end
+		local projectile = Find(card, zh and "预计每枚飞弹" or "Est. per projectile")
+		local cooldownRow = Find(card, zh and "冷却时间 −23%" or "Cooldown −23%")
+		Check(projectile and cooldownRow and projectile.y > total.y and projectile.y < cooldownRow.y,
+			locale .. ": the projectile forecast sits with the damage change, before the cooldown change")
+		local knowledge = scene.frames.Dump(scene.native.buttons[3])
+		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
+		Check(Find(knowledge, zh and "累计 13% → 22%" or "Total 13% → 22%"), locale .. ": the raw native preview total is kept")
 		Check(Find(card, zh and "等级 5 → 6" or "Rank 5 → 6"), "rank transition uses an arrow")
 		Check(not Find(card, zh and "强化一个你已掌握的法术" or "Improves a spell you know"), "redundant upgrade note hidden")
 
@@ -166,11 +173,27 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 
 		scene.Show("hit-forecasts")
 		local bolt = scene.frames.Dump(scene.native.buttons[1])
-		Check(Find(bolt, zh and "预计每次命中伤害" or "Est. damage per hit") and Find(bolt, "1032 → 1381"), locale .. ": per-hit forecast with both values")
+		local hit = Find(bolt, zh and "预计每次命中" or "Est. per hit")
+		local boltDamage = Find(bolt, zh and "伤害 +34%" or "Damage +34%")
+		local boltTotal = Find(bolt, zh and "累计 86% → 149%" or "Total 86% → 149%")
+		Check(hit and Find(bolt, "1032 → 1381") == hit, locale .. ": per-hit forecast on one line with both values")
+		Check(hit and boltDamage and boltTotal and hit.y > boltTotal.y and hit.size < boltDamage.size,
+			locale .. ": the forecast follows its damage change and total, smaller than the change")
 		local soul = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(soul, "2140") and not Find(soul, "→ 2140"), locale .. ": acquisition shows only the offered value")
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, "0% → 46%") and Find(knowledge, zh and "恶魔伤害加成" or "Demon damage bonus"), locale .. ": demon acquisition total")
+
+		scene.Show("large-values")
+		local capped = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(capped, zh and "自身上限 20%：已达上限" or "Own cap 20%: already reached"), locale .. ": Demonic Knowledge already at its own cap")
+
+		scene.Show("cap-states")
+		local zero = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(zero, zh and "人物已达上限 100%：仅首饰成长" or "Hero at cap 100%: jewelry growth only"), locale .. ": item growth without character gain")
+		Check(Find(zero, zh and "伤害期望提升" or "Expected damage gain") and Find(zero, "0%"), locale .. ": a verified zero gain is shown, not hidden")
+		local reaching = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(reaching, zh and "选择后达到上限 100%" or "Reaches cap 100% after this pick") and Find(reaching, "97% → 100%"), locale .. ": reaching the cap")
 
 		scene.Show("shift-compare")
 		local compared = scene.frames.Dump(scene.native.buttons[2])

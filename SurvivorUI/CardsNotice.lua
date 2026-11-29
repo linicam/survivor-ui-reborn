@@ -44,14 +44,24 @@ local MARGIN, ICON, TEXT_X = 14, 38, 62
 local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local forecastLabels = {
-	projectile = "Est. damage per projectile",
-	hit = "Est. damage per hit",
-	channel = "Estimated full-channel damage",
+	projectile = "Est. per projectile",
+	hit = "Est. per hit",
+	channel = "Est. full channel",
 	demon = "Demon damage bonus",
 	direct = "Est. direct damage gain",
 	expected = "Expected damage gain",
 }
 local sheetLabels = { dmg = "Hero damage bonus", crit = "Hero critical chance", critd = "Hero critical damage" }
+local capLabels = {
+	at_cap = "At cap {1}%: no effective gain",
+	reaches_cap = "Reaches cap {1}% after this pick",
+	overflow = "Exceeds cap {1}%: the excess is lost",
+	unknown_excess = "At cap {1}%: raw excess unknown",
+	item_growth_no_gain = "Hero at cap {1}%: jewelry growth only",
+}
+local extraLabels = { cooldown = "Effective cooldown", coverage = "Effective coverage", frequency = "Theoretical cast rate",
+	xp = "Experience rate" }
+local WARN = { 0.93, 0.72, 0.35 }
 local forecastHelp = {
 	projectile = "Estimated non-critical damage for one projectile.",
 	hit = "Estimated non-critical damage of one hit on each enemy struck.",
@@ -84,6 +94,7 @@ local function Transition(before, after, suffix, compact, decimals)
 end
 
 local function ForecastValue(forecast, shorten, coarse)
+	if forecast.gain == 0 then return Percent(0) end
 	if forecast.gain then return "|cff85e8a8+"..Percent(forecast.gain).."|r" end
 	local suffix = forecast.unit == "demon" and "%" or ""
 	local function Format(n)
@@ -118,7 +129,7 @@ end
 -- total stacked below), remaining effects as readable text, and a caption when
 -- those effects describe the next rank rather than a change. Unfamiliar
 -- modifiers keep the localized native descriptions.
-local function ModifierRows(hand, card, label, detail, omitDemonTotal)
+local function ModifierRows(hand, card, label, detail)
 	if not card then return end
 	local model = SurvivorUI_RebornAnalysisModel
 	if hand.kind == "spell" then
@@ -133,15 +144,23 @@ local function ModifierRows(hand, card, label, detail, omitDemonTotal)
 			elseif card.key == "demonic_knowledge" and boost.code == "c" then
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
-			local total, unit
-			local repeatedDemon = omitDemonTotal and card.key == "demonic_knowledge" and boost.code == "d"
+			local total, unit, capNote
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
-			if boost.before and boost.after and not repeatedDemon and not acquired then
+			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
 				total = SurvivorUI_TF("Total {1}", boost.before..unit.." → "..boost.after..unit)
 			end
+			-- Native previews are the skill's raw compounded total; only the skill's own share is capped.
+			local cap = model.SkillCap(card.key, boost.code)
+			if cap and boost.before and boost.after then
+				if boost.before >= cap then
+					capNote = SurvivorUI_TF("Own cap {1}%: already reached", cap)
+				elseif boost.after > cap then
+					capNote = SurvivorUI_TF("Own cap {1}%: {2}% → {3}% applies", cap, boost.before, cap)
+				end
+			end
 			rows[index] = { name = name, total = total, prefix = "Total {1}", before = boost.before, after = boost.after,
-				unit = unit, improved = true }
+				unit = unit, improved = true, code = boost.code, capNote = capNote }
 		end
 		return rows, {}, nil, false
 	end
@@ -261,8 +280,8 @@ local function MakeClassicSkin(button)
 		for _, piece in ipairs(group) do table.insert(chrome, piece) end
 	end
 	local skin = { panel = panel, contents = contents, chrome = chrome, rows = {}, Text = Text,
-		headerRule = Rule(), forecastRule = Rule(), metricLabel = Text(), metricValue = Text(),
-		rarity = Text(), note = Text(), rank = Text(), sheetLabel = Text(), sheetValue = Text(),
+		headerRule = Rule(), notes = {},
+		rarity = Text(), note = Text(), rank = Text(),
 		caption = Text(), effects = Text(), detail = Text(), hint = Text(), losses = Text(), measure = Text() }
 	skin.measure:Hide()
 	Cards.skins[button] = skin
@@ -279,7 +298,8 @@ local function MakeClassicSkin(button)
 	end
 	local function ShowTip()
 		local forecast = skin.forecast
-		if not (GameTooltip and skin.original and (forecast or skin.fullTotals or skin.equipped)) then return end
+		local luck = skin.luckDetail
+		if not (GameTooltip and skin.original and (forecast or luck or skin.fullTotals or skin.equipped)) then return end
 		if GameTooltip:IsShown() and not GameTooltip:IsOwned(button) then return end
 		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
 		GameTooltip:SetText(forecast and SurvivorUI_T(forecastLabels[forecast.unit]) or button.title:GetText())
@@ -290,6 +310,12 @@ local function MakeClassicSkin(button)
 					Transition(forecast.statBefore, forecast.statAfter, "%"), 0.82, 0.82, 0.82, true)
 			end
 			GameTooltip:AddLine(SurvivorUI_T(forecastHelp[forecast.unit]), 0.82, 0.82, 0.82, true)
+		end
+		if luck and luck.skillBefore and luck.skillAfter then
+			GameTooltip:AddLine(SurvivorUI_T("Expected damage modifier per card").."  "..Transition(luck.skillBefore, luck.skillAfter, "%"), 0.82, 0.82, 0.82, true)
+		end
+		if luck and luck.jewelryBefore and luck.jewelryAfter then
+			GameTooltip:AddLine(SurvivorUI_T("Expected jewelry growth multiplier").."  ×"..Number(luck.jewelryBefore).." → ×"..Number(luck.jewelryAfter), 0.82, 0.82, 0.82, true)
 		end
 		if skin.fullTotals then GameTooltip:AddLine(skin.fullTotals, 0.82, 0.82, 0.82, true) end
 		if skin.equipped then GameTooltip:AddLine(skin.equipped, 0.82, 0.82, 0.82, true) end
@@ -305,7 +331,7 @@ local function MakeClassicSkin(button)
 end
 
 -- Reposition native regions and paint supplemental rows inside their card.
-local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, omitDemonTotal, compact)
+local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, compact, bare)
 	local skin = Cards.skins[button]
 	if not enabled and not (skin and skin.original) then return end
 	local shortcut, banish = button.texts[1], button.banish
@@ -376,7 +402,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local noteText = comparison and button.saved[2] or button.note:GetText()
 	local rows, effects, caption, replaces, amuletRank, losses
 	if not nativeBody then
-		rows, effects, caption, replaces, amuletRank, losses = ModifierRows(hand, card, button.label:GetText(), detailText, omitDemonTotal)
+		rows, effects, caption, replaces, amuletRank, losses = ModifierRows(hand, card, button.label:GetText(), detailText)
 	end
 	local hasBanish = banish and banish:IsShown()
 	local footer = hasBanish and BANISH_FOOTER or MARGIN
@@ -454,8 +480,109 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			end
 		end
 	end
-	-- Derived values never outrank the selected change.
-	local ceiling = math.min(16, rowSize)
+	-- Optional results sit under the change they belong to (index 0: after all
+	-- changes). The bare step drops them to make room before any fallback.
+	local notes, luckDetail = {}, nil
+	local function Attach(code, label, text, color)
+		local target = 0
+		for index, spec in ipairs(rows or {}) do
+			if code and spec.code == code or label and spec.label == label then target = index; break end
+		end
+		if target == 0 then
+			for index, spec in ipairs(rows or {}) do
+				if spec.code == "d" or spec.label and spec.improved then target = index; break end
+			end
+		end
+		notes[target] = notes[target] or {}
+		if type(text) == "table" then
+			text.color = color
+			table.insert(notes[target], text)
+		else
+			table.insert(notes[target], { text = text, color = color })
+		end
+	end
+	local function Line(label, value)
+		return { label = label, value = value }
+	end
+	for index, spec in ipairs(rows or {}) do
+		if spec.capNote then
+			notes[index] = notes[index] or {}
+			table.insert(notes[index], { text = spec.capNote, color = WARN })
+		end
+	end
+	if forecast and not bare and not comparison then
+		local code, label = forecast.code, forecast.label
+		local function Owner()
+			for _, spec in ipairs(rows or {}) do
+				if code and spec.code == code or label and spec.label == label then return spec end
+			end
+			for _, spec in ipairs(rows or {}) do
+				if spec.code == "d" or spec.label and spec.improved then return spec end
+			end
+		end
+		local owner = Owner()
+		if forecast.stat and sheetLabels[forecast.stat] then
+			Attach(code, label, Line(SurvivorUI_T(sheetLabels[forecast.stat]), Transition(forecast.statBefore, forecast.statAfter, "%", true)))
+		end
+		-- The demon bonus is the card's own cumulative total; show it only where the change has none.
+		if forecastLabels[forecast.unit] and (forecast.after or forecast.gain) and not (forecast.unit == "demon" and owner and owner.total) then
+			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]),
+				ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000)))
+		end
+		if forecast.cap and capLabels[forecast.cap.state] and forecast.cap.value then
+			Attach(code, label, SurvivorUI_TF(capLabels[forecast.cap.state], Number(forecast.cap.value)), WARN)
+		end
+		for _, extra in ipairs(forecast.extras or {}) do
+			local value
+			if extra.unit == "cooldown" and extra.before and extra.after then
+				value = SurvivorUI_TF("{1} → {2} s", Number(extra.before), Number(extra.after))
+			elseif extra.unit == "coverage" and extra.before and extra.after then
+				value = Transition(100 * extra.before, 100 * extra.after, "%")
+			elseif extra.gain then
+				value = (extra.gain >= 0 and "+" or "−")..Percent(math.abs(extra.gain))
+			end
+			if value and extraLabels[extra.unit] then
+				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(extraLabels[extra.unit]), value))
+			end
+			if extra.cap and capLabels[extra.cap.state] and extra.cap.value then
+				Attach(extra.code or code, extra.label or label, SurvivorUI_TF(capLabels[extra.cap.state], Number(extra.cap.value)), WARN)
+			end
+		end
+	end
+	if not bare and not comparison and hand and hand.kind == "jewel" and SurvivorUI_RebornLuckOffer then
+		local ok, luck = pcall(SurvivorUI_RebornLuckOffer, hand, card)
+		if ok and type(luck) == "table" and luck.luckBefore and luck.luckAfter then
+			Attach(nil, luck.label, Line(SurvivorUI_T("Hero Luck"), Transition(luck.luckBefore, luck.luckAfter, "%")))
+			if luck.legendaryBefore and luck.legendaryAfter then
+				Attach(nil, luck.label, Line(SurvivorUI_T("Legendary per card"), Transition(luck.legendaryBefore, luck.legendaryAfter, "%")))
+			end
+			luckDetail = luck
+		end
+	end
+	local noteSize = compact and 11 or 13
+	local noteCount = 0
+	local function RenderNotes(list)
+		for _, note in ipairs(list or {}) do
+			noteCount = noteCount + 1
+			local region = skin.notes[noteCount]
+			if not region then
+				region = skin.Text()
+				skin.notes[noteCount] = region
+			end
+			Font(region, noteSize, "LEFT", note.color or PAPER)
+			if note.label then
+				-- A value never breaks across lines: it moves under its label instead.
+				region:SetText("|cffb0aaa3"..note.label.."|r  "..note.value)
+				region:SetWidth(0)
+				if region:GetStringWidth() > inner then region:SetText("|cffb0aaa3"..note.label.."|r\n"..note.value) end
+			else
+				region:SetText(note.text)
+			end
+			Place(region, "TOPLEFT", MARGIN, bodyY + 1, inner)
+			region:Show()
+			bodyY = bodyY + 1 + Height(region)
+		end
+	end
 	for index, spec in ipairs(rows or {}) do
 		local row = skin.rows[index]
 		if not row then
@@ -484,8 +611,11 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Place(row.total, "TOPLEFT", MARGIN, bodyY + 1, inner)
 			bodyY = bodyY + 1 + Height(row.total)
 		end
+		RenderNotes(notes[index])
 		bodyY = bodyY + gap
 	end
+	RenderNotes(notes[0])
+	for index = noteCount + 1, table.getn(skin.notes) do skin.notes[index]:Hide() end
 	for index = table.getn(rows or {}) + 1, table.getn(skin.rows) do
 		skin.rows[index].label:Hide()
 		skin.rows[index].total:Hide()
@@ -550,42 +680,13 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	end
 	local used = bodyY - gap
 	if used > available then
-		if not compact then return ClassicLayout(button, true, hand, card, forecast, nativeBody, omitDemonTotal, true) end
+		if not compact then return ClassicLayout(button, true, hand, card, forecast, nativeBody, true, bare) end
+		if not bare and noteCount > 0 then return ClassicLayout(button, true, hand, card, forecast, nativeBody, true, true) end
 		if rows then return ClassicLayout(button, true, hand, card, nil, true) end
 		return ClassicLayout(button, false, hand, card)
 	end
-
-	-- Optional values never move modifiers or force the native fallback.
-	if forecast and not forecastLabels[forecast.unit] then forecast = nil end
-	local forecastY = used + 9
-	if forecast then
-		local y = forecastY + 9
-		if forecast.stat then
-			Font(skin.sheetLabel, 10, "LEFT", MUTED)
-			Font(skin.sheetValue, math.min(14, ceiling), "LEFT", PAPER)
-			skin.sheetLabel:SetText(SurvivorUI_T(sheetLabels[forecast.stat]))
-			skin.sheetValue:SetText(Transition(forecast.statBefore, forecast.statAfter, "%", true))
-			Place(skin.sheetLabel, "TOPLEFT", MARGIN, y, inner)
-			Place(skin.sheetValue, "TOPLEFT", MARGIN, y + Height(skin.sheetLabel) + 1, inner)
-			y = y + Height(skin.sheetLabel) + 1 + Height(skin.sheetValue) + gap
-		end
-		Font(skin.metricLabel, 10, "LEFT", MUTED)
-		Font(skin.metricValue, ceiling, "LEFT", PAPER)
-		skin.metricLabel:SetText(SurvivorUI_T(forecastLabels[forecast.unit]))
-		-- Whole values read better than 1.03K; compact units start where digits crowd the line.
-		skin.metricValue:SetText(ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000))
-		skin.metricValue:SetWidth(0)
-		if skin.metricValue:GetStringWidth() > inner then skin.metricValue:SetText(ForecastValue(forecast, true)) end
-		if skin.metricValue:GetStringWidth() > inner then skin.metricValue:SetText(ForecastValue(forecast, true, true)) end
-		if skin.metricValue:GetStringWidth() > inner then Font(skin.metricValue, math.min(14, ceiling), "LEFT", PAPER) end
-		Place(skin.metricLabel, "TOPLEFT", MARGIN, y, inner)
-		Place(skin.metricValue, "TOPLEFT", MARGIN, y + Height(skin.metricLabel) + 1, inner)
-		y = y + Height(skin.metricLabel) + 1 + Height(skin.metricValue)
-		if y > available then forecast = nil end
-	end
-	if forecast and forecast.unit == "demon" and rows and not omitDemonTotal then
-		return ClassicLayout(button, enabled, hand, card, forecast, nativeBody, true, compact)
-	end
+	if bare or comparison then forecast = nil end
+	skin.luckDetail = luckDetail
 	local previous = skin.forecast
 	local expanded = fullTotals[1] and table.concat(fullTotals, "\n") or nil
 	local equipped = hand and hand.kind == "jewel" and button.compare or nil
@@ -594,17 +695,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		or previous.before ~= forecast.before or previous.after ~= forecast.after
 		or previous.statBefore ~= forecast.statBefore or previous.statAfter ~= forecast.statAfter))
 	skin.forecast, skin.fullTotals, skin.equipped, skin.comparing = forecast, expanded, equipped, comparison
-	for _, region in ipairs({ skin.forecastRule, skin.metricLabel, skin.metricValue }) do On(region, forecast) end
-	On(skin.sheetLabel, forecast and forecast.stat)
-	On(skin.sheetValue, forecast and forecast.stat)
-	if forecast then Place(skin.forecastRule, "TOPLEFT", MARGIN, forecastY, inner) end
 	for _, piece in ipairs(skin.chrome) do piece:Hide() end
 	button.crystalGlow:Hide()
 	skin.color = { r, g, b }
 	skin.panel:SetBackdropColor(0.042 + r * 0.048, 0.040 + g * 0.048, 0.047 + b * 0.048, 1)
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
 	skin.headerRule:SetVertexColor(r, g, b, 0.26)
-	skin.forecastRule:SetVertexColor(r, g, b, 0.26)
 	skin.panel:Show()
 	skin.contents:Show()
 	if changed then

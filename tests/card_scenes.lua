@@ -18,7 +18,7 @@ return function(locale)
 			{ key = "drain_life", name = T("Drain Life", "吸取生命"), spell = 2, rarity = 2, rank = 4, new = 0,
 				lines = "d34:120:194", icon = "Spell_Shadow_LifeDrain02" },
 			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 1, rank = 8, new = 0,
-				lines = "d25:227:309c10:30:37t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
+				lines = "d25:227:309c10:13:22t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
 		} },
 		forecasts = {
 			{ unit = "projectile", before = 608, after = 815 },
@@ -123,6 +123,27 @@ return function(locale)
 				note = T("Improves your worn ring", "强化你佩戴的戒指") },
 		} },
 		forecasts = { { unit = "expected", gain = 1.84, stat = "crit", statBefore = 40, statAfter = 44 } },
+	})
+	Scene({
+		name = "cap-states", label = T("Critical chance cap states", "暴击几率上限状态"), closeups = { 1, 2 },
+		gear = {
+			{ slot = "ring", name = T("Quick Strike Ring", "迅击之戒"), rarity = 0, text = T("Critical chance +18.9%", "暴击几率+18.9%") },
+			{ slot = "trinket", name = T("Hand of Justice", "正义之手"), rarity = 1, text = T("Critical chance +6%", "暴击几率+6%") },
+		},
+		hand = { kind = "jewel", bn = 0, cards = {
+			{ mode = "grow", slot = "ring", rarity = 0, name = T("Quick Strike Ring", "迅击之戒"), icon = "INV_Jewelry_Ring_07",
+				effect = T("Critical chance +4%", "暴击几率+4%"), detail = T("Critical chance", "暴击几率") .. "=18.9%=22.9%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+			{ mode = "grow", slot = "trinket", rarity = 1, name = T("Hand of Justice", "正义之手"), icon = "INV_Jewelry_Talisman_01",
+				effect = T("Critical chance +5%", "暴击几率+5%"), detail = T("Critical chance", "暴击几率") .. "=6%=11%=+",
+				note = T("Improves your worn trinket", "强化你佩戴的饰品") },
+		} },
+		forecasts = {
+			{ unit = "expected", gain = 0, verifiedZero = true, stat = "crit", statBefore = 100, statAfter = 100,
+				cap = { state = "item_growth_no_gain", value = 100, scope = "character" } },
+			{ unit = "expected", gain = 1.27, stat = "crit", statBefore = 97, statAfter = 100,
+				cap = { state = "reaches_cap", value = 100, scope = "character" } },
+		},
 	})
 	Scene({
 		name = "multi-affix", label = T("Multi-affix and long names", "多词条与长名称"), closeups = { 1, 2 },

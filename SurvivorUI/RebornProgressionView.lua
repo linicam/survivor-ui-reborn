@@ -47,11 +47,15 @@ local function Modifiers(key, skill, historyChoices)
 		if shown[code] then return end
 		shown[code] = true
 		local total = skill.totals[code]
+		local cap = SurvivorUI_RebornAnalysisModel.SkillCap(key, code)
 		if total == 0 then return end
 		if total ~= nil then
-			table.insert(parts, Boost(key, code, total))
+			table.insert(parts, cap and total >= cap and TF("{1} (own cap)", Boost(key, code, total)) or Boost(key, code, total))
 		elseif offered[code] == 0 then
 			return
+		elseif offered[code] ~= nil and cap and offered[code] > cap then
+			-- A preview is the skill's raw compounded total; its applied share stops at the cap.
+			table.insert(parts, TF("{1} (last offer; own cap {2}%)", Boost(key, code, offered[code]), cap))
 		elseif offered[code] ~= nil then
 			table.insert(parts, TF("{1} (last offer)", Boost(key, code, offered[code])))
 		elseif skill.unknown[code] then
