@@ -482,7 +482,7 @@ function Damage.Preview(hand, card)
 	if hand.kind == "jewel" then return Jewelry(current, card) end
 end
 
-local function MatchingSheet(current, stats)
+local function MatchingSheet(current, stats, legacy)
 	local baseline = current.gearBaseline
 	if not baseline then return true end
 	for _, stat in ipairs(sheetFields) do
@@ -496,10 +496,25 @@ local function MatchingSheet(current, stats)
 				if not cap or (before >= cap and change < 0) then return false end
 				expected = math.min(expected, cap)
 			end
-			if math.abs(after - expected) > 1 then return false end
+			if math.abs(after - expected) > 1 then
+				-- A paired legacy sheet can attest the same whole-percent
+				-- damage and the exact new worn contribution if another
+				-- source changed the remainder of the aggregate.
+				local paired = stat == "dmg" and change ~= 0 and math.abs(after - before) > 1
+					and legacy and legacy.dmg and legacy.gdmg
+					and math.abs((legacy.dmg - 1) * 100 - after) <= 0.51
+					and math.abs(legacy.gdmg * 100 - current.bonuses.dmg) <= 0.21
+				if not paired then return false end
+			end
 		end
 	end
 	return true
+end
+
+local function ObserveLegacy()
+	local current = Context()
+	if not current or type(AZS_STATS) ~= "table" or not GetTime then return end
+	current.legacy = { at = GetTime(), dmg = Model.Number(AZS_STATS.dmg), gdmg = Model.Number(AZS_STATS.gdmg) }
 end
 
 local function ObserveStats()
@@ -507,8 +522,11 @@ local function ObserveStats()
 	if not current or type(AZS_RUNSTATS) ~= "table" then return end
 	local stats = { bonuses = current.bonuses }
 	for _, field in ipairs(sheetFields) do stats[field] = Model.Number(AZS_RUNSTATS[field]) end
+	local legacy = current.legacy
+	current.legacy = nil
+	if legacy and GetTime() - legacy.at > 0.25 then legacy = nil end
 	local eligible = EffectiveContext(current) and current.jewelry ~= nil and stats.dmg ~= nil
-		and MatchingSheet(current, stats)
+		and MatchingSheet(current, stats, legacy)
 	local previous = current.stats
 	local damageChanged = current.observedDamage ~= nil and current.observedDamage ~= stats.dmg
 	current.observedDamage = stats.dmg
@@ -593,6 +611,7 @@ end
 
 if AZS and type(AZS.On) == "function" then
 	AZS.On("AZSZONE", function() Reset(); RefreshCards() end)
+	AZS.On("AZS", ObserveLegacy)
 	AZS.On("AZSSTATS", ObserveStats)
 	AZS.On("AZSCAPS", ObserveCaps)
 	AZS.On("AZSBUFFS", function() ObserveBuffs("buffs", AZS_BUFFS, "spell") end)

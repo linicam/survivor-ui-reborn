@@ -724,6 +724,23 @@ assert(math.abs(observedGain.statAfter - 261.3) < 0.0001)
 AZS_BUFFS = {}
 Emit("AZSBUFFS")
 assert(not damage.Preview(jewelHand, observedRing), "a known damage-buff edge invalidates the sheet")
+Stats(251, 20, 80)
+Offer("jewel", observedRing)
+Pick()
+Gear(Row(ring, { 195, "伤害+194.6%", 4 }))
+local pairedRing = Jewel(ring, "grow", "伤害+15%", "伤害=194.6%=209.6%=+", 1)
+AZS_STATS = { dmg = 3.74, gdmg = 1.843 }
+Emit("AZS")
+Stats(274, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "aggregate has changed but the paired jewelry share is still stale")
+AZS_STATS = { dmg = 3.51, gdmg = 1.946 }
+Emit("AZS")
+Stats(251, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "a repeated pre-pick aggregate cannot settle a known upgrade")
+AZS_STATS = { dmg = 3.74, gdmg = 1.946 }
+Emit("AZS")
+Stats(274, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing).statBefore == 274, "both native sheets and worn jewelry agree")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")
