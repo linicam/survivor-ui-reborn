@@ -59,6 +59,7 @@ SurvivorUI_WORDS.zh = {
 	["Total {1}"] = "累计 {1}",
 	["Jewelry total {1}"] = "首饰累计 {1}",
 	["At next rank"] = "下一等级效果",
+	["After replacing: {1}"] = "替换后：{1}",
 	["Estimated non-critical damage for one projectile."] = "单枚飞弹未暴击时的预计伤害。",
 	["Offered cumulative bonus to demon damage."] = "卡片预览的恶魔累计伤害加成。",
 	["Relative increase in the global direct-damage multiplier."] = "全局直接伤害的相对提升。",

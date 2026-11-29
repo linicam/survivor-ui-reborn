@@ -152,17 +152,21 @@ local function ModifierRows(hand, card, label, detail, omitDemonTotal)
 	if not changes and card.detail and card.detail ~= "" then return end
 	-- Each change totals that stat over all worn jewelry (Session 033: a trinket's
 	-- growth starts from 115.1% Luck, its own 67.1% plus the amulet's 48%).
-	local rows, rank = {}, nil
+	local rows, losses, rank = {}, {}, nil
 	for index, change in ipairs(changes or {}) do
 		local before = model.Number(string.match(change.before, "^([%d.]+)%%$"))
 		local after = model.Number(string.match(change.after, "^([%d.]+)%%$"))
 		local delta = before and after and after - before
-		local plainBefore, plainAfter = model.Number(change.before), model.Number(change.after)
-		if card.mode == "empower" and not delta and plainBefore and plainAfter then
+		local total = SurvivorUI_TF("Jewelry total {1}", change.before.." → "..change.after)
+		if card.mode == "empower" and not rank and index == 1 and not delta
+			and model.Number(change.before) and model.Number(change.after) then
 			-- An empower's first entry is the amulet's rank ("等级=1=2=+"), which belongs with its identity.
 			rank = SurvivorUI_TF("Rank {1} → {2}", change.before, change.after)
+		elseif change.way == "-" and delta then
+			-- A replacement's losses are its consequence, summarized on one line with full totals on hover.
+			table.insert(losses, { name = change.label.." −"..Percent(math.abs(delta)), full = change.label.."  "..total })
 		else
-			local name, total = change.label, SurvivorUI_TF("Jewelry total {1}", change.before.." → "..change.after)
+			local name = change.label
 			if change.way == "=" then
 				total = SurvivorUI_TF("Jewelry total {1}", change.before).."  ·  "..SurvivorUI_T("At cap")
 			elseif delta then
@@ -172,21 +176,21 @@ local function ModifierRows(hand, card, label, detail, omitDemonTotal)
 				and string.find(Plain(descriptions[index]), "("..SurvivorUI_T("At cap")..")", 1, true) then
 				total = total.."  ·  "..SurvivorUI_T("At cap")
 			end
-			table.insert(rows, { name = name, total = total, pair = string.gsub(total, "^.-(%d)", "%1", 1), prefix = "Jewelry total {1}", before = before, after = after,
+			table.insert(rows, { name = name, total = total, prefix = "Jewelry total {1}", before = before, after = after,
 				unit = before and after and "%" or nil, delta = delta, label = change.label,
-				improved = change.way == "+", loss = change.way == "-", capped = change.way == "=" })
+				improved = change.way == "+", capped = change.way == "=" })
 		end
 	end
-	local lines, parsed, special = Lines(label), {}, false
+	local lines, parsed = Lines(label), {}
 	for index, line in ipairs(lines) do
 		local words, amount, value = StatLine(line)
 		parsed[index] = { words = words, amount = amount, value = value }
-		special = special or not words
 	end
 	-- Match by stat name first, then by the change's size: the native line and
 	-- the change can name one stat differently (冷却时间 and 冷却缩减) and round
 	-- apart by 0.1. A next rank's line may instead state the new total.
 	local matched, duplicate = {}, {}
+	local function Near(a, b) return math.abs(a - b) <= 0.1 + 1e-6 end
 	for index, line in ipairs(parsed) do
 		for row, spec in ipairs(rows) do
 			if line.words and not matched[row] and line.words == spec.label then
@@ -198,34 +202,38 @@ local function ModifierRows(hand, card, label, detail, omitDemonTotal)
 	for index, line in ipairs(parsed) do
 		for row, spec in ipairs(rows) do
 			if not duplicate[index] and line.value and not matched[row] and spec.delta and spec.delta > 0
-				and (math.abs(line.value - spec.delta) <= 0.1 or own and math.abs(line.value - spec.after) <= 0.1) then
+				and (Near(line.value, spec.delta) or own and Near(line.value, spec.after)) then
 				matched[row], duplicate[index] = true, true
 				break
 			end
 		end
 	end
 	-- New rings and trinkets add their lines. A next rank or a replaced amulet's
-	-- lines are complete values, and a remade spell's lines apply to that spell
-	-- only, so those stay in native order as effects rather than selected changes.
-	local increments = not special and (card.mode == "new" or (card.mode == "amulet" and not WearsAmulet()))
-	local effects, run = {}, {}
+	-- lines are complete values, not deltas. A scoped clause ("重塑：…") applies
+	-- the lines after it to one spell only, so they stay with it in native text.
+	local increments = card.mode == "new" or (card.mode == "amulet" and not WearsAmulet())
+	local effects, run, scoped = {}, {}, false
 	local function Flush()
 		if run[1] then table.insert(effects, table.concat(run, ", ")) end
 		run = {}
 	end
 	for index, line in ipairs(lines) do
 		local words, amount = parsed[index].words, parsed[index].amount
-		if duplicate[index] then
+		local plain = Plain(line)
+		if scoped or not words then
+			scoped = scoped or (not words and (string.find(plain, ":", 1, true) or string.find(plain, "：", 1, true))) and true
+			table.insert(run, plain)
+		elseif duplicate[index] then
 		elseif increments then
+			Flush()
 			table.insert(rows, { name = words.." "..amount, improved = true })
-		elseif words and not special then
-			table.insert(effects, words.." "..amount)
 		else
-			table.insert(run, words and words.." "..amount or Plain(line))
+			Flush()
+			table.insert(effects, words.." "..amount)
 		end
 	end
 	Flush()
-	return rows, effects, own and effects[1] and SurvivorUI_T("At next rank") or nil, true, rank
+	return rows, effects, own and effects[1] and SurvivorUI_T("At next rank") or nil, true, rank, losses
 end
 
 local function MakeClassicSkin(button)
@@ -255,7 +263,8 @@ local function MakeClassicSkin(button)
 	local skin = { panel = panel, contents = contents, chrome = chrome, rows = {}, Text = Text,
 		headerRule = Rule(), forecastRule = Rule(), metricLabel = Text(), metricValue = Text(),
 		rarity = Text(), note = Text(), rank = Text(), sheetLabel = Text(), sheetValue = Text(),
-		caption = Text(), effects = Text(), detail = Text(), hint = Text() }
+		caption = Text(), effects = Text(), detail = Text(), hint = Text(), losses = Text(), measure = Text() }
+	skin.measure:Hide()
 	Cards.skins[button] = skin
 	if button.rim[1] then
 		hooksecurefunc(button.rim[1], "SetAlpha", function()
@@ -365,9 +374,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local comparison = button.saved ~= nil
 	local detailText = comparison and button.saved[1] or button.detail:GetText()
 	local noteText = comparison and button.saved[2] or button.note:GetText()
-	local rows, effects, caption, replaces, amuletRank
+	local rows, effects, caption, replaces, amuletRank, losses
 	if not nativeBody then
-		rows, effects, caption, replaces, amuletRank = ModifierRows(hand, card, button.label:GetText(), detailText, omitDemonTotal)
+		rows, effects, caption, replaces, amuletRank, losses = ModifierRows(hand, card, button.label:GetText(), detailText, omitDemonTotal)
 	end
 	local hasBanish = banish and banish:IsShown()
 	local footer = hasBanish and BANISH_FOOTER or MARGIN
@@ -387,10 +396,10 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	Place(rarity, "TOPLEFT", TEXT_X, MARGIN - 1, width - TEXT_X - 40)
 	Font(rarity, 13, "LEFT", { r, g, b })
 	local titleY = MARGIN + 2 + math.max(Height(rarity), 13)
-	Font(button.title, 16, "LEFT")
+	Font(button.title, compact and 15 or 16, "LEFT")
 	button.title:SetWidth(0)
 	-- A name a little too long for one line steps down before it wraps, so it does not leave an orphan.
-	for size = 15, 14, -1 do
+	for size = compact and 14 or 15, 14, -1 do
 		if button.title:GetStringWidth() <= width - TEXT_X - MARGIN or button.title:GetStringWidth() > 1.15 * (width - TEXT_X - MARGIN) then break end
 		Font(button.title, size, "LEFT")
 	end
@@ -428,37 +437,36 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	On(button.note, note and displayNote == button.note)
 	On(skin.note, note and displayNote == skin.note)
 	local noteHeight = note and Height(displayNote) or 0
-	local available = height - footer - (noteHeight > 0 and noteHeight + 8 or 0)
+	local available = height - footer - (noteHeight > 0 and noteHeight + 6 or 0)
 
-	local primary, secondary, body = compact and 16 or 19, compact and 10 or 11, compact and 11 or 12
-	local gap = compact == 2 and 2 or compact and 4 or 6
+	local primary, secondary, body, gap = compact and 16 or 19, compact and 10 or 11, compact and 11 or 12, compact and 3 or 6
 	local rarityColor = card and tonumber(card.rarity) == 0 and PAPER or { r, g, b }
 	local fullTotals = {}
+	-- All selected changes share one size, stepped down a little so the longest stays on one line.
+	local rowSize = primary
+	for _, spec in ipairs(rows or {}) do
+		if not spec.capped then
+			skin.measure:SetText(spec.name)
+			while rowSize > primary - 5 and rowSize > 13 do
+				Font(skin.measure, rowSize, "LEFT")
+				if skin.measure:GetStringWidth() <= inner then break end
+				rowSize = rowSize - 1
+			end
+		end
+	end
 	-- Derived values never outrank the selected change.
-	local ceiling = 16
+	local ceiling = math.min(16, rowSize)
 	for index, spec in ipairs(rows or {}) do
 		local row = skin.rows[index]
 		if not row then
 			row = { label = skin.Text(), total = skin.Text() }
 			skin.rows[index] = row
 		end
-		-- What a replacement loses, or a capped stat, is shown but does not lead.
-		local rowSize = (spec.loss or spec.capped) and primary - (compact == 2 and 5 or 4) or primary
-		Font(row.label, rowSize, "LEFT", spec.loss and LOSS or spec.improved and rarityColor or PAPER)
+		-- A capped stat is shown but does not lead.
+		Font(row.label, spec.capped and rowSize - 4 or rowSize, "LEFT", spec.improved and rarityColor or PAPER)
 		row.label:SetText(spec.name)
-		row.label:SetWidth(0)
-		-- A long stat steps down a little to stay on one line before it wraps.
-		for size = rowSize - 1, math.max(rowSize - 5, 13), -1 do
-			if row.label:GetStringWidth() <= inner then break end
-			Font(row.label, size, "LEFT")
-		end
-		local rowTop = bodyY
 		Place(row.label, "TOPLEFT", MARGIN, bodyY, inner)
 		row.label:Show()
-		if index == 1 then
-			local _, size = row.label:GetFont()
-			ceiling = math.min(ceiling, size - (SurvivorUI_FONT_BUMP or 0))
-		end
 		bodyY = bodyY + Height(row.label)
 		On(row.total, spec.total)
 		if spec.total then
@@ -473,29 +481,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 				if row.total:GetStringWidth() > inner then Abbreviate(true) end
 				table.insert(fullTotals, spec.name.."  "..spec.total)
 			end
-			if compact == 2 and spec.pair and not fullTotals[1] then
-				-- The densest step puts the bare total beside its change, on the change's baseline.
-				row.total:SetText(spec.pair)
-			end
-			local totalWidth = math.ceil(row.total:GetStringWidth()) + 1
-			if compact == 2 then
-				local face, size = row.label:GetFont()
-				local fitted = size
-				while row.label:GetStringWidth() + totalWidth + 8 > inner and fitted > size - 3 do
-					fitted = fitted - 1
-					row.label:SetFont(face, fitted, "OUTLINE")
-				end
-				if row.label:GetStringWidth() + totalWidth + 8 > inner then row.label:SetFont(face, size, "OUTLINE") end
-			end
-			bodyY = rowTop + Height(row.label)
-			if compact == 2 and row.label:GetStringWidth() + totalWidth + 8 <= inner then
-				row.label:SetWidth(inner - totalWidth - 8)
-				Place(row.total, "TOPRIGHT", -MARGIN, bodyY - Height(row.total), totalWidth)
-				row.total:SetJustifyH("RIGHT")
-			else
-				Place(row.total, "TOPLEFT", MARGIN, bodyY + 1, inner)
-				bodyY = bodyY + 1 + Height(row.total)
-			end
+			Place(row.total, "TOPLEFT", MARGIN, bodyY + 1, inner)
+			bodyY = bodyY + 1 + Height(row.total)
 		end
 		bodyY = bodyY + gap
 	end
@@ -518,6 +505,18 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		skin.effects:SetSpacing(2)
 		Place(skin.effects, "TOPLEFT", MARGIN, bodyY, inner)
 		bodyY = bodyY + Height(skin.effects) + gap
+	end
+	local lossNames = {}
+	for _, loss in ipairs(losses or {}) do
+		table.insert(lossNames, loss.name)
+		table.insert(fullTotals, loss.full)
+	end
+	On(skin.losses, lossNames[1])
+	if lossNames[1] then
+		skin.losses:SetText(SurvivorUI_TF("After replacing: {1}", table.concat(lossNames, ", ")))
+		Font(skin.losses, body - 1, "LEFT", LOSS)
+		Place(skin.losses, "TOPLEFT", MARGIN, bodyY, inner)
+		bodyY = bodyY + Height(skin.losses) + gap
 	end
 	-- The optional card value hint (RebornAnalysis.CardText) rides on the native detail text.
 	local hint = replaces and detailText and string.match(detailText, "|cff92dce5(.-)|r%s*$")
@@ -551,10 +550,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	end
 	local used = bodyY - gap
 	if used > available then
-		if not compact then return ClassicLayout(button, true, hand, card, forecast, nativeBody, omitDemonTotal, 1) end
-		if compact == 1 and rows and rows[1] then
-			return ClassicLayout(button, true, hand, card, forecast, nativeBody, omitDemonTotal, 2)
-		end
+		if not compact then return ClassicLayout(button, true, hand, card, forecast, nativeBody, omitDemonTotal, true) end
 		if rows then return ClassicLayout(button, true, hand, card, nil, true) end
 		return ClassicLayout(button, false, hand, card)
 	end

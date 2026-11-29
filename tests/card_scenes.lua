@@ -183,6 +183,37 @@ return function(locale)
 		} },
 		hints = { [4] = T("Cooldown reduction preview +16.3 pp · 11.4 pp to cap", "冷却缩减预览 +16.3 个百分点 · 距上限 11.4 个百分点") },
 	})
+	-- Session 035 replacements of the worn kelp, and an amulet offered with none worn.
+	local kelp = { slot = "amulet", name = T("Pristine Enchanted South Seas Kelp", "原始的附魔南海海藻"), rarity = 0, amount = 6,
+		text = T("Luck +69.3% · Gold +57.9%", "幸运+69.3% · 金币+57.9%") }
+	local replaces = T("Replaces Pristine Enchanted South Seas Kelp for good", "永久替换：原始的附魔南海海藻")
+	Scene({
+		name = "recorded-replacement", label = T("Recorded replacements", "录制的替换"), closeups = { 1, 2, 3 },
+		gear = { kelp },
+		hand = { kind = "jewel", bn = 1, cards = {
+			{ mode = "amulet", slot = "amulet", rarity = 1, name = T("Prestor's Talisman of Connivance", "普瑞斯托的诡计护符"),
+				icon = "INV_Jewelry_Necklace_17", effect = T("Damage +16%, Critical chance +4%", "伤害+16%, 暴击几率+4%"),
+				detail = damage .. "=296.2%=312.2%=+^" .. T("Critical chance", "暴击几率") .. "=47.1%=51.1%=+^"
+					.. T("Gold", "金币") .. "=57.9%=0%=-^" .. T("Luck", "幸运") .. "=138.7%=69.3%=-", note = replaces },
+			{ mode = "amulet", slot = "amulet", rarity = 2, name = T("Medallion of Steadfast Might", "坚定之力勋章"),
+				icon = "INV_Jewelry_Amulet_07",
+				effect = T("Damage reduction +10%, Max health +15%, Melee attackers take 100% of their attack's damage",
+					"伤害减免+10%, 最大生命值+15%, 近战攻击者受到其攻击100%的伤害"),
+				detail = T("Gold", "金币") .. "=50.5%=0%=-^" .. T("Luck", "幸运") .. "=129.9%=69.3%=-", note = replaces },
+			{ mode = "new", slot = "trinket", rarity = 0, name = T("Talisman of Ephemeral Power", "短暂能量护符"), icon = "INV_Misc_StoneTablet_11",
+				effect = T("Cooldown -7.4%", "冷却时间-7.4%"), detail = cooldown .. "=35%=42.3%=+",
+				note = T("Takes a trinket slot · 1 2", "占用一个饰品栏位 · 1 2") },
+		} },
+	})
+	Scene({
+		name = "recorded-acquisition", label = T("Amulet with none worn", "未佩戴护符时的护符"), closeups = { 1 },
+		hand = { kind = "jewel", bn = 0, cards = {
+			{ mode = "amulet", slot = "amulet", rarity = 2, name = T("Eye of Hakkar", "哈卡之眼"), icon = "INV_Jewelry_Necklace_19",
+				effect = T("Critical chance +4.8%, Critical strikes burn for 80% extra damage over 4 sec",
+					"暴击几率+4.8%, 暴击在4秒内额外造成80%的燃烧伤害"),
+				note = T("You can only wear one amulet", "你一次只能佩戴一个护符") },
+		} },
+	})
 	Scene({
 		name = "shift-compare", label = T("Shift comparison with hover", "按住 Shift 比较并悬停"), base = "jewelry-upgrades",
 		shift = true, hover = 2, closeups = {},
