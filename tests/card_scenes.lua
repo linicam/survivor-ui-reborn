@@ -1,0 +1,154 @@
+-- Classic card scenes for tests/card_scene.lua: AZS_CARDS-shaped hands with
+-- the forecasts SurvivorUI_RebornDamage.Preview would return, worn gear for
+-- the Shift comparison, and the interaction to show. Values are synthetic,
+-- modelled on the wire shapes in the Session 033 to 037 captures; the zhCN
+-- names and effect wording follow the native 0.8.3 content.
+return function(locale)
+	local zh = locale == "zhCN"
+	local function T(en, cn) return zh and cn or en end
+	local damage, cooldown = T("Damage", "伤害"), T("Cooldown reduction", "冷却缩减")
+	local scenes = {}
+	local function Scene(scene) table.insert(scenes, scene) end
+
+	Scene({
+		name = "spell-upgrades", label = T("Spell upgrades", "技能强化"), closeups = { 1, 3 },
+		hand = { kind = "spell", bn = 3, cards = {
+			{ key = "searing_pain", name = T("Searing Pain", "灼热之痛"), spell = 1, rarity = 3, rank = 6, new = 0,
+				lines = "d34:86:149c23:10:31", icon = "Spell_Fire_SoulBurn" },
+			{ key = "drain_life", name = T("Drain Life", "吸取生命"), spell = 2, rarity = 2, rank = 4, new = 0,
+				lines = "d34:120:194", icon = "Spell_Shadow_LifeDrain02" },
+			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 1, rank = 8, new = 0,
+				lines = "d25:227:309c10:30:37t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
+		} },
+		forecasts = {
+			{ unit = "projectile", before = 608, after = 815 },
+			{ unit = "channel", before = 3078, after = 4125 },
+			{ unit = "demon", before = 227, after = 309 },
+		},
+	})
+	Scene({
+		name = "new-spells", label = T("New spells", "新技能"), closeups = { 2 },
+		hand = { kind = "spell", bn = 2, sl = 3, slm = 6, cards = {
+			{ key = "corruption", name = T("Corruption", "腐蚀术"), spell = 4, rarity = 0, rank = 1, new = 1,
+				lines = "d18:0:18", icon = "Spell_Shadow_AbominationExplosion" },
+			{ key = "rain_of_fire", name = T("Rain of Fire", "火焰之雨"), spell = 5, rarity = 4, rank = 1, new = 1,
+				lines = "d65:0:65t2:0:2a20:0:20", icon = "Spell_Shadow_RainOfFire" },
+			{ key = "hellfire", name = T("Hellfire", "地狱烈焰"), spell = 6, rarity = 2, rank = 1, new = 1,
+				lines = "u34:0:34", icon = "Spell_Fire_Incinerate" },
+		}, tips = {
+			T("Corrupts the target, dealing shadow damage over 12 sec. Strikes 1 enemy.", "腐蚀目标，在12秒内造成暗影伤害。击中1个敌人。"),
+			T("Calls down a rain of fire on the area around you, dealing fire damage to every enemy inside it every second for 6 sec.",
+				"召唤火焰之雨降落在你周围的区域，在6秒内每秒对其中的所有敌人造成火焰伤害。"),
+			T("Burns all nearby enemies every second while it lasts, and you with them.", "在持续时间内每秒灼烧附近的所有敌人，同时也灼烧你自己。"),
+		} },
+	})
+	Scene({
+		name = "jewelry-upgrades", label = T("Ring, trinket and amulet", "戒指、饰品与护符"), closeups = { 1, 2, 3 },
+		gear = {
+			{ slot = "ring", name = T("Band of Accuria", "埃库利亚指环"), rarity = 3, text = T("Damage +184.3%", "伤害+184.3%") },
+			{ slot = "trinket", name = T("Mark of the Chosen", "天选者印记"), rarity = 2, text = T("Luck +41.4%", "幸运+41.4%") },
+			{ slot = "amulet", name = T("Amulet of the Moon", "暗月护符"), rarity = 1, amount = 2,
+				text = T("Cooldown -12% · Movement speed +8%", "冷却时间-12% · 移动速度+8%") },
+		},
+		hand = { kind = "jewel", bn = 3, cards = {
+			{ mode = "grow", slot = "ring", rarity = 3, name = T("Band of Accuria", "埃库利亚指环"), icon = "INV_Jewelry_Ring_15",
+				effect = T("Damage +10.3%", "伤害+10.3%"), detail = damage .. "=184.3%=194.6%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+			{ mode = "new", slot = "trinket", rarity = 1, name = T("Talisman of Ephemeral Power", "短暂能量护符"), icon = "INV_Misc_StoneTablet_11",
+				effect = T("Cooldown -14.7%", "冷却时间-14.7%"), detail = cooldown .. "=42.3%=57%=+",
+				note = T("Takes a trinket slot · 1 2", "占用一个饰品栏位 · 1 2") },
+			{ mode = "amulet", slot = "amulet", rarity = 1, name = T("Prestor's Talisman of Connivance", "普瑞斯托的诡计护符"),
+				icon = "INV_Jewelry_Necklace_17", effect = T("Damage +16%, Critical chance +4%", "伤害+16%, 暴击几率+4%"),
+				detail = damage .. "=73.9%=89.9%=+", note = T("You can only wear one amulet", "你一次只能佩戴一个护符") },
+		} },
+		forecasts = { { unit = "direct", gain = 2.93, stat = "dmg", statBefore = 251, statAfter = 261.3 } },
+	})
+	Scene({
+		name = "jewelry-special", label = T("Special effects and replacement", "特殊效果与替换"), closeups = { 1, 2, 3 },
+		gear = {
+			{ slot = "amulet", name = T("Amulet of the Moon", "暗月护符"), rarity = 1, amount = 2,
+				text = T("Cooldown -12% · Movement speed +8%", "冷却时间-12% · 移动速度+8%") },
+		},
+		hand = { kind = "jewel", bn = 1, cards = {
+			{ mode = "new", slot = "trinket", rarity = 1, name = T("Bloodlust Brooch", "嗜血胸针"), icon = "INV_Misc_Bone_08",
+				effect = T("Every 120 sec, damage +163.8% for 20 sec, triggers automatically", "每120秒使你在20秒内伤害+163.8%, 自动触发"),
+				note = T("Takes a trinket slot · 0 2", "占用一个饰品栏位 · 0 2") },
+			{ mode = "amulet", slot = "amulet", rarity = 4, name = T("Eternal Talisman: Metamorphosis", "永恒护符: 恶魔变形"),
+				icon = "Spell_Shadow_DemonForm",
+				effect = T("Remakes: Metamorphosis, Duration +100%, Strength +60%, Cooldown -35%", "重塑：恶魔变形, 持续时间+100%, 强度+60%, 冷却时间-35%"),
+				note = T("Replaces Amulet of the Moon for good", "永久替换：暗月护符") },
+			{ mode = "empower", slot = "amulet", rarity = 1, name = T("Amulet of the Moon", "暗月护符"), icon = "INV_Jewelry_Amulet_03",
+				effect = T("Cooldown -18%, Movement speed +12%", "冷却时间-18%, 移动速度+12%"),
+				detail = cooldown .. "=12%=18%=+^" .. T("Movement speed", "移动速度") .. "=8%=12%=+",
+				note = T("Empowers your amulet", "强化你的护符") },
+		} },
+	})
+	Scene({
+		name = "jewelry-critical", label = T("Critical, capped and missing forecasts", "暴击、上限与无预测"), closeups = { 1, 2, 3 },
+		gear = {
+			{ slot = "ring", name = T("Quick Strike Ring", "迅击之戒"), rarity = 0, text = T("Critical chance +18.9%", "暴击几率+18.9%") },
+			{ slot = "trinket", name = T("Hand of Justice", "正义之手"), rarity = 1, text = T("Critical damage +35.5%", "暴击伤害+35.5%") },
+			{ slot = "ring", name = T("Band of Accuria", "埃库利亚指环"), rarity = 3, text = T("Damage +25.5%", "伤害+25.5%") },
+		},
+		hand = { kind = "jewel", bn = 0, cards = {
+			{ mode = "grow", slot = "ring", rarity = 0, name = T("Quick Strike Ring", "迅击之戒"), icon = "INV_Jewelry_Ring_07",
+				effect = T("Critical chance +4%", "暴击几率+4%"), detail = T("Critical chance", "暴击几率") .. "=18.9%=22.9%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+			{ mode = "grow", slot = "trinket", rarity = 2, name = T("Hand of Justice", "正义之手"), icon = "INV_Jewelry_Talisman_01",
+				effect = T("Critical damage +35.5%", "暴击伤害+35.5%"), detail = T("Critical damage", "暴击伤害") .. "=100%=100%==",
+				note = T("Improves your worn trinket", "强化你佩戴的饰品") },
+			{ mode = "grow", slot = "ring", rarity = 1, name = T("Band of Accuria", "埃库利亚指环"), icon = "INV_Jewelry_Ring_15",
+				effect = T("Damage +22%", "伤害+22%"), detail = damage .. "=25.5%=47.5%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+		} },
+		forecasts = { { unit = "expected", gain = 1.84, stat = "crit", statBefore = 40, statAfter = 44 } },
+	})
+	Scene({
+		name = "multi-affix", label = T("Multi-affix and long names", "多词条与长名称"), closeups = { 1, 2 },
+		hand = { kind = "jewel", bn = 2, cards = {
+			{ mode = "new", slot = "ring", rarity = 1, name = T("Archimonde's Ring of Reckoning, the Final Accounting", "阿基米蒂罗斯的清算之戒"),
+				icon = "INV_Jewelry_Ring_36",
+				effect = T("Damage reduction +5.8%, Max health +23.2%, Movement speed +8%, Luck +10%",
+					"伤害减免+5.8%, 最大生命值+23.2%, 移动速度+8%, 幸运+10%"),
+				note = T("Takes a ring slot · 1 2", "占用一个戒指栏位 · 1 2") },
+			{ mode = "new", slot = "trinket", rarity = 4, name = T("Star of Mystaria", "米斯特拉之星"), icon = "INV_Jewelry_Talisman_10",
+				effect = T("Max health +47.5%, Damage reduction +7.6%", "最大生命值+47.5%, 伤害减免+7.6%"),
+				note = T("Takes a trinket slot · 0 2", "占用一个饰品栏位 · 0 2") },
+			{ mode = "new", slot = "ring", rarity = 3, name = T("Signet of Malediction", "诅咒之印"), icon = "INV_Jewelry_Ring_44",
+				effect = T("Your damage over time spells tick 36% faster", "你的持续伤害法术生效速度加快36%"),
+				note = T("Takes a ring slot · 0 2", "占用一个戒指栏位 · 0 2") },
+		} },
+	})
+	Scene({
+		name = "large-values", label = T("Large Endless values", "无尽模式大数值"), closeups = { 1, 2 },
+		hand = { kind = "spell", bn = 0, cards = {
+			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 4, rank = 31, new = 0,
+				lines = "d65:1234567:2037036c23:62:71", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
+			{ key = "searing_pain", name = T("Searing Pain", "灼热之痛"), spell = 1, rarity = 4, rank = 24, new = 0,
+				lines = "d65:98765:162962", icon = "Spell_Fire_SoulBurn" },
+			{ key = "drain_life", name = T("Drain Life", "吸取生命"), spell = 2, rarity = 3, rank = 19, new = 0,
+				lines = "d46:45210:66013", icon = "Spell_Shadow_LifeDrain02" },
+		} },
+		forecasts = {
+			{ unit = "demon", before = 1234567, after = 2037036 },
+			{ unit = "projectile", before = 1876543210, after = 3096296296 },
+		},
+	})
+	Scene({
+		name = "shift-compare", label = T("Shift comparison with hover", "按住 Shift 比较并悬停"), base = "jewelry-upgrades",
+		shift = true, hover = 2, closeups = {},
+	})
+	Scene({
+		name = "forecast-hover", label = T("Forecast hover", "预测悬停"), base = "jewelry-upgrades", hover = 1, closeups = {},
+	})
+
+	local byName = {}
+	for _, scene in ipairs(scenes) do byName[scene.name] = scene end
+	for _, scene in ipairs(scenes) do
+		local base = scene.base and byName[scene.base]
+		if base then
+			scene.hand, scene.gear, scene.forecasts = base.hand, base.gear, base.forecasts
+		end
+	end
+	return scenes, byName
+end

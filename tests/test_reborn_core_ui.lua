@@ -156,8 +156,9 @@ end
 
 function getglobal(key) return _G[key] end
 function SurvivorUI_T(key) return key end
-function SurvivorUI_TF(key, first, second)
-	return (key:gsub("{1}", tostring(first)):gsub("{2}", tostring(second)))
+function SurvivorUI_TF(key, ...)
+	local values = { ... }
+	return (key:gsub("{(%d)}", function(index) return tostring(values[tonumber(index)]) end))
 end
 function hooksecurefunc(object, key, after)
 	local before = object[key]
@@ -225,7 +226,7 @@ end
 
 local spellLabel = "+65% damage\n+2 targets"
 Hand("spell", 3, spellLabel, "Native first-acquisition description", { lines = "d65:0:65t2:0:2", new = 1 })
-assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 40)
+assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 38)
 assert(card.texts[1]:GetPoint(1) == "TOPRIGHT" and card.banish:GetPoint(1) == "BOTTOM")
 local function VisibleCardText(button, fragment)
 	for _, region in ipairs(button.texts[12]) do
@@ -233,21 +234,23 @@ local function VisibleCardText(button, fragment)
 			and (region:GetText() or ""):find(fragment, 1, true) then return region end
 	end
 end
-assert(VisibleCardText(card, "0% → 65%") and VisibleCardText(card, "0 → 2"))
-assert(VisibleCardText(card, "+65% damage"):GetJustifyH() == "LEFT"
-	and VisibleCardText(card, "0% → 65%"):GetJustifyH() == "RIGHT")
-assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
+assert(VisibleCardText(card, "Damage +65%") and VisibleCardText(card, "Targets +2"))
+assert(not VisibleCardText(card, "0% → 65%"), "a newly acquired spell's total repeats its bonus and is omitted")
+assert(VisibleCardText(card, "Damage +65%"):GetJustifyH() == "LEFT")
+assert(card.detail:GetText() == "Native first-acquisition description" and card.detail:GetFont() == "Addon font")
 assert(not AZSCard4:IsShown() and card:GetWidth() == 238 and card:GetHeight() == 328)
-assert(card.banish:GetWidth() == 238 - 56, "the Classic layout follows the native 0.8.3 card width")
+assert(card.banish:GetWidth() == 238 - 32, "the Classic layout follows the native 0.8.3 card width")
 card.Fit()
-assert(card.label:GetText() == spellLabel and #card.texts[12] == 15, "repeated Fit must reuse the same rows")
+local regionCount = #card.texts[12]
+card.Fit()
+assert(card.label:GetText() == spellLabel and #card.texts[12] == regionCount, "repeated Fit must reuse the same rows")
 SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
 assert(card.crystalGlow:IsShown() and card.scripts.OnClick == Noop and card.scripts.OnKeyDown == Noop)
 assert(card.texts[1]:GetPoint(1) == "CENTER" and card.banish:GetPoint(1) == "TOP")
 
-Hand("jewel", 4, "Luck +75.6%\nGold +63%", "Luck 20% » 75.6%", { mode = "grow" })
+Hand("jewel", 4, "Luck +75.6%\nGold +63%", "Luck 20% » 75.6%", { mode = "grow", detail = "Luck 20% » 75.6%" })
 assert(card.art:IsShown() and AZSCard4:IsShown() and not card.crystalGlow:IsShown())
 SurvivorUI_ToggleClassicCards()
 assert(not card.art:IsShown() and not AZSCard4.art:IsShown())
@@ -387,7 +390,7 @@ do
 	card.saved = { "", card.note:GetText() }
 	card.note:SetText("原生对比")
 	card.Fit()
-	assert(card.note:IsShown() and not VisibleCardText(card, "1/2"))
+	assert(not card.note:IsShown() and VisibleCardText(card, "1/2"), "Shift keeps the offer's occupancy in Classic")
 	SurvivorUI_ToggleClassicCards()
 	assert(card.rarityText:IsShown() and card.note:IsShown() and card.note:GetText() == "原生对比")
 

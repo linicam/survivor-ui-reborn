@@ -1,0 +1,170 @@
+-- Layout assertions for the Classic cards rendered by the production
+-- CardsNotice.lua over the native 0.8.3 card stand-in (tests/card_scene.lua),
+-- in enUS and zhCN at normal and +2 text size. Text metrics are the shipped
+-- Noto fonts', not the client's; see tests/card_scene.lua for what is simulated.
+-- With AZS_NATIVE_ROOT set to a local AzerothSurvivors addon folder, the
+-- stand-in's geometry is also checked against the native Cards.lua.
+local failures, checks = 0, 0
+local function Check(ok, message)
+	checks = checks + 1
+	if not ok then
+		failures = failures + 1
+		print("FAIL: " .. message)
+	end
+end
+
+local function Plain(text)
+	return (string.gsub(string.gsub(tostring(text or ""), "|c%x%x%x%x%x%x%x%x", ""), "|r", ""))
+end
+
+local function Find(regions, fragment)
+	for _, region in ipairs(regions) do
+		if region.kind == "FontString" and string.find(Plain(region.text), fragment, 1, true) then return region end
+	end
+end
+
+local function Overlap(a, b)
+	local w = math.min(a.x + a.w, b.x + b.w) - math.max(a.x, b.x)
+	local h = math.min(a.y + a.h, b.y + b.h) - math.max(a.y, b.y)
+	return w > 1 and h > 1
+end
+
+local function Close(a, b) return math.abs(a - b) < 0.01 end
+
+for _, locale in ipairs({ "enUS", "zhCN" }) do
+	for _, bump in ipairs({ 0, 2 }) do
+		local scene = dofile("tests/card_scene.lua")({ locale = locale, bump = bump })
+		local W, H = scene.native.CARD_W, scene.native.CARD_H
+		local zh = locale == "zhCN"
+		local function Name(spec, slot) return locale .. " +" .. bump .. " " .. spec.name .. " #" .. slot end
+		for _, spec in ipairs(scene.scenes) do
+			scene.Show(spec.name)
+			for slot, offer in ipairs(spec.hand.cards) do
+				local button = scene.native.buttons[slot]
+				local name = Name(spec, slot)
+				local regions = scene.frames.Dump(button)
+				Check(button:IsShown() and not button.art:IsShown(), name .. ": Classic skin stays on")
+				local texts = {}
+				for _, region in ipairs(regions) do
+					local inside = region.x >= -0.5 and region.y >= -0.5 and region.x + region.w <= W + 0.5 and region.y + region.h <= H + 0.5
+					Check(inside, name .. ": " .. (region.name or Plain(region.text) or region.kind) .. " stays inside the card")
+					if region.kind == "FontString" then table.insert(texts, region) end
+				end
+				for i = 1, #texts do
+					for j = i + 1, #texts do
+						Check(not Overlap(texts[i], texts[j]), name .. ": '" .. Plain(texts[i].text) .. "' overlaps '" .. Plain(texts[j].text) .. "'")
+					end
+				end
+				local banished = (spec.hand.bn or 0) > 0 and offer.mode ~= "empower"
+				Check(button.banish:IsShown() == banished, name .. ": Banish follows native availability")
+				if banished then
+					local banish
+					for _, region in ipairs(regions) do if region.name == "banish" then banish = region end end
+					Check(banish and banish.y + banish.h <= H, name .. ": Banish stays inside the card")
+				end
+				local hasForecast = spec.forecasts and spec.forecasts[slot]
+				local metric = Find(regions, scene.frames and (zh and "预计" or "Est.")) or Find(regions, zh and "伤害期望" or "Expected damage")
+					or Find(regions, zh and "恶魔伤害加成" or "Demon damage bonus")
+				if not hasForecast then Check(not metric, name .. ": no forecast panel without a forecast") end
+			end
+		end
+
+		-- Hierarchy against the design reference: the selected change leads, in the rarity color.
+		scene.Show("spell-upgrades")
+		local card = scene.frames.Dump(scene.native.buttons[1])
+		local primary = Find(card, zh and "伤害 +34%" or "Damage +34%")
+		local total = Find(card, zh and "累计 86% → 149%" or "Total 86% → 149%")
+		local metricValue = Find(card, "815")
+		local rarity = Find(card, zh and "史诗" or "EPIC")
+		local title = Find(card, zh and "灼热之痛" or "Searing Pain")
+		local epic = scene.native.RARITY_RGB[3]
+		Check(primary and total and metricValue and rarity and title, locale .. " +" .. bump .. ": Searing Pain hierarchy regions")
+		if primary and total and metricValue and rarity and title then
+			Check(primary.size > title.size and primary.size >= total.size + 6, "primary modifier outranks name and total")
+			Check(primary.size >= metricValue.size and metricValue.size > total.size, "forecast sits between primary and total")
+			Check(Close(primary.color[1], epic[1]) and Close(primary.color[2], epic[2]) and Close(rarity.color[3], epic[3]),
+				"primary modifier and rarity use the native rarity color")
+			Check(total.y > primary.y and Close(total.x, primary.x), "total stacks below its modifier")
+			Check(metricValue.y > total.y, "forecast follows the modifiers")
+		end
+		Check(Find(card, zh and "等级 5 → 6" or "Rank 5 → 6"), "rank transition uses an arrow")
+		Check(not Find(card, zh and "强化一个你已掌握的法术" or "Improves a spell you know"), "redundant upgrade note hidden")
+
+		scene.Show("jewelry-upgrades")
+		local ring = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(ring, zh and "伤害 +10.3%" or "Damage +10.3%"), locale .. ": ring growth shows the selected delta")
+		Check(Find(ring, zh and "本件累计 184.3% → 194.6%" or "Item total 184.3% → 194.6%"), locale .. ": item total labelled")
+		Check(Find(ring, "251% → 261.3%") and Find(ring, "+2.93%"), locale .. ": character sheet and relative gain")
+		Check(Find(ring, zh and "强化你佩戴的戒指" or "Improves your worn ring"), locale .. ": growth note as subtitle")
+		local trinket = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(trinket, zh and "首饰合计 42.3% → 57%" or "Jewelry total 42.3% → 57%"), locale .. ": acquisition total is the jewelry aggregate")
+		Check(Find(trinket, "1/2") and not Find(trinket, "1 2"), locale .. ": occupancy uses a slash")
+		Check(not Find(trinket, zh and "冷却时间" or "Cooldown -14.7%"), locale .. ": duplicate native line removed")
+
+		scene.Show("jewelry-special")
+		local brooch = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(brooch, zh and "每120秒使你在20秒内伤害+163.8%, 自动触发" or "Every 120 sec, damage +163.8% for 20 sec, triggers automatically"),
+			locale .. ": special effect stays one readable sentence")
+		local amulet = scene.frames.Dump(scene.native.buttons[2])
+		local replaced = Find(amulet, zh and "永久替换" or "Replaces")
+		Check(replaced and replaced.text:find("|cffff6020", 1, true), locale .. ": replacement warning keeps its warning color")
+		local remake = Find(amulet, zh and "持续时间 +100%" or "Duration +100%")
+		Check(remake and remake.size <= 13 + bump, locale .. ": replacing amulet lines are effects, not selected deltas")
+		local empower = scene.frames.Dump(scene.native.buttons[3])
+		Check(Find(empower, zh and "冷却缩减 +6%" or "Cooldown reduction +6%"), locale .. ": empower shows the delta, not the next-rank total")
+		Check(not Find(empower, "18%" .. (zh and "" or "")) or Find(empower, "12% → 18%"), locale .. ": next-rank total only as item total")
+
+		scene.Show("jewelry-critical")
+		local capped = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(capped, zh and "已达上限" or "At cap"), locale .. ": capped stat says so")
+
+		scene.Show("large-values")
+		local demon = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(demon, zh and "123.46万% → 203.7万%" or "1.23M% → 2.04M%"), locale .. ": large demon bonus is compact")
+		Check(not Find(demon, "1234567"), locale .. ": demon cumulative appears once")
+		local searing = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(searing, zh and "18.77亿 → 30.96亿" or "1.88B → 3.1B"), locale .. ": large forecast is compact")
+
+		scene.Show("shift-compare")
+		local compared = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(compared, zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": Shift keeps the selected offer")
+		Check(GameTooltip:IsShown() and GameTooltip.owner == scene.native.buttons[2], locale .. ": Shift opens worn details on the hovered card")
+		local tip = scene.frames.Dump(GameTooltip)
+		Check(Find(tip, zh and "天选者印记" or "Mark of the Chosen"), locale .. ": worn trinket listed in the hover")
+		scene.native.ShowCompare(false)
+		Check(GameTooltip:IsShown() and GameTooltip.owner == scene.native.buttons[2] and Find(scene.frames.Dump(scene.native.buttons[2]),
+			zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": releasing Shift keeps the offer and its hover")
+
+		scene.Show("jewelry-upgrades", false)
+		Check(scene.native.buttons[1].art:IsShown() and scene.native.buttons[1].icon:GetWidth() == scene.native.ICON_SIZE,
+			locale .. ": native style restores the native card")
+	end
+end
+
+local root = os.getenv("AZS_NATIVE_ROOT")
+if root and root ~= "" then
+	local file = assert(io.open(root .. "/Cards.lua", "rb"))
+	local source = file:read("*a")
+	file:close()
+	local native = dofile("tests/support/native_cards.lua")
+	local expected = {
+		{ "local CARD_W, CARD_H, CARD_GAP = (%d+), (%d+), (%d+);", { "CARD_W", "CARD_H", "CARD_GAP" } },
+		{ "local NOTE_INSET, FOOT_RULE_GAP = (%d+), (%d+);", { "NOTE_INSET", "FOOT_RULE_GAP" } },
+		{ "local ICON_SIZE, ICON_TOP = (%d+), (%d+);", { "ICON_SIZE", "ICON_TOP" } },
+		{ "local RARITY_GAP, NAME_GAP, RULE_GAP, NAME_SIZE = (%d+), (%d+), (%d+), (%d+);", { "RARITY_GAP", "NAME_GAP", "RULE_GAP", "NAME_SIZE" } },
+		{ "local BANISH_GAP, BANISH_H, BANISH_TRAY = (%-?%d+), (%d+), (%d+);", { "BANISH_GAP", "BANISH_H" } },
+	}
+	dofile("tests/support/frames.lua").Install()
+	local stand = native({}, "enUS")
+	for _, entry in ipairs(expected) do
+		local values = { string.match(source, entry[1]) }
+		Check(values[1], "native Cards.lua declares " .. table.concat(entry[2], ", "))
+		for index, key in ipairs(entry[2]) do
+			Check(tonumber(values[index]) == stand[key], "stand-in " .. key .. " matches native " .. tostring(values[index]))
+		end
+	end
+	print("Checked the stand-in against " .. root .. "/Cards.lua")
+end
+
+print(string.format("%d passed, %d failed", checks - failures, failures))
+if failures > 0 then os.exit(1) end

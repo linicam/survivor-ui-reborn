@@ -3,9 +3,12 @@
 
 Usage: python3 scripts/render_frames.py <dump.json> <output.png> [--title TEXT]
 
-Needs Pillow. zhCN uses the shipped Noto Sans SC; other locales use the
-shipped Noto Sans in place of the client's FRIZQT font. Geometry comes from
-the production Lua on the host stand-in, whose text metrics are approximate.
+Needs Pillow (scripts/requirements-visual.txt). zhCN uses the shipped Noto
+Sans SC; other locales use the shipped Noto Sans in place of the client's
+FRIZQT font. Geometry comes from the production Lua on the host stand-in.
+When a dump carries wrapped lines (Frames.UseFontMetrics), they are drawn as
+laid out; otherwise text is wrapped here. Icons and native art are drawn as
+placeholders.
 """
 import argparse
 import json
@@ -65,45 +68,112 @@ def wrap(draw, font, parts, width):
     return lines
 
 
+MISSING = {}
+
+
+def pieces(text, font, fallback):
+    """Split text into runs of the font and runs of Noto Sans SC for glyphs the font lacks (→ in Noto Sans)."""
+    key = (font.path, font.size)
+    if key not in MISSING:
+        MISSING[key] = (font.getmask("\uffff").getbbox(), {})
+    notdef, cache = MISSING[key]
+    out = []
+    for char in text:
+        if char not in cache:
+            cache[char] = char.strip() != "" and font.getmask(char).getbbox() == notdef
+        use = fallback if cache[char] else font
+        if out and out[-1][1] is use:
+            out[-1][0] += char
+        else:
+            out.append([char, use])
+    return out
+
+
+def draw_text(draw, region, x, y, w, font_path):
+    size = max(6, (region.get("size") or 12) * SCALE)
+    font = ImageFont.truetype(str(font_path), int(size))
+    base = rgb(region.get("color") or [1, 1, 1])
+    if region.get("lines") is not None:
+        lines = [[(text, tuple(int(code[i:i + 2], 16) for i in (0, 2, 4)) if code else base)
+                  for text, *rest in line for code in [rest[0] if rest else None]] for line in region["lines"]]
+        line_height = region["lineHeight"] * SCALE
+    else:
+        lines = wrap(draw, font, segments(region["text"], base), w if region.get("wrap") else 0)
+        line_height = size * 1.25
+    fallback = ImageFont.truetype(str(FONTS["zhCN"]), int(size))
+
+    def length(text):
+        return sum(draw.textlength(t, font=f) for t, f in pieces(text, font, fallback))
+
+    for index, line in enumerate(lines):
+        line_width = sum(length(t) for t, _ in line)
+        justify = region.get("justify") or "CENTER"
+        if justify == "LEFT":
+            cx = x
+        elif justify == "RIGHT":
+            cx = x + w - line_width
+        else:
+            cx = x + (w - line_width) / 2
+        baseline = y + index * line_height + (line_height - size) / 2 + size * 0.88
+        for text, color in line:
+            for piece, face in pieces(text, font, fallback):
+                draw.text((cx, baseline), piece, font=face, fill=color, anchor="ls", stroke_width=1, stroke_fill=(0, 0, 0))
+                cx += draw.textlength(piece, font=face)
+
+
+def blend(image, box, color):
+    x0, y0 = int(max(box[0], 0)), int(max(box[1], 0))
+    below = image.getpixel((min(x0, image.width - 1), min(y0, image.height - 1)))
+    return rgb(color, below)
+
+
+def draw_region(image, draw, region, x, y, w, h, font_path):
+    if region["kind"] == "FontString":
+        draw_text(draw, region, x, y, w, font_path)
+        return
+    name = region.get("name")
+    if region.get("backdrop") or region.get("border"):
+        box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
+        if name == "banish":
+            # The native Banish frame carries transparent edge padding round its visible border.
+            box = [x + 6 * SCALE, y + 12 * SCALE, x + w - 6 * SCALE - 1, y + h - 12 * SCALE - 1]
+        fill = blend(image, box, region["backdrop"]) if region.get("backdrop") else None
+        outline = blend(image, box, region["border"]) if region.get("border") else None
+        draw.rectangle(box, fill=fill, outline=outline, width=1 if name != "banish" else 2)
+    elif region.get("color"):
+        box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
+        draw.rectangle(box, fill=blend(image, box, region["color"]))
+    elif name == "icon":
+        # Placeholder for the native spell or item icon, which is not redistributed.
+        draw.rectangle([x, y, x + w - 1, y + h - 1], fill=(58, 48, 72), outline=(128, 97, 148), width=2)
+        cx, cy, r = x + w / 2, y + h / 2, min(w, h) * 0.3
+        draw.polygon([(cx, cy - r), (cx + r * 0.6, cy), (cx, cy + r), (cx - r * 0.6, cy)], fill=(214, 176, 110))
+    elif name == "native card art":
+        draw.rectangle([x, y, x + w - 1, y + h - 1], fill=(44, 40, 50), outline=(90, 84, 96))
+
+
 def render(dump, output, title):
     font_path = FONTS.get(dump["locale"], FONTS["default"])
     groups = dump["groups"]
-    width = int(max(g["w"] for g in groups) * SCALE + PAD * 2)
-    height = int(sum(g["h"] * SCALE + PAD + 22 for g in groups) + PAD + 26)
+    columns = max(1, int(dump.get("columns") or 1))
+    cell_w = max(g["w"] for g in groups) * SCALE + PAD
+    rows = [groups[i:i + columns] for i in range(0, len(groups), columns)]
+    row_heights = [max(g["h"] for g in row) * SCALE + PAD + 22 for row in rows]
+    width = int(cell_w * min(columns, len(groups)) + PAD)
+    height = int(sum(row_heights) + PAD + 26)
     image = Image.new("RGB", (width, height), BACKDROP)
     draw = ImageDraw.Draw(image)
-    caption = ImageFont.truetype(str(FONTS["default"]), 13)
+    caption = ImageFont.truetype(str(font_path), 13)
     draw.text((PAD, 8), title, font=caption, fill=(200, 200, 200))
     top = 34
-    for group in groups:
-        draw.text((PAD, top), group["label"], font=caption, fill=(150, 150, 150))
-        top += 22
-        for region in group["regions"]:
-            x, y = PAD + region["x"] * SCALE, top + region["y"] * SCALE
-            w, h = region["w"] * SCALE, region["h"] * SCALE
-            if region["kind"] == "FontString":
-                size = max(6, (region.get("size") or 12) * SCALE)
-                font = ImageFont.truetype(str(font_path), int(size))
-                base = rgb(region.get("color") or [1, 1, 1])
-                lines = wrap(draw, font, segments(region["text"], base), w if region.get("wrap") else 0)
-                line_height = size * 1.25
-                for index, line in enumerate(lines):
-                    line_width = sum(draw.textlength(t, font=font) for t, _ in line)
-                    justify = region.get("justify") or "CENTER"
-                    if justify == "LEFT":
-                        cx = x
-                    elif justify == "RIGHT":
-                        cx = x + w - line_width
-                    else:
-                        cx = x + (w - line_width) / 2
-                    cy = y + index * line_height
-                    for text, color in line:
-                        draw.text((cx, cy), text, font=font, fill=color, stroke_width=1, stroke_fill=(0, 0, 0))
-                        cx += draw.textlength(text, font=font)
-            elif region.get("color"):
-                below = image.getpixel((int(min(max(x, 0), width - 1)), int(min(max(y, 0), height - 1))))
-                draw.rectangle([x, y, x + max(w, 1) - 1, y + max(h, 1) - 1], fill=rgb(region["color"], below))
-        top += group["h"] * SCALE + PAD
+    for row, row_height in zip(rows, row_heights):
+        for column, group in enumerate(row):
+            left = PAD + column * cell_w
+            draw.text((left, top), group["label"], font=caption, fill=(150, 150, 150))
+            for region in group["regions"]:
+                x, y = left + region["x"] * SCALE, top + 22 + region["y"] * SCALE
+                draw_region(image, draw, region, x, y, region["w"] * SCALE, region["h"] * SCALE, font_path)
+        top += row_height
     image.save(output)
 
 

@@ -44,6 +44,7 @@ jobs:
           lua tests/test_reborn_gear.lua
           lua tests/test_legacy_gear_retirement.lua
           lua tests/test_reborn_luck.lua
+          lua tests/test_card_layout.lua
 
       - name: Diagnostics helper regressions
         shell: pwsh
@@ -57,6 +58,20 @@ jobs:
           for fixture in tests/fixtures/*_replay.lua; do
             lua tests/replay_runner.lua "$fixture"
           done
+
+      - name: Host visual renders
+        run: |
+          python3 -m venv "$RUNNER_TEMP/visual"
+          "$RUNNER_TEMP/visual/bin/pip" install --quiet -r scripts/requirements-visual.txt
+          "$RUNNER_TEMP/visual/bin/python" scripts/render_visuals.py --out dist/visual
+
+      - name: Upload host visual renders
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-visual-renders
+          path: dist/visual
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Validate manifests and runtime files
         run: python3 scripts/validate_addon.py

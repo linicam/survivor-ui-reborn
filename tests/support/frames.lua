@@ -1,27 +1,105 @@
 -- A host stand-in for the client's frame API with enough geometry to lay out
--- and inspect a window: anchors, sizes, visibility, text and colors. Text is
--- measured approximately (Latin 0.55 em, CJK 1 em, 1.25 em lines), so a
--- rendered frame shows the layout logic, not the client's exact glyph metrics.
+-- and inspect a window: anchors, sizes, visibility, text and colors. By
+-- default text is measured approximately (Latin 0.55 em, CJK 1 em, 1.25 em
+-- lines). Frames.UseFontMetrics switches to the shipped fonts' glyph advances
+-- (tests/support/font_metrics.lua), word wrapping, line spacing and 1.2 em
+-- lines, and Dump then carries each region's wrapped lines so the renderer
+-- draws the same breaks. Either way the client's own fonts are not used, so a
+-- rendered frame shows the layout logic, not the client's exact metrics.
 -- Unknown methods are accepted and do nothing.
 
 local Frames = { regions = {}, width = 1280, height = 720 }
 
 local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
+-- Approximates the client's line advance; the real value depends on the face.
+local LINE_HEIGHT = 1.2
 
 local function Plain(text)
 	text = string.gsub(tostring(text or ""), "|c%x%x%x%x%x%x%x%x", "")
 	return (string.gsub(text, "|r", ""))
 end
 
+local function CharWidth(char, size)
+	local advance = Frames.metrics and Frames.metrics[char]
+	if advance then return advance * size end
+	return string.len(char) >= 3 and size or size * 0.55
+end
+
 local function LineWidth(text, size)
 	local width = 0
 	for char in string.gmatch(text, "[\1-\127\194-\244][\128-\191]*") do
-		width = width + (string.len(char) >= 3 and size or size * 0.55)
+		width = width + CharWidth(char, size)
 	end
 	return width
 end
 
+-- U+2E80 to U+9FFF and the fullwidth forms break on their own, as the client does.
+local function Breaks(char)
+	local lead = string.byte(char)
+	return string.len(char) == 3 and (lead >= 226 and lead <= 233 and char >= "\226\186\128" or lead == 239)
+end
+
+-- The text as lines of { text, color } runs, color an "rrggbb" or nil for the
+-- region's own color, wrapped to the region's width.
+local function Layout(region)
+	local size, limit = region.fontSize or 12, region.width or 0
+	local lines, line, used, color = {}, {}, 0, nil
+	local function Push(text, width)
+		local last = line[#line]
+		if last and last[2] == color then last[1] = last[1] .. text else table.insert(line, { text, color }) end
+		used = used + width
+	end
+	local function Break()
+		local last = line[#line]
+		if last then last[1] = string.gsub(last[1], " +$", "") end
+		table.insert(lines, line)
+		line, used = {}, 0
+	end
+	local function Word(word)
+		local width = LineWidth(word, size)
+		local trimmed = LineWidth(string.gsub(word, " +$", ""), size)
+		if limit > 0 and used > 0 and used + trimmed > limit then Break() end
+		if limit > 0 and trimmed > limit then
+			for char in string.gmatch(word, "[\1-\127\194-\244][\128-\191]*") do
+				local w = CharWidth(char, size)
+				if used > 0 and used + w > limit and char ~= " " then Break() end
+				Push(char, w)
+			end
+		else
+			Push(word, width)
+		end
+	end
+	local text, at, word = tostring(region.text or ""), 1, ""
+	while at <= string.len(text) do
+		local code = string.match(text, "^|c%x%x(%x%x%x%x%x%x)", at)
+		if code or string.sub(text, at, at + 1) == "|r" then
+			if word ~= "" then Word(word); word = "" end
+			color = code
+			at = at + (code and 10 or 2)
+		else
+			local char = string.match(text, "^[\1-\127\194-\244][\128-\191]*", at) or string.sub(text, at, at)
+			at = at + string.len(char)
+			if char == "\n" then
+				if word ~= "" then Word(word); word = "" end
+				Break()
+			elseif Breaks(char) then
+				if word ~= "" then Word(word); word = "" end
+				Word(char)
+			elseif char == " " then
+				word = word .. char
+			else
+				if string.find(word, " $") then Word(word); word = "" end
+				word = word .. char
+			end
+		end
+	end
+	if word ~= "" then Word(word) end
+	Break()
+	return lines
+end
+
 local function WrappedLines(region)
+	if Frames.metrics then return #Layout(region) end
 	local size = region.fontSize or 12
 	local lines = 0
 	for line in string.gmatch(Plain(region.text) .. "\n", "([^\n]*)\n") do
@@ -33,6 +111,11 @@ local function WrappedLines(region)
 		end
 	end
 	return lines
+end
+
+-- Loads the advances for a locale ("zhCN" or "default"); nil restores the approximation.
+function Frames.UseFontMetrics(locale)
+	Frames.metrics = locale and dofile("tests/support/font_metrics.lua")[locale == "zhCN" and "zhCN" or "default"] or nil
 end
 
 local methods = {}
@@ -61,6 +144,10 @@ end
 function methods:GetHeight()
 	if self.kind == "FontString" and not self.height then
 		if Plain(self.text) == "" then return 0 end
+		if Frames.metrics then
+			local lines = WrappedLines(self)
+			return lines * (self.fontSize or 12) * LINE_HEIGHT + (lines - 1) * (self.spacing or 0)
+		end
 		return WrappedLines(self) * (self.fontSize or 12) * 1.25
 	end
 	if self.height then return self.height end
@@ -76,6 +163,8 @@ function methods:GetStringWidth()
 end
 function methods:GetStringHeight() return self:GetHeight() end
 function methods:SetText(value) self.text = value end
+function methods:SetSpacing(value) self.spacing = value end
+function methods:GetSpacing() return self.spacing or 0 end
 function methods:GetText() return self.text end
 function methods:SetFont(path, size, flags) self.fontPath, self.fontSize, self.fontFlags = path, size, flags; return true end
 function methods:GetFont() return self.fontPath, self.fontSize, self.fontFlags end
@@ -115,8 +204,10 @@ function methods:GetParent() return self.parent end
 function methods:GetName() return self.name end
 function methods:GetEffectiveScale() return 1 end
 function methods:GetScale() return 1 end
-function methods:GetFrameLevel() return self.level or 1 end
-function methods:SetFrameLevel(value) self.level = value end
+function methods:GetFrameLevel() return self.frameLevel or 1 end
+function methods:SetFrameStrata(value) self.strata = value end
+function methods:GetFrameStrata() return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM" end
+function methods:SetFrameLevel(value) self.frameLevel = value end
 function methods:SetBackdrop(backdrop) self.backdrop = backdrop end
 function methods:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a or 1 } end
 function methods:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a or 1 } end
@@ -145,7 +236,16 @@ function methods:CreateFontString(name, layer) return NewRegion("FontString", se
 function methods:CreateTexture(name, layer) return NewRegion("Texture", self, name, layer) end
 
 function Frames.CreateFrame(kind, name, parent)
-	return NewRegion(kind or "Frame", parent, name, "BACKGROUND")
+	local frame = NewRegion(kind or "Frame", parent, name, "BACKGROUND")
+	frame.frameLevel = parent and parent.frameLevel and parent.frameLevel + 1 or 1
+	return frame
+end
+
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+-- Draw order as the client sorts it: strata, frame level, then layer within a frame.
+local function DrawKey(region)
+	local frame = (region.kind == "FontString" or region.kind == "Texture") and region.parent or region
+	return STRATA[frame and frame:GetFrameStrata() or "MEDIUM"] or 3, frame and frame.frameLevel or 1
 end
 
 Frames.UIParent = NewRegion("Frame", nil, "UIParent")
@@ -188,13 +288,21 @@ function Frames.Dump(root)
 		end
 		local left, bottom, right, top = Frames.Rect(region)
 		if inside and left and region:IsVisible() and (region.kind ~= "FontString" or Plain(region.text) ~= "") then
-			table.insert(out, { kind = region.kind, layer = region.layer, order = region.order,
+			local strata, level = DrawKey(region)
+			table.insert(out, { kind = region.kind, layer = region.layer, order = region.order, strata = strata, level = level,
 				x = left - rl, y = rt - top, w = right - left, h = top - bottom,
 				text = region.text, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
-				color = region.kind == "FontString" and region.textColor or region.color, texture = region.texture })
+				color = region.kind == "FontString" and region.textColor or region.color, texture = region.texture,
+				lines = Frames.metrics and region.kind == "FontString" and Layout(region) or nil,
+				lineHeight = Frames.metrics and region.kind == "FontString" and (region.fontSize or 12) * LINE_HEIGHT
+					+ (region.spacing or 0) or nil,
+				backdrop = region.backdrop and region.backdropColor, border = region.backdrop and region.borderColor,
+				name = region.dumpName })
 		end
 	end
 	table.sort(out, function(a, b)
+		if a.strata ~= b.strata then return a.strata < b.strata end
+		if a.level ~= b.level then return a.level < b.level end
 		if a.layer ~= b.layer then return a.layer < b.layer end
 		return a.order < b.order
 	end)

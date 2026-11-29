@@ -25,3 +25,9 @@ installer/*.exe
 
 # Built packages (scripts/package.sh output; rebuilt by CI)
 dist/
+
+# Local browser tool output
+.playwright-mcp/
+.venv-visual/
+__pycache__/
+.claude/worktrees/
