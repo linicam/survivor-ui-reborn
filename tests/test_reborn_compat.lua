@@ -551,6 +551,22 @@ SurvivorUI_RebornRecord("nested_payload", {
 local nested = sess.events[table.getn(sess.events)].data
 eq("diag: nested tooltip color preserved", nested.read.lines[1].color[2], 0.5)
 eq("diag: nested jewelry effect preserved", nested.jewelry.raw.sources.s1.icon.meta.effect.value, 3)
+eq("diag: no handshake yet leaves the game build unknown", sess.gameBuild, nil)
+AZS.PROTO, AZS.ServerProto, AZS.ServerBuild = 1, 1, "0.8.3"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("diag: handshake stamps the session's game build", sess.gameBuild, "0.8.3")
+eq("diag: handshake stamps the server protocol", sess.gameProto, 1)
+eq("diag: handshake stamps the interface protocol", sess.interfaceProto, 1)
+eq("diag: handshake is recorded as an event", sess.events[table.getn(sess.events)].type, "native_hello")
+local helloEvents = table.getn(sess.events)
+nativeDiagnosticHandlers.AZSHELLO()
+eq("diag: a repeated handshake is recorded once", table.getn(sess.events), helloEvents)
+AZS.ServerBuild = "0.8.4"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("diag: a later build keeps the first observation", sess.gameBuild, "0.8.3")
+eq("diag: a later build marks the session", sess.gameBuildChanged, true)
+eq("diag: a later build is recorded", sess.events[table.getn(sess.events)].data.build, "0.8.4")
+AZS.ServerBuild = "0.8.3"
 eq("diag: stop completes session", SurvivorUI_RebornRecordStop(), sid)
 eq("diag: completed status", sess.status, "completed")
 SurvivorUI_RebornRecordAuto(true)
@@ -1135,7 +1151,9 @@ eq("native jewelry: reinitialization waits for fresh native snapshot", SurvivorU
 AZS_GEN, AZS_GEAR, AZS_ARMOR, AZS_END_LOOT = nil, nil, nil, nil
 
 SurvivorUI_RebornRecordClear()
+AZS = { On = function() end, PROTO = 1, ServerProto = 1, ServerBuild = "0.8.3" }
 local capture = SurvivorUI_RebornRecordStart()
+eq("long diagnostic: a known handshake stamps the start", SurvivorUIRebornDiagnostics.sessions[capture].gameBuild, "0.8.3")
 for index = 1, 6100 do SurvivorUI_RebornRecord("stress_sample", { order = index }) end
 SurvivorUI_RebornRecord("native_revive", { down = 1 })
 SurvivorUI_RebornRecord("native_end", { result = "victory" })
@@ -1146,6 +1164,8 @@ eq("long diagnostic: combined capture identity persists", lastSegment.captureId,
 eq("long diagnostic: cumulative offset matches both sealed segments", lastSegment.seqBase, 5400)
 eq("long diagnostic: native result survives the old cap", lastSegment.events[#lastSegment.events - 1].type, "native_end")
 eq("long diagnostic: segment ends cleanly", lastSegment.status, "completed")
+eq("long diagnostic: segments keep the game build", lastSegment.gameBuild, "0.8.3")
+eq("long diagnostic: segments keep the interface protocol", lastSegment.interfaceProto, 1)
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

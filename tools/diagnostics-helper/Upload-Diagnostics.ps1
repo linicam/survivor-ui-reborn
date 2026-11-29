@@ -11,6 +11,7 @@ $ConfigPath = Join-Path $ScriptDir "helper-config.json"
 $script:NetworkCalls = 0
 $script:NetworkMillis = 0
 $script:VerifiedIndex = @{}
+$script:Installation = $null
 
 function Fail($msg) { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
 
@@ -196,6 +197,73 @@ function Find-SavedVariables {
     }
     if (-not (Test-Path $picked)) { Fail "File not found: $picked" }
     return $picked
+}
+
+# ---------- Installation manifest ----------
+# The launcher keeps its install record at <game root>\.azs\installed.json.
+# It describes the installation when the helper runs, which can be newer
+# than the build a session was recorded on; the session's own build comes
+# from the in-game server handshake (gameBuild).
+function Find-InstallationManifest($savedVariablesPath) {
+    if (-not $savedVariablesPath) { return $null }
+    $dir = Split-Path -Parent $savedVariablesPath
+    while ($dir) {
+        $candidate = Join-Path (Join-Path $dir ".azs") "installed.json"
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+        $parent = Split-Path -Parent $dir
+        if (-not $parent -or $parent -eq $dir) { break }
+        $dir = $parent
+    }
+    return $null
+}
+
+function Read-InstallationManifest($path) {
+    if (-not $path) { return [ordered]@{ status = "missing" } }
+    try {
+        $item = Get-Item -LiteralPath $path
+        $json = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        return [ordered]@{ status = "unreadable" }
+    }
+    $version = if ($json -and $json.version -is [string]) { $json.version.Trim() } else { "" }
+    $serial = 0L
+    if (-not $version -or -not [long]::TryParse([string]$json.serial, [ref]$serial)) { return [ordered]@{ status = "malformed" } }
+    return [ordered]@{
+        status = "read"; version = $version; serial = $serial
+        modifiedAt = [DateTimeOffset]::new($item.LastWriteTimeUtc).ToUnixTimeSeconds()
+    }
+}
+
+function Get-VersionCore($text) {
+    if ($text -and ([string]$text) -match '(\d+(?:\.\d+)+)') { return $Matches[1] }
+    return $null
+}
+
+# Associates the upload-time installation with a session only on evidence:
+# same_installation when the manifest has not changed since the session
+# started; version_match when the handshake build names the same version
+# but the manifest changed later (the serial is then not attributed).
+function Get-InstallationEvidence($session, $installation) {
+    if ($null -eq $installation) { return $null }
+    if ($installation.status -ne "read") { return [ordered]@{ provenance = "upload_time_manifest"; status = $installation.status } }
+    $evidence = [ordered]@{
+        provenance = "upload_time_manifest"; status = "read"
+        version = $installation.version; serial = $installation.serial; manifestModifiedAt = $installation.modifiedAt
+    }
+    $sessionVersion = Get-VersionCore $session.gameBuild
+    $installedVersion = Get-VersionCore $installation.version
+    $started = 0.0
+    $hasStart = $null -ne $session.startedAt -and [double]::TryParse([string]$session.startedAt, [ref]$started)
+    if ($sessionVersion -and $sessionVersion -ne $installedVersion) {
+        $evidence.association = "different_build"
+    } elseif ($hasStart -and $installation.modifiedAt -le $started) {
+        $evidence.association = "same_installation"
+    } elseif ($sessionVersion) {
+        $evidence.association = "version_match"
+    } else {
+        $evidence.association = "unverified"
+    }
+    return $evidence
 }
 
 # ---------- GitHub upload ----------
@@ -429,6 +497,12 @@ SurvivorUIRebornDiagnostics = {
 } else {
     $svPath = Find-SavedVariables
     @{ SavedVariablesPath = $svPath } | ConvertTo-Json | Set-Content -Path $ConfigPath -Encoding UTF8
+    $script:Installation = Read-InstallationManifest (Find-InstallationManifest $svPath)
+    if ($script:Installation.status -eq "read") {
+        Write-Host "Installation: $($script:Installation.version), serial $($script:Installation.serial)"
+    } else {
+        Write-Host "Installation manifest $($script:Installation.status); continuing without an installation serial."
+    }
 }
 if ((Get-Item $svPath).Length -gt 67108864) { Fail "SavedVariables file exceeds the 64 MB parser limit." }
 $text = Get-Content $svPath -Raw -Encoding UTF8
@@ -493,6 +567,20 @@ if ($SelfTest) {
     AssertSelfTest ($bigParsed.Count -eq 200) "all synthetic events must survive chunking"
 }
 
+function Format-BuildSummary($session, $installation) {
+    $lines = ""
+    if ($null -ne $session.gameBuild) {
+        $changed = if ($session.gameBuildChanged) { " (changed during the session)" } else { "" }
+        $lines += "- Game build (server handshake): $($session.gameBuild)$changed`n"
+    }
+    if ($installation -and $installation.status -eq "read") {
+        $lines += "- Installation at upload: $($installation.version), serial $($installation.serial) ($($installation.association))`n"
+    } elseif ($installation) {
+        $lines += "- Installation at upload: $($installation.status)`n"
+    }
+    return $lines
+}
+
 function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($sessionId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "Session ID '$sessionId' contains unsafe characters; refusing to use it in paths." }
     $session = $db.sessions[$sessionId]
@@ -517,6 +605,14 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($session.dropped -is [System.Collections.IDictionary] -and $session.dropped.Count -gt 0) {
         $meta.dropped = ConvertTo-SortedValue $session.dropped
     }
+    if ($null -ne $session.gameBuild) {
+        $meta.gameBuild = $session.gameBuild
+        $meta.gameProto = $session.gameProto
+        if ($session.gameBuildChanged) { $meta.gameBuildChanged = $true }
+    }
+    if ($null -ne $session.interfaceProto) { $meta.interfaceProto = $session.interfaceProto }
+    $installation = Get-InstallationEvidence $session $script:Installation
+    if ($installation) { $meta.installation = $installation }
     if ($session.captureId) {
         $meta.captureId = $session.captureId
         $meta.segment = $session.segment
@@ -528,7 +624,7 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     for ($i = 0; $i -lt $chunks.Count; $i++) {
         $files[("events-{0:D3}.json" -f ($i + 1))] = $chunks[$i]
     }
-    $summary = "# Diagnostic session $sessionId`n`n- Status: $exportStatus`n- Original status: $($session.status)`n- Recovered active session: $([bool]$recoveredActive)`n- Addon commit: $($session.addonCommit)`n- Events: $($events.Count)`n- Runs: $runs`n- Truncated: $($session.truncated)`n"
+    $summary = "# Diagnostic session $sessionId`n`n- Status: $exportStatus`n- Original status: $($session.status)`n- Recovered active session: $([bool]$recoveredActive)`n- Addon commit: $($session.addonCommit)`n$(Format-BuildSummary $session $installation)- Events: $($events.Count)`n- Runs: $runs`n- Truncated: $($session.truncated)`n"
     $files["summary.md"] = $summary
 
     $manifest = [ordered]@{ sessionId = $sessionId; files = [ordered]@{} }

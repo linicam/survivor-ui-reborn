@@ -24,6 +24,12 @@ on logout; a session left active by a crash or reload is marked
 `interrupted` and remains uploadable. Manual commands:
 `record start|stop|status|clear|mark <text>|auto on|auto off`.
 
+Each session records the game's server build from the native `AZSHELLO`
+handshake (`gameBuild`, `gameProto`) and the interface protocol
+(`interfaceProto`). A session that starts before the handshake takes it when
+it arrives; a later, different build sets `gameBuildChanged`. Earlier
+sessions have no such fields.
+
 Sessions live in the `SurvivorUIRebornDiagnostics` SavedVariables
 database, bounded by event count and approximate serialized size;
 low-priority events drop first and drops are counted per type.
@@ -67,6 +73,16 @@ session. Identical re-uploads create no commits; conflicting
 contents for an existing session ID are refused.
 New exports include per-event `dropped` counts in `metadata.json` when
 available. Existing complete uploads keep their original manifests.
+
+The helper also reads the launcher's `<game root>\.azs\installed.json`,
+found by walking up from the SavedVariables path, and exports it as
+`installation` with `provenance` `upload_time_manifest`. Its `association`
+is `same_installation` only when the manifest has not changed since the
+session started, `different_build` when the session's handshake names another
+version, `version_match` when the versions agree but the installation changed
+later, and `unverified` otherwise. Only `same_installation` ties the serial
+to the session. A missing, unreadable or malformed manifest is reported as
+such and the upload continues. The helper never writes the manifest.
 
 ## Replay
 

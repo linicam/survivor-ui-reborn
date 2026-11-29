@@ -23,7 +23,7 @@ local CRITICAL = {
 	analysis_pick_before = true, analysis_pick_result = true,
 	progression_choice = true,
 	damage_context = true, native_spell_tip = true, native_gear = true, native_armor = true,
-	native_revive = true, native_end = true,
+	native_revive = true, native_end = true, native_hello = true,
 }
 
 local recording = false
@@ -45,6 +45,17 @@ local pseudonymCount = 0
 
 local function Now()
 	return GetTime and GetTime() or 0
+end
+
+-- The server build from the native AZSHELLO handshake (Core.lua keeps it in
+-- AZS.ServerProto/ServerBuild). It describes the session's own server, unlike
+-- the installation manifest the upload helper reads later.
+local function StampGameBuild(target)
+	if type(AZS) ~= "table" then return end
+	target.interfaceProto = tonumber(AZS.PROTO)
+	if AZS.ServerBuild ~= nil and target.gameBuild == nil then
+		target.gameBuild, target.gameProto = tostring(AZS.ServerBuild), tonumber(AZS.ServerProto)
+	end
 end
 
 local function DB()
@@ -130,6 +141,8 @@ local function ContinueSession()
 		segment = segment, seqBase = previous.seqBase + previous.seq, previous = previous.id,
 		schema = previous.schema, status = "active", addonVersion = previous.addonVersion, addonCommit = previous.addonCommit,
 		gameLanguage = previous.gameLanguage, class = previous.class, startedAt = previous.endedAt,
+		gameBuild = previous.gameBuild, gameProto = previous.gameProto, interfaceProto = previous.interfaceProto,
+		gameBuildChanged = previous.gameBuildChanged,
 		seq = 0, runs = {}, truncated = false, bytes = 0, dropped = {}, events = {},
 	}
 	StoreSession(DB(), session)
@@ -432,6 +445,7 @@ function SurvivorUI_RebornRecordStart()
 		dropped = {},
 		events = {},
 	}
+	StampGameBuild(session)
 	sessionStart = Now()
 	recording = true
 	if SurvivorUI_RebornAnalysis then SurvivorUI_RebornAnalysis.ClearCapture() end
@@ -726,6 +740,14 @@ if AZS and type(AZS.On) == "function" then
 	end)
 	AZS.On("AZSHEX", function(msg)
 		if recording then ObserveNative("hex", msg, "native_hex", { rows = AZS_HEXES }) end
+	end)
+	AZS.On("AZSHELLO", function()
+		if not recording or not session then return end
+		local first = session.gameBuild
+		StampGameBuild(session)
+		if first ~= nil and first ~= tostring(AZS.ServerBuild) then session.gameBuildChanged = true end
+		ObserveNative("hello", tostring(AZS.ServerProto) .. "|" .. tostring(AZS.ServerBuild), "native_hello",
+			{ proto = AZS.ServerProto, build = AZS.ServerBuild, interfaceProto = AZS.PROTO })
 	end)
 	AZS.On("AZSLAIRS", ObserveGuardianLairs)
 	local function ObserveRift()
