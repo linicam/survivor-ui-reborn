@@ -33,8 +33,10 @@ A capped sheet hides how far the raw total exceeds the cap, while skill-local wi
 | `reaches_cap` | The increase ends exactly at the cap. | No |
 | `overflow` | Before is below the cap and the raw after is above it. The excess is known because the before value is not held. | No |
 | `at_cap` | A skill-local raw total is already at or above its cap. | Yes, `verifiedZero` |
-| `unknown_excess` | A character sheet already equals its cap. The raw total, and so any excess, is unknown. | Yes, `verifiedZero` |
-| `item_growth_no_gain` | A worn ring or trinket grows, but the character stat is already at its cap. | Yes, `verifiedZero` |
+| `unknown_excess` | A character sheet already equals its cap and worn jewelry alone reaches it. The raw total, and so any excess, is unknown. | Yes, `verifiedZero` |
+| `item_growth_no_gain` | A worn ring or trinket grows, the character sheet is at its cap and worn jewelry alone reaches it. | Yes, `verifiedZero` |
+
+A sheet at its cap without worn jewelry reaching the cap may be a raw value up to half a point below it, rounded up; the forecast is then unavailable (`cap_rounding`) rather than a zero.
 
 A gain that is exactly zero without a verified cap (for example critical damage with 0% chance) stays unavailable (`no_gain`). A tiny positive gain is returned as a forecast; the presentation decides how to round it. The provider never infers an exact raw overflow from a capped sheet and never clamps a combined value to a skill-local cap.
 

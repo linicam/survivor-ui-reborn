@@ -548,6 +548,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			elseif extra.gain then
 				-- Cast rates come from 0.1 s intervals or whole-percent sheets: whole percents only.
 				local shown = extra.unit == "frequency" and Number(math.abs(extra.gain), false, 0).."%" or Percent(math.abs(extra.gain))
+				if extra.unit == "frequency" and shown == "0%" then shown = "<1%" end
 				value = extra.gain > 0 and "|cff85e8a8+"..shown.."|r" or "−"..shown
 			end
 			if value and extraLabels[extra.unit] then
