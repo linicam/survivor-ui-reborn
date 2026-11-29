@@ -633,12 +633,12 @@ function SurvivorUI_RebornNextBossText(nextBoss)
 	if nextBoss.mode == "time" then
 		if nextBoss.countdown ~= nil then
 			local s = math.floor(nextBoss.countdown)
-			return string.format("in %d:%02d", math.floor(s / 60), s - math.floor(s / 60) * 60), false
+			return SurvivorUI_TF("in {1}", string.format("%d:%02d", math.floor(s / 60), s - math.floor(s / 60) * 60)), false
 		end
-		return "Next boss", false
+		return SurvivorUI_T("Next boss"), false
 	end
 	if nextBoss.mode == "up" then
-		return "Boss up", false
+		return SurvivorUI_T("Boss up"), false
 	end
 	if nextBoss.mode == "none" then
 		return nil, false

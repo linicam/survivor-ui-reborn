@@ -745,6 +745,7 @@ SurvivorUI_WORDS.zh = {
 	["Fallen"] = "阵亡",
 	["Choosing"] = "选择中",
 	["Next boss"] = "下一个首领",
+	["Boss up"] = "首领已出现",
 	["@short:N"] = "普",
 	["Bolstering"] = "激励",
 	["Sanguine"] = "血池",

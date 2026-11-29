@@ -45,6 +45,7 @@ jobs:
           lua tests/test_legacy_gear_retirement.lua
           lua tests/test_reborn_luck.lua
           lua tests/test_card_layout.lua
+          lua tests/test_reborn_tracker.lua
 
       - name: Diagnostics helper regressions
         shell: pwsh
