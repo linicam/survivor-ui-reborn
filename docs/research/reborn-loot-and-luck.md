@@ -76,7 +76,7 @@ Otherwise it returns `nil` and one of `reborn`, `jewel_card`, `no_luck`, `run_sc
 - **Freshness.** The sheet must arrive (`AZSSTATS`) in the same run (`SurvivorUI_RebornRunId`), at the current level, while the run is choosing, playing or paused. It must also arrive after the last jewelry pick (an `AZSCMD` `pick` on a jewelry hand). Spell cards carry no Luck line in 0.8.3 (`cards.toml` line types), so a spell pick does not block. As a sanity check, the sheet must hold at least the card's worn total, within a point. In Session 037 all 26 Luck offers met these gates. That session is truncated, so this is a lower bound on gaps, not a guarantee.
 - **Limits.** A sheet that arrives after a jewelry pick but before the server applies it would pass. The recorded order (pick, then the changed sheet) has not shown this. The provider adds no polling.
 
-Reproduction: [private calibration bundle](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/research-pr011-luck/research/PR-011-luck), committed locally at `9e78ecb` and not yet pushed. `tests/test_reborn_luck.lua` covers the values, the per-hand chances, the bound on `E_skill` and every provider gate.
+Reproduction: [private calibration bundle](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/9e78ecbaa63aef7edb19b5f13fda984dbb520da5/research/PR-011-luck). `tests/test_reborn_luck.lua` covers the values, the per-hand chances, the bound on `E_skill` and every provider gate.
 
 ## Permanent gear drops
 
