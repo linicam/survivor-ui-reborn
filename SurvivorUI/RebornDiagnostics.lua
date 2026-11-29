@@ -11,8 +11,10 @@ local SCHEMA = 1
 local MAX_EVENTS = 3000
 local MAX_BYTES = 2097152
 local MAX_SESSIONS = 10
+local MAX_SEGMENTS = 10
 local MAX_COPY_DEPTH = 8
 local MAX_COPY_BREADTH = 128
+local TERMINAL = { session_stop = true, run_transition = true, native_revive = true, native_end = true, mark = true }
 local CRITICAL = {
 	session_start = true, session_stop = true, run_transition = true,
 	rank_change = true, tooltip = true, curse_banner = true,
@@ -34,7 +36,7 @@ local tooltipLegacyInvalid = {}
 local lastExtraButtonSignature = nil
 local lastDamageContext = {}
 local lastCaptureNote = nil
-local guardianSignature, guardianSampleAt
+local guardianSignature, guardianDeadlines, guardianPositions
 local nativeSeen, nativeRun = {}, nil
 local gearSeen = {}
 local nativeSpellTips
@@ -71,21 +73,67 @@ local function ObserveGuardianLairs()
 	local area = GetRealZoneText and GetRealZoneText() or nil
 	local runTime = AZS_GetRunTime and AZS_GetRunTime()
 	local signature = { tostring(CurrentRunId()), tostring(zone.map), tostring(area) }
-	local rows, counting = {}, false
+	local rows, deadlines, positions = {}, {}, {}
 	for _, lair in ipairs(AZS_LAIRS) do
 		local left = tonumber(lair.left)
-		counting = counting or (lair.state == "empty" and left and left >= 0)
+		if runTime and lair.state == "empty" and left and left >= 0 and lair.index then
+			deadlines[lair.index] = runTime + left
+		end
 		table.insert(signature, table.concat({ tostring(lair.index), tostring(lair.state),
-			tostring(lair.id), tostring(lair.x), tostring(lair.y) }, "|"))
+			tostring(lair.id), tostring(lair.flag) }, "|"))
+		if lair.index and tonumber(lair.x) and tonumber(lair.y) then
+			positions[lair.index] = { x = tonumber(lair.x), y = tonumber(lair.y) }
+		end
 		table.insert(rows, { index = lair.index, state = lair.state, id = lair.id, name = lair.name,
 			x = lair.x, y = lair.y, z = lair.z, left = left })
 	end
 	signature = table.concat(signature, ";")
-	local now = Now()
-	if signature ~= guardianSignature or (counting and now - guardianSampleAt >= 15) then
-		guardianSignature, guardianSampleAt = signature, now
+	local changed = signature ~= guardianSignature
+	if not changed then
+		for index, deadline in pairs(deadlines) do
+			if not guardianDeadlines[index] or math.abs(deadline - guardianDeadlines[index]) > 2 then changed = true; break end
+		end
+		for index in pairs(guardianDeadlines) do if not deadlines[index] then changed = true; break end end
+		for index, spot in pairs(positions) do
+			local before = guardianPositions[index]
+			if not before or (spot.x - before.x)^2 + (spot.y - before.y)^2 >= 12^2 then changed = true; break end
+		end
+		for index in pairs(guardianPositions) do if not positions[index] then changed = true; break end end
+	end
+	if changed then
+		guardianSignature, guardianDeadlines, guardianPositions = signature, deadlines, positions
 		SurvivorUI_RebornRecord("guardian_lairs", { map = zone.map, area = area, runTime = runTime, rows = rows })
 	end
+end
+
+local function StoreSession(db, entry)
+	db.sessions[entry.id] = entry
+	table.insert(db.order, entry.id)
+	while table.getn(db.order) > MAX_SESSIONS do
+		local old = table.remove(db.order, 1)
+		db.sessions[old] = nil
+		db.droppedSessions = (db.droppedSessions or 0) + 1
+	end
+end
+
+local function ContinueSession()
+	local previous = session
+	local segment = (previous.segment or 1) + 1
+	if segment > MAX_SEGMENTS then return false end
+	previous.status = previous.truncated and "truncated" or "completed"
+	previous.endedAt = time and time() or nil
+	previous.captureId = previous.captureId or previous.id
+	previous.segment = previous.segment or 1
+	previous.seqBase = previous.seqBase or 0
+	session = {
+		id = previous.captureId..string.format("-s%02d", segment), captureId = previous.captureId,
+		segment = segment, seqBase = previous.seqBase + previous.seq, previous = previous.id,
+		schema = previous.schema, status = "active", addonVersion = previous.addonVersion, addonCommit = previous.addonCommit,
+		gameLanguage = previous.gameLanguage, class = previous.class, startedAt = previous.endedAt,
+		seq = 0, runs = {}, truncated = false, bytes = 0, dropped = {}, events = {},
+	}
+	StoreSession(DB(), session)
+	return true
 end
 
 local function BaselineKey(key, run)
@@ -160,8 +208,15 @@ function SurvivorUI_RebornRecord(eventType, data)
 		end
 		lastExtraButtonSignature = signature
 	elseif eventType == "damage_context" then
-		local signature = tostring(data.revision).."|"..tostring(data.dmg).."|"..tostring(data.buff)
-			.."|"..tostring(data.crit).."|"..tostring(data.critd).."|"..tostring(data.cap).."|"..tostring(data.phase)
+		local signature
+		if data.event == "run" then
+			signature = table.concat({ tostring(data.run), tostring(data.endless), tostring(data.level), tostring(data.phase),
+				tostring(data.hunt), tostring(data.bk), tostring(data.bo), tostring(data.bs) }, "|")
+		else
+			signature = tostring(data.revision).."|"..tostring(data.dmg).."|"..tostring(data.buff)
+				.."|"..tostring(data.crit).."|"..tostring(data.critd).."|"..tostring(data.cap).."|"..tostring(data.sheet)
+				.."|"..tostring(data.buffs).."|"..tostring(data.playerBuffs)
+		end
 		if signature == lastDamageContext[data.event] then return end
 		lastDamageContext[data.event] = signature
 	elseif eventType == "capture_note" and type(data) == "table" then
@@ -172,21 +227,23 @@ function SurvivorUI_RebornRecord(eventType, data)
 	end
 	local copied = CopyValue(data, 0)
 	local size = EstimateSize(copied, 0)
-	local critical = CRITICAL[eventType] == true
-	-- Reserve the last 10% of the budget for critical lifecycle
-	-- evidence; low-priority events drop first and are counted.
-	local byteLimit = critical and MAX_BYTES or math.floor(MAX_BYTES * 0.9)
-	local eventLimit = critical and MAX_EVENTS or math.floor(MAX_EVENTS * 0.9)
+	-- Keep a terminal reserve even when the last allowed segment fills.
+	local share = TERMINAL[eventType] and 1 or (CRITICAL[eventType] and 0.95 or 0.9)
+	local byteLimit = math.floor(MAX_BYTES * share)
+	local eventLimit = math.floor(MAX_EVENTS * share)
 	if session.bytes + size > byteLimit or table.getn(session.events) >= eventLimit then
-		session.truncated = true
-		session.dropped[eventType] = (session.dropped[eventType] or 0) + 1
-		return
+		if size > byteLimit or not ContinueSession() then
+			session.truncated = true
+			session.dropped[eventType] = (session.dropped[eventType] or 0) + 1
+			return
+		end
 	end
 	session.bytes = session.bytes + size
 	session.seq = session.seq + 1
 	if eventType == "curse_banner" and type(data) == "table" and data.effect then
-		table.insert(pendingBuffs, { at = Now() + 1, sessionId = session.id, run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil })
-		table.insert(pendingBuffs, { at = Now() + 3, sessionId = session.id, run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil })
+		local capture = session.captureId or session.id
+		table.insert(pendingBuffs, { at = Now() + 1, sessionId = capture, run = CurrentRunId() })
+		table.insert(pendingBuffs, { at = Now() + 3, sessionId = capture, run = CurrentRunId() })
 	end
 	table.insert(session.events, {
 		seq = session.seq,
@@ -353,7 +410,7 @@ function SurvivorUI_RebornRecordStart()
 	tooltipBaselines = {}
 	lastExtraButtonSignature = nil
 	lastCaptureNote = nil
-	guardianSignature, guardianSampleAt = nil, 0
+	guardianSignature, guardianDeadlines, guardianPositions = nil, nil, nil
 	nativeSeen, nativeRun = {}, nil
 	gearSeen = {}
 	pseudonyms = {}
@@ -378,13 +435,7 @@ function SurvivorUI_RebornRecordStart()
 	sessionStart = Now()
 	recording = true
 	if SurvivorUI_RebornAnalysis then SurvivorUI_RebornAnalysis.ClearCapture() end
-	db.sessions[session.id] = session
-	table.insert(db.order, session.id)
-	while table.getn(db.order) > MAX_SESSIONS do
-		local old = table.remove(db.order, 1)
-		db.sessions[old] = nil
-		db.droppedSessions = (db.droppedSessions or 0) + 1
-	end
+	StoreSession(db, session)
 	SurvivorUI_RebornRecord("session_start", { run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil })
 	if SurvivorUI_RebornAbilities then
 		local data = SurvivorUI_RebornAbilities()
@@ -496,7 +547,7 @@ function SurvivorUI_RebornRecordTooltipSoon(key, phase)
 	end
 	table.insert(pendingTooltips, {
 		key = key, at = Now() + 1, tries = 0, phase = phase or "post",
-		sessionId = session.id,
+		sessionId = session.captureId or session.id,
 		run = run,
 	})
 end
@@ -560,7 +611,7 @@ if timer then
 		for i = table.getn(pendingTooltips), 1, -1 do
 			local p = pendingTooltips[i]
 			local currentRun = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil
-			if p.sessionId ~= session.id or p.run ~= currentRun then
+			if p.sessionId ~= (session.captureId or session.id) or p.run ~= currentRun then
 				table.remove(pendingTooltips, i)
 			elseif now >= p.at then
 				if SurvivorUI_RebornTooltipRead then
@@ -588,7 +639,7 @@ if timer then
 		for i = table.getn(pendingBuffs), 1, -1 do
 			local p = pendingBuffs[i]
 			local currentRun = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId() or nil
-			if p.sessionId ~= session.id or p.run ~= currentRun then
+			if p.sessionId ~= (session.captureId or session.id) or p.run ~= currentRun then
 				table.remove(pendingBuffs, i)
 			elseif now >= p.at then
 				SurvivorUI_RebornRecord("buff_observation", { buffs = AZS_BUFFS })

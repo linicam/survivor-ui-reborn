@@ -8,6 +8,9 @@ $ErrorActionPreference = "Stop"
 $Repo = "linicam/survivor-ui-reborn-diagnostics"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ConfigPath = Join-Path $ScriptDir "helper-config.json"
+$script:NetworkCalls = 0
+$script:NetworkMillis = 0
+$script:VerifiedIndex = @{}
 
 function Fail($msg) { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
 
@@ -222,7 +225,12 @@ function GhApiResult($method, $path, $bodyObj) {
             WriteExactText $tmp ($bodyObj | ConvertTo-Json -Depth 10 -Compress)
             $ghArgs += @("--input", $tmp)
         }
-        $result = Invoke-GhNative $ghArgs
+        $network = [Diagnostics.Stopwatch]::StartNew()
+        try { $result = Invoke-GhNative $ghArgs }
+        finally {
+            $script:NetworkCalls++
+            $script:NetworkMillis += $network.ElapsedMilliseconds
+        }
         if ($result.ExitCode -eq 0) {
             $data = $true
             if ($result.StdOut -and $result.StdOut.Trim() -ne "") {
@@ -254,7 +262,31 @@ function GhApi($method, $path, $bodyObj) {
 }
 function Sha256Hex($text) {
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
-    return [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace("-", "").ToLower()
+    $hash = [System.Security.Cryptography.SHA256]::Create()
+    try { return [System.BitConverter]::ToString($hash.ComputeHash($bytes)).Replace("-", "").ToLowerInvariant() }
+    finally { $hash.Dispose() }
+}
+function GitBlobId($text) {
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+    $header = [System.Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)`0")
+    $hash = [System.Security.Cryptography.SHA1]::Create()
+    try {
+        [void]$hash.TransformBlock($header, 0, $header.Length, $header, 0)
+        [void]$hash.TransformFinalBlock($bytes, 0, $bytes.Length)
+        return [System.BitConverter]::ToString($hash.Hash).Replace("-", "").ToLowerInvariant()
+    } finally { $hash.Dispose() }
+}
+function Test-VerifiedDirectory($base, $expected) {
+    $rows = @(GhApi "GET" "repos/$Repo/contents/$base")
+    $blobs = @{}
+    foreach ($row in $rows) {
+        if ($row.type -eq "file") { $blobs[$row.name] = $row.sha }
+    }
+    if ($null -eq $expected.manifest -or $expected.manifest -ne $blobs["manifest.json"]) { return $false }
+    foreach ($file in $expected.files.PSObject.Properties) {
+        if ($blobs[$file.Name] -ne $file.Value) { return $false }
+    }
+    return $true
 }
 function WriteExactText($path, $contentText) {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -382,7 +414,9 @@ SurvivorUIRebornDiagnostics = {
 }
 if ((Get-Item $svPath).Length -gt 67108864) { Fail "SavedVariables file exceeds the 64 MB parser limit." }
 $text = Get-Content $svPath -Raw -Encoding UTF8
+$parseTimer = [Diagnostics.Stopwatch]::StartNew()
 $db = ParseDiagnostics $text
+Write-Host "Parsed SavedVariables in $($parseTimer.ElapsedMilliseconds) ms"
 if (-not $db.sessions -or -not $db.order -or $db.order.Count -eq 0) { Fail "No diagnostic sessions found. In game, run /sui reborn record start, play, then /sui reborn record stop." }
 
 $eligible = @()
@@ -395,6 +429,16 @@ foreach ($id in $db.order) {
     }
 }
 if ($eligible.Count -eq 0) { Fail "No completed or recoverable session found. Stop recording in game first (/sui reborn record stop)." }
+
+$indexPath = Join-Path $ScriptDir "verified-uploads.json"
+if (-not $SelfTest -and (Test-Path -LiteralPath $indexPath)) {
+    try {
+        $prior = Get-Content -LiteralPath $indexPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($prior.repository -eq $Repo -and $prior.version -eq 1) {
+            foreach ($entry in $prior.sessions.PSObject.Properties) { $script:VerifiedIndex[$entry.Name] = $entry.Value }
+        }
+    } catch { Write-Host "Verification index unavailable; checking full remote contents." }
+}
 
 if ($SelfTest) {
     $session = $db.sessions["selftest-001"]
@@ -434,6 +478,7 @@ if ($SelfTest) {
 function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($sessionId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "Session ID '$sessionId' contains unsafe characters; refusing to use it in paths." }
     $session = $db.sessions[$sessionId]
+    $prepareTimer = [Diagnostics.Stopwatch]::StartNew()
     $events = @($session.events)
     $runs = @($events | ForEach-Object { $_.run } | Where-Object { $_ } | Select-Object -Unique).Count
 
@@ -454,6 +499,12 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($session.dropped -is [System.Collections.IDictionary] -and $session.dropped.Count -gt 0) {
         $meta.dropped = ConvertTo-SortedValue $session.dropped
     }
+    if ($session.captureId) {
+        $meta.captureId = $session.captureId
+        $meta.segment = $session.segment
+        $meta.seqBase = $session.seqBase
+        $meta.previousSegment = $session.previous
+    }
     $files["metadata.json"] = $meta | ConvertTo-Json -Depth 10 -Compress
     $chunks = New-EventChunks $events 524288
     for ($i = 0; $i -lt $chunks.Count; $i++) {
@@ -465,22 +516,33 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     $manifest = [ordered]@{ sessionId = $sessionId; files = [ordered]@{} }
     foreach ($name in $files.Keys) {
         $manifest.files[$name] = Sha256Hex $files[$name]
-        WriteExactText (Join-Path $exportDir $name) $files[$name]
     }
     $files["manifest.json"] = $manifest | ConvertTo-Json -Depth 10 -Compress
-    WriteExactText (Join-Path $exportDir "manifest.json") $files["manifest.json"]
+    $fingerprint = Sha256Hex $files["manifest.json"]
 
     $base = "$BaseDir/$sessionId"
     $result = [pscustomobject]@{
         SessionId = $sessionId; Status = "uploaded"; StartedAt = $session.startedAt
         EventCount = $events.Count; RunCount = $runs; AddonCommit = $session.addonCommit; Path = $base
     }
+    Write-Host "$sessionId prepared and hashed in $($prepareTimer.ElapsedMilliseconds) ms; checking GitHub..."
+    $known = $script:VerifiedIndex[$sessionId]
+    if (-not $SelfTest -and $known -and $known.fingerprint -eq $fingerprint -and (Test-VerifiedDirectory $base $known)) {
+        foreach ($name in $files.Keys) {
+            $exportPath = Join-Path $exportDir $name
+            if (-not (Test-Path -LiteralPath $exportPath -PathType Leaf)) { WriteExactText $exportPath $files[$name] }
+        }
+        $result.Status = "verified"
+        return $result
+    }
+    foreach ($name in $files.Keys) { WriteExactText (Join-Path $exportDir $name) $files[$name] }
 
     $remoteManifestText = GetRemoteText "$base/manifest.json"
     if ($null -ne $remoteManifestText) {
         $remoteManifest = $remoteManifestText | ConvertFrom-Json
         $remoteComplete = $true
         $remoteEvents = @()
+        $verifiedBlobs = @{}
         foreach ($name in @($remoteManifest.files.PSObject.Properties.Name | Sort-Object)) {
             $remoteText = GetRemoteText "$base/$name"
             if ($null -eq $remoteText -or (Sha256Hex $remoteText) -ne $remoteManifest.files.$name) {
@@ -491,6 +553,7 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
                 $decoded = ConvertFrom-Json -InputObject $remoteText
                 $remoteEvents += @($decoded)
             }
+            $verifiedBlobs[$name] = GitBlobId $remoteText
         }
         if ($remoteComplete) {
             for ($i = 0; $i -lt $remoteEvents.Count; $i++) {
@@ -503,7 +566,10 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
             if ($remoteCanonical -ne $localCanonical) {
                 throw "Session $sessionId already exists remotely with different contents. Refusing to overwrite; investigate the collision."
             }
-            $result.Status = "recovered"
+            $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
+                fingerprint = $fingerprint; manifest = (GitBlobId $remoteManifestText); files = [pscustomobject]$verifiedBlobs
+            }
+            $result.Status = "verified"
             return $result
         }
         $result.Status = "recovered"
@@ -524,6 +590,11 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($null -eq $remoteManifestCheck -or (Sha256Hex $remoteManifestCheck) -ne (Sha256Hex $files["manifest.json"])) {
         throw "Verification failed for $base/manifest.json. Run the script again to retry."
     }
+    $verifiedBlobs = @{}
+    foreach ($name in $manifest.files.Keys) { $verifiedBlobs[$name] = GitBlobId $files[$name] }
+    $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
+        fingerprint = $fingerprint; manifest = (GitBlobId $remoteManifestCheck); files = [pscustomobject]$verifiedBlobs
+    }
     return $result
 }
 
@@ -542,7 +613,9 @@ if (-not $SelfTest) {
 foreach ($entry in $eligible) {
     try {
         $r = Process-DiagnosticSession $entry.Id $entry.RecoveredActive
-        if ($r.Status -eq "recovered") {
+        if ($r.Status -eq "verified") {
+            $skipped += ,$r
+        } elseif ($r.Status -eq "recovered") {
             if ($existingLatest -and $existingLatest.sessionId -eq $r.SessionId) {
                 $skipped += ,$r
             } else {
@@ -557,6 +630,19 @@ foreach ($entry in $eligible) {
         $failed += ,$entry.Id
         Write-Host "failed: $($entry.Id): $($_.Exception.Message)" -ForegroundColor Red
     }
+}
+
+if (-not $SelfTest) {
+    $entries = @{}
+    foreach ($entry in $eligible) {
+        if ($script:VerifiedIndex.ContainsKey($entry.Id)) { $entries[$entry.Id] = $script:VerifiedIndex[$entry.Id] }
+    }
+    $indexTemp = "$indexPath.$PID.tmp"
+    try {
+        WriteExactText $indexTemp (@{ repository = $Repo; version = 1; sessions = $entries } | ConvertTo-Json -Depth 10 -Compress)
+        if (Test-Path -LiteralPath $indexPath) { [IO.File]::Replace($indexTemp, $indexPath, $null) }
+        else { [IO.File]::Move($indexTemp, $indexPath) }
+    } catch { Write-Host "Verification index could not be saved. The next run will check full remote contents." }
 }
 
 if (-not $SelfTest -and $verified.Count -gt 0) {
@@ -578,6 +664,7 @@ Write-Host "Uploaded: $($uploaded.Count)"
 Write-Host "Recovered: $($recovered.Count)"
 Write-Host "Skipped (already verified): $($skipped.Count)"
 Write-Host "Failed: $($failed.Count)"
+Write-Host "GitHub API: $script:NetworkCalls calls, $script:NetworkMillis ms"
 if ($failed.Count -gt 0) {
     Write-Host "Failed sessions: $($failed -join ', ')"
     exit 1

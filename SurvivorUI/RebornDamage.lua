@@ -584,7 +584,7 @@ local function ObserveBuffs(field, rows, id)
 		local statSignature = table.concat(sheetParts, "|")
 		local prior = current.statBuffs
 		if field == "buffs" then current.statBuffs = statSignature end
-		if field == "playerBuffs" or (prior or "") ~= statSignature then InvalidateStats(current) else Invalidate() end
+		if field == "playerBuffs" or (prior or "") ~= statSignature then InvalidateStats(current) end
 		Research(field)
 		RefreshCards()
 	elseif SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() and not current[field.."Repeat"] then

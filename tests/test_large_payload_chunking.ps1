@@ -13,7 +13,7 @@ function Assert-Test($condition, $message) {
     if (-not $condition) { throw "ASSERT FAILED: $message" }
 }
 
-$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex")
+$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
 $functions = $ast.FindAll({
     param($node)
     $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
@@ -53,9 +53,22 @@ Write-Host "PASS: large payload chunking regression test"
 $testRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $ScriptDir = Join-Path $testRoot ("sui-diagnostics-" + [guid]::NewGuid().ToString("N"))
 $BaseDir = "test"
+$Repo = "example/private-fixture"
+$script:VerifiedIndex = @{}
 $script:remoteFiles = @{}
-function GetRemoteText($path) { return $script:remoteFiles[$path] }
-function PutFile($path, $content, $message) { $script:remoteFiles[$path] = $content }
+$script:remoteReads = 0
+$script:remoteWrites = 0
+function GetRemoteText($path) { $script:remoteReads++; return $script:remoteFiles[$path] }
+function PutFile($path, $content, $message) { $script:remoteWrites++; $script:remoteFiles[$path] = $content }
+function GhApi($method, $path) {
+    $script:remoteReads++
+    $base = $path.Substring(("repos/$Repo/contents/").Length)
+    foreach ($file in $script:remoteFiles.Keys) {
+        if ($file.StartsWith("$base/")) {
+            [pscustomobject]@{ type = "file"; name = ($file.Substring($base.Length + 1)); sha = (GitBlobId $script:remoteFiles[$file]) }
+        }
+    }
+}
 $db = @{ sessions = @{
     "truncated-fixture" = @{ status = "completed"; truncated = $true; events = $events; dropped = @{ tooltip = 2; guardian_lairs = 7 } }
     "legacy-fixture" = @{ status = "completed"; events = @($events[0]) }
@@ -68,8 +81,25 @@ try {
     $manifest = $script:remoteFiles["$base/manifest.json"] | ConvertFrom-Json
     Assert-Test ($metadata.dropped.tooltip -eq 2 -and $metadata.dropped.guardian_lairs -eq 7) "drop counters should survive export"
     Assert-Test ($manifest.files.'metadata.json' -eq (Sha256Hex $script:remoteFiles["$base/metadata.json"])) "manifest should hash new metadata"
+    $script:remoteReads = 0
+    $script:remoteWrites = 0
+    $warm = [Diagnostics.Stopwatch]::StartNew()
     $result = Process-DiagnosticSession "truncated-fixture" $false
-    Assert-Test ($result.Status -eq "recovered") "multiple remote JSON arrays should verify on retry"
+    Assert-Test ($result.Status -eq "verified") "previously verified directory should skip data downloads"
+    Assert-Test ($script:remoteReads -eq 1 -and $script:remoteWrites -eq 0) "warm verification should use one directory request"
+    Write-Host "Warm verification: $($warm.ElapsedMilliseconds) ms, $script:remoteReads remote list"
+    $index = $script:VerifiedIndex["truncated-fixture"]
+    $script:VerifiedIndex.Remove("truncated-fixture")
+    $script:remoteReads = 0
+    $cold = [Diagnostics.Stopwatch]::StartNew()
+    $result = Process-DiagnosticSession "truncated-fixture" $false
+    Assert-Test ($result.Status -eq "verified" -and $script:remoteReads -gt 1) "cold verification still reads and hashes every declared file"
+    Write-Host "Cold verification: $($cold.ElapsedMilliseconds) ms, $script:remoteReads remote file reads"
+    $script:remoteFiles["$base/events-001.json"] = "changed"
+    $result = Process-DiagnosticSession "truncated-fixture" $false
+    Assert-Test ($result.Status -eq "recovered") "a changed remote blob must be repaired through full SHA-256 verification"
+    Assert-Test ((Sha256Hex $script:remoteFiles["$base/events-001.json"]) -eq $manifest.files.'events-001.json') "repaired remote blob must match the manifest"
+    Assert-Test ((GitBlobId "test`n") -eq "9daeafb9864cf43055ae93beb0afd6c7d144bfa4") "Git blob SHA matches the transport"
     $null = Process-DiagnosticSession "legacy-fixture" $false
     $legacyMetadata = $script:remoteFiles["test/legacy-fixture/metadata.json"] | ConvertFrom-Json
     Assert-Test (-not $legacyMetadata.PSObject.Properties["dropped"]) "legacy sessions may omit drop counts"

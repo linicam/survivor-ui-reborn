@@ -1105,5 +1105,18 @@ SurvivorUI_RebornForgetRun()
 eq("native jewelry: reinitialization waits for fresh native snapshot", SurvivorUI_RebornJewelry().source, "none")
 AZS_GEN, AZS_GEAR, AZS_ARMOR, AZS_END_LOOT = nil, nil, nil, nil
 
+SurvivorUI_RebornRecordClear()
+local capture = SurvivorUI_RebornRecordStart()
+for index = 1, 6100 do SurvivorUI_RebornRecord("stress_sample", { order = index }) end
+SurvivorUI_RebornRecord("native_revive", { down = 1 })
+SurvivorUI_RebornRecord("native_end", { result = "victory" })
+local last = SurvivorUI_RebornRecordStop()
+local lastSegment = SurvivorUIRebornDiagnostics.sessions[last]
+eq("long diagnostic: capture spans three ordered segments", #SurvivorUIRebornDiagnostics.order, 3)
+eq("long diagnostic: combined capture identity persists", lastSegment.captureId, capture)
+eq("long diagnostic: cumulative offset matches both sealed segments", lastSegment.seqBase, 5400)
+eq("long diagnostic: native result survives the old cap", lastSegment.events[#lastSegment.events - 1].type, "native_end")
+eq("long diagnostic: segment ends cleanly", lastSegment.status, "completed")
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
