@@ -51,6 +51,12 @@ local COMBAT_TARGETS = 255
 local COMBAT_SAMPLE = 8
 local COMBAT_TRIGGERS = 8
 local COMBAT_FORMAT = "spell,pet,hits,sum,min,max,crits,critSum,periodic,targets"
+-- Metamorphosis and Demonic Empowerment: whether their buffs exist as client
+-- auras, and with what expiry, is unestablished (docs/research/combat-scheduling.md).
+local AURA_SPELLS = { [47241] = true, [47193] = true }
+-- One combat log census per run while combat text is opted in: 60 seconds of
+-- subevent counts for the hero's and pets' events, counts only.
+local CENSUS_SECONDS, CENSUS_NAMES = 60, 32
 local SAMPLE_FORMAT = "dt,spell,pet,amount,crit,periodic,target"
 
 local recording = false
@@ -68,6 +74,9 @@ local nativeSeen, nativeLast, nativeRun = {}, {}, nil
 local lastRun, lastLevel, lastXp, lastXpn, lastClock, lastStored
 local effectRun, effectState = nil, {}
 local combatEnabled, combat = false, nil
+local censusFrame, census, censusRun = nil, nil, nil
+local CensusClose
+local debuffUnits, debuffRun = {}, nil
 local gearSeen = {}
 local nativeSpellTips
 local pseudonyms = {}
@@ -751,6 +760,7 @@ function SurvivorUI_RebornRecordStop()
 	if not recording or not session then
 		return nil
 	end
+	CensusClose()
 	SurvivorUI_RebornRecord("session_stop", {})
 	pendingTooltips = {}
 	pendingBuffs = {}
@@ -795,6 +805,7 @@ function SurvivorUI_RebornRecordCombat(enabled)
 	if recording and combatEnabled ~= SurvivorUIDB.rebornRecordCombat then
 		combatEnabled = SurvivorUIDB.rebornRecordCombat
 		CombatReset()
+		if not combatEnabled then CensusClose() end
 		SurvivorUI_RebornRecord("capture_note", { text = combatEnabled and "combat text on" or "combat text off",
 			combatText = combatEnabled })
 	end
@@ -1021,6 +1032,25 @@ local function RecordEdges(source, edges, runTime, phase)
 	end
 end
 
+-- Player and pet auras of the tracked spells, as the client sees them.
+local function TrackedAuras()
+	if type(UnitAura) ~= "function" or not GetTime then return nil end
+	local found = {}
+	for _, unit in ipairs({ "player", "pet" }) do
+		if unit == "player" or (UnitExists and UnitExists(unit)) then
+			for index = 1, 40 do
+				local name, _, _, count, _, duration, expires, _, _, _, spell = UnitAura(unit, index, "HELPFUL")
+				if not name then break end
+				if AURA_SPELLS[tonumber(spell)] and table.getn(found) < 8 then
+					table.insert(found, { unit = unit, spell = tonumber(spell), stacks = tonumber(count),
+						duration = tonumber(duration), left = tonumber(expires) and Round(tonumber(expires) - GetTime()) or nil })
+				end
+			end
+		end
+	end
+	return found
+end
+
 -- AZSBUFFS rows carry `left` seconds and AZSPLAYERBUFFS rows `ends` on the
 -- run clock. Both become an expiry on the run clock, which stops while the
 -- run is paused, so a pause is not mistaken for a refresh.
@@ -1048,7 +1078,8 @@ local function ObserveBuffEdges(source, rows, idField)
 			end
 			if edge and table.getn(edges) < MAX_EDGES then
 				table.insert(edges, { edge = edge, [idField] = id, stacks = stacks, priorStacks = prior and prior.stacks or nil,
-					left = expiry and runTime and Round(expiry - runTime) or nil, duration = tonumber(row.duration) })
+					left = expiry and runTime and Round(expiry - runTime) or nil, duration = tonumber(row.duration),
+					auras = edge ~= "present" and idField == "spell" and AURA_SPELLS[tonumber(id)] and TrackedAuras() or nil })
 			end
 			prior = prior or {}
 			prior.expiry, prior.stacks = expiry, stacks
@@ -1091,7 +1122,8 @@ local function ObserveCooldowns(source, rows)
 				if table.getn(edges) < MAX_EDGES then
 					table.insert(edges, { edge = "cooldown", [spells and "spell" or "name"] = id, key = spells and row.key or nil,
 						kind = not spells and row.kind or nil, cd = Round(expiry - runTime), cdmax = duration,
-						cast = Round(cast), sinceLast = prior.cast and Round(cast - prior.cast) or nil })
+						cast = Round(cast), sinceLast = prior.cast and Round(cast - prior.cast) or nil,
+						auras = spells and AURA_SPELLS[id] and TrackedAuras() or nil })
 				end
 				prior.cast = cast
 			end
@@ -1101,6 +1133,81 @@ local function ObserveCooldowns(source, rows)
 		end
 	end
 	RecordEdges(source, edges, runTime, phase)
+end
+
+-- The hero's damage over time on bosses and lair guardians (AZSDEBUFFS), as
+-- edges with session-local unit numbers. Opt-in with combat text: a boss
+-- fight refreshes these every few seconds.
+local function ObserveBossDebuffs()
+	if not (recording and combatEnabled) or type(AZS_DEBUFFS) ~= "table" then return end
+	local runTime = RunClock()
+	if not runTime then return end
+	local run = CurrentRunId()
+	if debuffRun ~= run then debuffRun, debuffUnits = run, {} end
+	local mine = {}
+	for _, spell in ipairs(type(AZS_SPELLS) == "table" and AZS_SPELLS or {}) do
+		if type(spell) == "table" and tonumber(spell.spell) then mine[tonumber(spell.spell)] = true end
+	end
+	local rows = {}
+	for _, row in ipairs(AZS_DEBUFFS) do
+		local spell, secs = type(row) == "table" and tonumber(row.spell), type(row) == "table" and tonumber(row.secs)
+		if spell and mine[spell] and row.id ~= nil then
+			local unit = debuffUnits[row.id]
+			if not unit then
+				unit = table.getn(debuffUnits.order or {}) + 1
+				debuffUnits.order = debuffUnits.order or {}
+				table.insert(debuffUnits.order, row.id)
+				debuffUnits[row.id] = unit
+			end
+			table.insert(rows, { key = unit .. ":" .. spell, stacks = row.stacks,
+				ends = secs and secs >= 0 and runTime + secs or nil, duration = row.duration })
+		end
+	end
+	ObserveBuffEdges("AZS_DEBUFFS", rows, "key")
+end
+
+function CensusClose()
+	if not census then return end
+	if censusFrame then censusFrame:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
+	if recording then
+		SurvivorUI_RebornRecord("combat_log_census", { seconds = Round(GetTime() - census.started), total = census.total,
+			counts = census.counts, other = census.other })
+	end
+	census = nil
+end
+
+-- 3.3.5a OnEvent arguments: frame, event, then the combat log's timestamp,
+-- subevent, source GUID, source name and source flags.
+local function CensusEvent(_, _, _, subevent, sourceGuid, _, sourceFlags)
+	if not census then return end
+	if GetTime() - census.started >= CENSUS_SECONDS then return CensusClose() end
+	local mine = sourceGuid == census.hero or (bit and bit.band and tonumber(sourceFlags)
+		and bit.band(tonumber(sourceFlags), 1) == 1)
+	if not mine or type(subevent) ~= "string" then return end
+	census.total = census.total + 1
+	if census.counts[subevent] then
+		census.counts[subevent] = census.counts[subevent] + 1
+	elseif census.names < CENSUS_NAMES then
+		census.counts[subevent], census.names = 1, census.names + 1
+	else
+		census.other = census.other + 1
+	end
+end
+
+-- Closes a census that has run its course, or starts the run's census on its
+-- first playing observation while combat text is opted in.
+local function CensusTick()
+	local run = CurrentRunId()
+	if census and (GetTime() - census.started >= CENSUS_SECONDS or census.run ~= run) then CensusClose() end
+	if not (recording and combatEnabled) or census or not run or censusRun == run or not CreateFrame then return end
+	local _, phase = RunClock()
+	if phase ~= "playing" then return end
+	censusFrame = censusFrame or CreateFrame("Frame")
+	censusFrame:SetScript("OnEvent", CensusEvent)
+	censusFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+	censusRun = run
+	census = { run = run, started = GetTime(), hero = UnitGUID and UnitGUID("player") or nil, counts = {}, names = 0,
+		total = 0, other = 0 }
 end
 
 local function ObserveSummons()
@@ -1181,12 +1288,16 @@ if AZS and type(AZS.On) == "function" then
 	end)
 	AZS.On("AZSSTATS", ObserveStats)
 	AZS.On("AZSCAPS", function() ObserveCaps("AZSCAPS") end)
-	AZS.On("AZSRUN", ObserveLevel)
+	AZS.On("AZSRUN", function()
+		ObserveLevel()
+		CensusTick()
+	end)
 	AZS.On("AZSBUFFS", function() ObserveBuffEdges("AZS_BUFFS", AZS_BUFFS, "spell") end)
 	AZS.On("AZSPLAYERBUFFS", function() ObserveBuffEdges("AZS_PLAYER_BUFFS", AZS_PLAYER_BUFFS, "key") end)
 	AZS.On("AZSSPELLS", function() ObserveCooldowns("AZS_SPELLS", AZS_SPELLS) end)
 	AZS.On("AZSTIMERS", function() ObserveCooldowns("AZS_TIMERS", AZS_TIMERS) end)
 	AZS.On("AZSPETS", ObserveSummons)
+	AZS.On("AZSDEBUFFS", ObserveBossDebuffs)
 	AZS.On("AZSTOTEMS", ObserveSummons)
 	AZS.On("AZSHEX", function(msg)
 		if recording then ObserveNative("hex", msg, "native_hex", { rows = AZS_HEXES }) end

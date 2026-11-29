@@ -27,7 +27,9 @@ function GetTime() return clock end
 function time() return clock end
 local tickers = {}
 function CreateFrame()
-	local frame = { RegisterEvent = function() end, GetScript = function() end }
+	local frame = { GetScript = function() end, events = {} }
+	frame.RegisterEvent = function(self, name) self.events[name] = true end
+	frame.UnregisterEvent = function(self, name) self.events[name] = nil end
 	frame.SetScript = function(self, name, fn) self[name] = fn end
 	table.insert(tickers, frame)
 	return frame
@@ -422,6 +424,71 @@ group("combat", function()
 end)
 
 -- Payload bounds per event, from the recorder's own estimator.
+-- The minimum observations the scheduling research lists as missing:
+-- client auras at Metamorphosis edges, the hero's damage over time on bosses,
+-- and one combat log census per run (docs/research/combat-scheduling.md).
+group("research leads", function()
+	local unpack = unpack or table.unpack
+	local aura = { "Metamorphosis", nil, "icon", 1, nil, 12, nil, "player", nil, nil, 47241 }
+	function UnitAura(unit, index)
+		if unit == "player" and index == 1 then
+			aura[7] = clock + 11.5
+			return unpack(aura)
+		end
+	end
+	function UnitExists() return false end
+	runClock = 600
+	AZS_SPELLS = { { key = "metamorphosis", spell = 47241, rank = 1, cd = 0, cdmax = 24.9 },
+		{ key = "corruption", spell = 172, rank = 1, cd = 0, cdmax = 2 } }
+	fire("AZSSPELLS")
+	runClock = 640
+	AZS_SPELLS[1].cd = 24.9
+	fire("AZSSPELLS")
+	edge = lastEvent("effect_edge")
+	eq("auras: a Metamorphosis cooldown edge snapshots the client aura", edge and edge.data.edges[1].auras
+		and edge.data.edges[1].auras[1].spell, 47241)
+	eq("auras: the aura's time left", edge and edge.data.edges[1].auras and edge.data.edges[1].auras[1].left, 11.5)
+
+	AZS_DEBUFFS = { { id = 900001, spell = 172, stacks = 1, secs = 10, name = "Corruption", duration = 12 },
+		{ id = 900001, spell = 5, stacks = 1, secs = 10, name = "Not the hero's", duration = 12 } }
+	edges = count("effect_edge")
+	fire("AZSDEBUFFS")
+	eq("debuffs: nothing without combat text opted in", count("effect_edge"), edges)
+	SurvivorUI_RebornRecordCombat(true)
+	fire("AZSDEBUFFS")
+	edge = lastEvent("effect_edge")
+	eq("debuffs: the first observation is present", edge and edge.data.edges[1].edge, "present")
+	eq("debuffs: keyed by a session-local unit and the spell", edge and edge.data.edges[1].key, "1:172")
+	eq("debuffs: only the hero's spells", edge and table.getn(edge.data.edges), 1)
+	eq("debuffs: source", edge and edge.data.source, "AZS_DEBUFFS")
+	runClock = 645
+	AZS_DEBUFFS[1].secs = 12
+	fire("AZSDEBUFFS")
+	edge = lastEvent("effect_edge")
+	eq("debuffs: a reapplication is a refresh", edge and edge.data.edges[1].edge, "refresh")
+	eq("debuffs: no unit name or id leaks", edge and (edge.data.edges[1].name or edge.data.edges[1].id), nil)
+
+	local frames = table.getn(tickers)
+	fire("AZSRUN")
+	local census = tickers[table.getn(tickers)]
+	eq("census: armed once combat text is on while playing", table.getn(tickers), frames + 1)
+	eq("census: listens to the combat log", census.events.COMBAT_LOG_EVENT_UNFILTERED, true)
+	for _ = 1, 3 do census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_DAMAGE", "Player-0001", "Hero", 0x511) end
+	census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_AURA_APPLIED", "Player-0001", "Hero", 0x511)
+	census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_DAMAGE", "Creature-0-1", "Enemy", 0xa48)
+	clock = clock + 61
+	fire("AZSRUN")
+	local result = lastEvent("combat_log_census")
+	eq("census: closes after a minute", result and result.data.counts.SPELL_DAMAGE, 3)
+	eq("census: aura subevents are counted", result and result.data.counts.SPELL_AURA_APPLIED, 1)
+	eq("census: other sources are ignored", result and result.data.total, 4)
+	eq("census: stops listening", census.events.COMBAT_LOG_EVENT_UNFILTERED, nil)
+	fire("AZSRUN")
+	eq("census: once per run", count("combat_log_census"), 1)
+	SurvivorUI_RebornRecordCombat(false)
+	UnitAura, UnitExists = nil, nil
+end)
+
 group("payload", function()
 	sizes = {
 		native_stats = bytesOf("native_stats", { stats = { dmg = 264, buff = 35, crit = 63, critd = 172, cdr = 54, echo = 20,

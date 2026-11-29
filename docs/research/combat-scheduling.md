@@ -219,7 +219,7 @@ Every baseline forecast is kept. Fifteen cooldown and experience jewelry slots n
 
 ## Diagnostic observations needed
 
-Each item is a minimal, bounded addition for the diagnostics recorder. All identifiers are session-local pseudonyms; no player or enemy names are recorded.
+Each item is a minimal, bounded addition for the diagnostics recorder. All identifiers are session-local pseudonyms; no player or enemy names are recorded. Status in the recorder ([DIAGNOSTICS.md](../../DIAGNOSTICS.md#combat-and-growth-calibration)): items 1, 4, 6 and 7 are recorded (`native_stats`, `card_caps`, `summon_state`, `effect_edge` with `auras`, `combat_log_census`); item 2 by the run clock and phase on every new event with the client clock in `t`; item 3 for cooldowns of 10 s or longer (Metamorphosis, Demonic Empowerment), not Drain Life's 3.2 s; item 5 opt-in with combat text (`AZS_DEBUFFS` edges); item 8 at each level-up with the previous run line, not every 30 s; item 12 as ±8 s `combat_window`s around picks, rank changes, buff edges and long cooldowns, at most one per 20 s, without the 120 s baseline; items 9–11 and 13 are opportunistic gameplay observations.
 
 1. **Full sheet in `damage_context` stats events.** Add `cdr`, `echo`, `double`, `dot`, `xp`, `area`, `tgt` and `luck` from `AZS_RUNSTATS`, and the full `AZS_CAPS` on `caps` events. Settles replayable cooldown, experience and echo forecasts.
 2. **Clock stamps with scheduling edges.** For each buff-signature change, `AZSSPELLS` update and `AZSPETS` update, record `AZS_RUN.t`, `AZS_GetRunTime()`, `AZS_RUN.ph` and the client `GetTime()`. Settles whether holds stop the simulation and which clock cooldowns use.

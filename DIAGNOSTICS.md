@@ -86,6 +86,7 @@ events.
 | `effect_edge` | `AZSBUFFS`, `AZSPLAYERBUFFS`, `AZSSPELLS`, `AZSTIMERS` when an edge occurs | `source`, `edges` (at most 16), each with `edge` and the row's key | See below |
 | `summon_state` | `AZSPETS` or `AZSTOTEMS` when a group count or a totem count or cap changes | `total`, `groups` (`key`, `kind`, `count`, `permanent`, `temporary`, `remaining`), `totems` (`key`, `spell`, `count`, `cap`, `duration`, `remaining`) | `AZS_GetSummonGroups()` and `AZS_GetTotems()`; at most 16 rows each; seconds. Names, icons and unit IDs are omitted. A refresh without a count change is not recorded |
 | `combat_window` | Opt-in; see below | | `AZS_GetCombatTextEvents` |
+| `combat_log_census` | Opt-in with combat text: once per run, 60 s after its first playing `AZSRUN` line | `seconds`, `total`, `counts` (subevent name → count, at most 32 names), `other` | `COMBAT_LOG_EVENT_UNFILTERED` events whose source is the hero's GUID or carries the "mine" affiliation flag; counts only, no payload. Settles whether `SPELL_AURA_*` and `SPELL_CAST_SUCCESS` reach the client |
 
 `effect_edge` rows:
 
@@ -100,6 +101,17 @@ events.
   restarts. `cd` and `cdmax` are seconds left and the effective cooldown,
   `cast` the estimated start on the run clock (`expiry - cdmax`) and
   `sinceLast` the interval since the previous estimated start.
+- Metamorphosis (47241) and Demonic Empowerment (47193) cooldown edges, and
+  their `AZS_BUFFS` edges other than `present`, carry `auras`: the client's
+  `UnitAura` rows for those two spells on the player and the pet (`unit`,
+  `spell`, `stacks`, `duration`, `left` in seconds), at most 8. An empty list
+  means no client aura. This settles whether Demonic Empowerment, which never
+  appears in `AZSBUFFS`, exists as a client aura.
+- `AZS_DEBUFFS` (opt-in with combat text): the hero's spells on bosses and
+  lair guardians, keyed `unit:spell` with a session-local unit number, with
+  the same `present`, `start`, `refresh`, `stacks` and `end` edges. Unit IDs
+  and names are not kept. This settles reapplication, refresh and Agony's
+  stacks on single targets.
 
 Already recorded, and unchanged: `damage_context` (the damage forecast's
 `dmg`, `buff`, `crit`, `critd`, crit cap and buff signatures), `abilities_update`
