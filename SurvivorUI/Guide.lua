@@ -3065,7 +3065,7 @@ REBORN.crit = {
 		{ PEACH, "A cap of 100%", "The sheet shows Crit already held to its cap, 100% in Reborn 0.8.3. Reborn documents no conversion of Crit past the cap into Crit Dmg." },
 		{ YELLOW, "Points add up", "Jewelry adds its points to the sheet: +4 Crit took 40% to 44%, and +35.5 Crit Dmg took +221% to +256%." },
 		{ GREEN, "Each feeds the other", "At Crit 30% and Crit Dmg +100%, +10 Crit makes an average hit 7.7% stronger and +30 Crit Dmg 6.9%." },
-		{ TEAL, "Which hits", "Your spells' hits and their DoT ticks roll Crit. Summons and other effects are not covered here." },
+		{ TEAL, "Which hits", "Your spells' hits, DoT spells' ticks and DoTs that talents add to a hit roll Crit. Ground beats, summons and other effects are not covered here." },
 	},
 	hero = function()
 		local crit, chance = REBORN.Sheet("crit")
@@ -3098,12 +3098,15 @@ REBORN.dots = {
 	title = "DoTs: damage that keeps biting",
 	intro = "A DoT sticks to an enemy and deals its damage in ticks over its duration.",
 	facts = {
-		{ PEACH, "Ticks can crit", "A DoT's ticks roll Crit and Crit Dmg like your other hits." },
+		{ PEACH, "Ticks can crit", "The ticks of DoT spells, such as Corruption and Drain Life, roll Crit and Crit Dmg, and so do DoTs that talents add to a hit. Spells set never to crit and some set effects are exceptions." },
 		{ PURPLE, "Copies", "Each DoT spell sets how many copies one enemy carries: Corruption 3, Lacerate 5, most others 1. One that does not stack is refreshed." },
 		{ GREEN, "Reapplying (0.8.3)", "Casting a DoT again on an enemy that has it no longer delays its next tick." },
 		{ TEAL, "Targets", "A cast picks enemies without it first, then the nearest, as many as its targets allow." },
 	},
-	tips = { "|cff4de6d9Damage over time|r on the character sheet: DoT ticks come this much faster, as the game words it." },
+	tips = {
+		"|cff4de6d9Damage over time|r on the character sheet: DoT ticks come this much faster, as the game words it.",
+		"Ground spells' beats and summons' attacks follow rules of their own, not covered here.",
+	},
 }
 
 REBORN.ground = {

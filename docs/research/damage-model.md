@@ -72,6 +72,35 @@ A standard-library replay of Sessions 036 and 037 drives the production modules 
 
 The native 0.8.3 configuration gives every spell a shape. A hit is one hit before hero and card factors, a tick for ground and totem spells, and the whole application for a damage over time. Rank-card lines compound on the spell's own damage, cooldown, targets, area and duration. One registry entry per shape can serve every spell with that shape and observed grammar. Strike spells are registered from the observed zhCN text `对N码范围内最近的敌人造成N点…伤害` and `…最多N个敌人各造成N点…伤害`. Nova, cone, damage-over-time and ground spells were observed only as acquisitions, and English descriptions were not captured, so they stay unregistered.
 
+## Critical eligibility by damage category
+
+The critical-hit factor `1 + C × (M − 1)` applies only to eligible instances. The [Content reference](https://azreborn.com/guides/content-reference) documents eligibility per source rather than for every periodic effect, so the rule for `dot` spells is not extended to other periodic damage. Sources: the pinned 0.8.3 configuration (`classes/*/spells.toml`, `talents.toml`, `set_bonuses.toml`; the base pack holds nine classes, and the Death Knight, Monk and Demon Hunter configurations were not extracted), the native 0.8.3 client and the guides. The native client decides nothing here: `CombatText.lua` only copies the combat log's `critical` and periodic flags.
+
+| Category | Rule | Class | 0.8.3 configuration evidence |
+| --- | --- | --- | --- |
+| Direct hit of a cast spell (strike, missiles, nova, cone, chain) | Rolls the hero's Crit and Crit Dmg | Documented by reference: a bleed tick crits "as the hero's hits do". Calibrated: native descriptions are non-critical values | Shadow Bolt, Searing Pain, Soul Fire, Death Coil, Haunt, Chaos Bolt are `strike` or `missiles` |
+| Ordinary `dot` spell tick | Rolls a critical hit (`Run::tick_dots`), unless the spell is `no_crit` | Documented | Corruption, Immolate, Curse of Agony, Unstable Affliction and Drain Life are `dot` shapes; none sets `no_crit` |
+| Direct component of a hybrid spell | No 0.8.3 spell shape combines an impact with a `dot`; a `dot` spell's `hit` is the whole application, so Immolate has no separate impact. The nearest analogue is a talent `hit_dot`: its triggering hit is an ordinary direct hit, its bleed is the talent row below | Configuration | Riders are `drain`, `flee`, `guard`, `mend`, `root`, `slow`, `stun`, `weaken`; none deals damage over time |
+| Channel | No channel shape exists; "channel" in the Content reference describes a `Spell.dbc` visual only. Drain Life is a `dot` and follows the `dot` rule. The forecast labels its description's value a full channel because the text states a total over 3 seconds | Configuration; documented rule by shape | Drain Life `dot { targets = 1, secs = 3.0, ticks = 3, cap = 1 }`, `drain` 60% |
+| Ground beat | Not documented for ordinary `ground` spells. One set mechanic's burning ground repeats the explosion's critical result and "never rolls itself", so ground-like periodic damage can follow its own rule | Unknown | Rain of Fire `ground { every = 1.0, secs = 8.0 }`, Shadowfury `ground { secs = 1.0 }` |
+| Talent bleed (`crit_bleed`, `hit_dot`) | Rolls the hero's Crit and Crit Dmg (`Run::tick_bleeds`, no spread on the sum laid; test `a_bleed_tick_can_crit`) | Documented | Nightfall: `hit_dot { keys = ["shadow_bolt"], secs = 12.0 }`, 40% of the bolt. The Warlock has no `crit_bleed` (the Mage, Warrior, Druid and Priest do) |
+| Set-generated periodic damage | By play type, not by origin. A set's `hit_dot` play is the documented `hit_dot` mechanism (that the set origin changes nothing is an inference); a set's `field_burn` never crits; a dead carrier's poison pool deals damage over time "with no crit" | Documented per mechanism | `warlock_epic_8`: `hit_dot { keys = ["rain_of_fire"], secs = 3.0 }`, 30% of the hit |
+| `field_burn` | Never crits; takes only the damage-over-time talents (`Mods::dot_factor`) | Documented | Not in the extracted base configuration (the Content reference's example is a set ring of totems) |
+| Summon damage | Not documented against the hero's sheet. Master Demonologist raises "your demons' damage and critical strike chance" (stat 29), so demons have a critical chance of their own. One set mechanic's pet copies roll "a crit rolled with the hero's chance"; that does not generalize | Unknown | Imp, Felhunter, Voidwalker, Infernal, Doomguard, lesser demons, Dread Lord, Felguard |
+| Explicit `no_crit` | Never crits, including its damage-over-time ticks (Pestilence; test `pestilence_ticks_never_crit_and_another_plague_still_does`) | Documented | No spell in the nine extracted class configurations sets it |
+
+The Warlock damage-over-time spells in the pinned configuration:
+
+| Spell | Shape | `no_crit` | Base hit, cooldown |
+| --- | --- | --- | --- |
+| Corruption | `dot { targets = 2, secs = 6.0, ticks = 2, cap = 3 }` | No | 76, 1.4 s |
+| Curse of Agony | `dot { targets = 3, secs = 9.0, ticks = 3, cap = 3 }` | No | 125, 3.0 s |
+| Immolate | `dot { targets = 2, secs = 5.0, ticks = 2, cap = 3 }` | No | 69, 2.5 s |
+| Unstable Affliction | `dot { targets = 2, secs = 15.0, ticks = 5, cap = 3 }` | No | 118, 5.0 s |
+| Drain Life | `dot { targets = 1, secs = 3.0, ticks = 3, cap = 1 }`, `drain` 60% | No | 70, 4.0 s |
+
+Recorded evidence: none. No session from 001 to 037 has a hit-level record (no `combat_window`, combat-text, hit-feed or combat-log census); the only critical fields are sheet values ([private census](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/5a2d341e2488558621de7ce7b7ace7839a9cee25/research/PR-011-floor)). The captures can neither confirm nor refute critical ticks, and a future small sample without critical ticks would not be evidence either: at critical chance `C`, `n` eligible ticks show none with probability `(1 − C)^n`. The next observation is item 15 of [combat scheduling](combat-scheduling.md#diagnostic-observations-needed).
+
 ## Reborn 0.8.3 boundaries
 
 These items come from the 0.8.3 changelog and a comparison of the native client files with the previous release. They do not change the formulas above.

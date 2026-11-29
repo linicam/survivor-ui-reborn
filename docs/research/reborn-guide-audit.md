@@ -61,14 +61,14 @@ Scheduling formulas (how cooldown bonuses combine, when a cast or tick lands) ar
 | Past 100%, every point jumps into Crit Dmg | Unsupported | No Reborn source. The sheet's Crit is already capped | Removed: "Reborn documents no conversion" |
 | Sliders and the best of +10 Damage, Crit or Crit Dmg | Supported math, incomplete scope | S: the expected-hit model fits the captured cases. Which hits are eligible is open (summons) | Replaced by the recorded example (+10 Crit 7.7%, +30 Crit Dmg 6.9%) |
 | Under 100%, Crit always beats Crit Dmg | Unsupported as a rule | It depends on the sheet, and the units changed | Removed |
-| Spell hits and DoT ticks roll Crit | Verified | R: "A `dot` spell's ticks always did (`Run::tick_dots`)" | Added |
+| Spell hits and DoT ticks roll Crit | Verified for named categories | R: "A `dot` spell's ticks always did (`Run::tick_dots`)"; `crit_bleed` and `hit_dot` bleeds roll "as the hero's hits do" (`Run::tick_bleeds`); `no_crit` spells and a set's `field_burn` never crit. Ground beats and summons are not documented. S: no session records a hit-level critical flag | Narrowed: "Your spells' hits, DoT spells' ticks and DoTs that talents add to a hit roll Crit. Ground beats, summons and other effects are not covered here." See [critical eligibility](damage-model.md#critical-eligibility-by-damage-category) |
 
 ## Haste and Echo (Reborn tab: Cooldown)
 
 | Statement | Class | Evidence | Reborn Guide |
 | --- | --- | --- | --- |
 | Neither Haste nor Echo has a cap | Legacy | A, S: `AZSCAPS` `cdr` 80, `haste` 60, `echo` 100 (036 and 037 seq 31). N: "at most 80%", "at most 100%" | Corrected: both are capped |
-| No spell comes back faster than 0.25 sec | Legacy | A: a cooldown keeps at least 20% of its base. R: `min_cast_interval` per spell | Corrected: at least 20% of base. Some spells have their own shortest interval |
+| No spell comes back faster than 0.25 sec | Legacy | A: a cooldown keeps at least 20% of its base. R: `min_cast_interval` per spell. S: the floor is observed only with `cdr` at its cap of 80; no capture shows whether it binds below the cap ([cap and floor](combat-scheduling.md#cooldown-cap-and-final-floor)) | Corrected: at least 20% of base. Some spells have their own shortest interval |
 | A cooldown × 1 / (1 + bonuses); the game shows 1 − 1/(1 + bonuses); Haste 50% is twice as often | Legacy | N shows "Cooldown reduction" as how much sooner. How bonuses combine in 0.8.3 is the scheduling research's subject | Removed, and listed as not calculated |
 | Two −50% make half | Legacy (formula) | As above | Removed |
 | Echo from 100%: one more strike each 100% past it | Legacy | A: "at 100 every cast is twice, never a third" | Corrected |
@@ -80,8 +80,8 @@ Scheduling formulas (how cooldown bonuses combine, when a cast or tick lands) ar
 
 | Statement | Class | Evidence | Reborn Guide |
 | --- | --- | --- | --- |
-| Crit and Crit Dmg do nothing for DoTs | Legacy | R: DoT ticks roll Crit (`Run::tick_dots`). Only `no_crit` spells don't, and none is in 0.8.3 base content | Corrected: ticks can crit |
-| Copies: 1, then 2 from 15, 3 from 30, 4 from 45; a new one replaces the copy with the fewest ticks | Legacy | C: each `dot` shape has its own `cap` (Corruption, Immolate, Curse of Agony and Unstable Affliction 3, Lacerate 5, the rest 1). R: a DoT stacks to its shape's cap. G: a spell that does not stack is refreshed | Corrected |
+| Crit and Crit Dmg do nothing for DoTs | Legacy | R: a `dot` spell's ticks roll Crit (`Run::tick_dots`) unless it is `no_crit` (Pestilence); talent `crit_bleed`/`hit_dot` bleeds roll Crit (`Run::tick_bleeds`; a set's `hit_dot` is the same play, by inference); a set's `field_burn` and a poison pool never crit. C: no spell in the nine extracted class configurations is `no_crit` (the Death Knight, Monk and Demon Hunter configurations were not extracted). S: no tick recorded | Corrected and scoped: "The ticks of DoT spells, such as Corruption and Drain Life, roll Crit and Crit Dmg, and so do DoTs that talents add to a hit. Spells set never to crit and some set effects are exceptions." A tip adds that ground beats and summons follow rules not covered |
+| Copies: 1, then 2 from 15, 3 from 30, 4 from 45; a new one replaces the copy with the fewest ticks | Legacy | C: each `dot` shape has its own `cap` (Corruption, Immolate, Curse of Agony and Unstable Affliction 3, Lacerate 5, the rest 1). Lacerate (`druid/spells.toml`, `cap = 5`) is the only five-copy `dot`; Rend (`warrior/spells.toml`) has `cap = 1`, so a summary naming Rend as the five-copy spell is wrong. R: a DoT stacks to its shape's cap. G: a spell that does not stack is refreshed | Corrected |
 | Spell × Damage is set as it lands | Unsupported in 0.8.3 | No Reborn source | Removed |
 | Each tick goes through the enemy box | Unsupported | No Reborn source | Removed |
 | Tick math: base ticks × duration × (1 + DoT Haste) | Legacy | C gives each DoT its `ticks` and `secs`. The 0.8.3 tick rule is compiled | Removed |
@@ -107,5 +107,5 @@ These cover defense, pickup and movement, which are outside the analysis scope. 
 ## Runtime and tests
 
 - Reborn registers Luck, Damage, Crit, Cooldown, DoTs and Ground under new read keys, so each shows as unread once. The Reborn pages other than Luck are short fact pages (`REBORN.Page` in `Guide.lua`). Damage, Crit and Cooldown add a line computed from the 0.8.3 sheet (`AZS_RUNSTATS`) and caps (`AZS_CAPS`), and say so when the sheet has not arrived.
-- `tests/test_reborn_luck.lua` opens every Reborn page in enUS and zhCN at fonts +0 and +2. It checks bounds and the page foot, the sheet line, full translation in zhCN, and the absence of the corrected legacy statements. It also checks that the original game's Guide keeps eleven pages and its amulet rule.
+- `tests/test_reborn_luck.lua` opens every Reborn page in enUS and zhCN at fonts +0 and +2. It checks bounds and the page foot, the sheet line, full translation in zhCN, the absence of the corrected legacy statements, and the scoped critical-tick and copy wording on the Crit and DoTs pages. It also checks that the original game's Guide keeps eleven pages and its amulet rule.
 - Host renders: `guide-<page>-<locale>-<scale>.png` from `scripts/render_visuals.py` ([Host visual tests](../VISUAL_TESTING.md)). They use the Noto stand-in fonts. Native wrapping, including Chinese line-start punctuation, needs the client.

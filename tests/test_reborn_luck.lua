@@ -323,6 +323,22 @@ check("original bar: no Legendary chance beside the Luck", not string.find(origi
 local LEGACY = { "0.25 sec", "neither has a cap", "jumps into Crit Dmg", "from level 15", "DO NOTHING FOR DOTS",
 	"Past 100%", "3% a level", "Battle Shout", "+50% Luck", "+25%" }
 local HERO = { [2] = "x2.37", [3] = "x1.22", [4] = "58%" }
+-- Critical ticks are documented for DoT spells and for DoTs that talents add to a hit, not for every
+-- periodic source; copies follow each spell's cap (Lacerate 5, not Rend).
+local SCOPED = {
+	enUS = {
+		[3] = { "DoT spells' ticks and DoTs that talents add to a hit roll Crit", "Ground beats, summons" },
+		[5] = { "The ticks of DoT spells, such as Corruption and Drain Life, roll Crit and Crit Dmg", "DoTs that talents add to a hit",
+			"Spells set never to crit and some set effects are exceptions",
+			"Ground spells' beats and summons' attacks", "Lacerate 5" },
+	},
+	zhCN = {
+		[3] = { "持续伤害法术的跳动，以及天赋随命中附加的持续伤害都会判定暴击", "地面法术的节拍、召唤物" },
+		[5] = { "持续伤害法术（如腐蚀术、吸取生命）", "被设定为不会暴击的法术和部分套装效果除外", "地面法术的节拍和召唤物的攻击", "割伤5层" },
+	},
+}
+local OVERBROAD = { "like your other hits", "Your spells' hits and their DoT ticks", "Rend 5",
+	"像其他命中一样", "持续伤害的每次跳动都会判定暴击" }
 for _, locale in ipairs({ "enUS", "zhCN" }) do
 	for _, bump in ipairs({ 0, 2 }) do
 		for page = 1, 6 do
@@ -336,6 +352,12 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			local text = Texts(frames, root)
 			for _, legacy in ipairs(LEGACY) do
 				check(label .. ": no original-game rule '" .. legacy .. "'", not string.find(text, legacy, 1, true))
+			end
+			for _, words in ipairs(SCOPED[locale][page] or {}) do
+				check(label .. ": scoped wording '" .. words .. "'", string.find(text, words, 1, true) ~= nil)
+			end
+			for _, words in ipairs(OVERBROAD) do
+				check(label .. ": no over-broad wording '" .. words .. "'", not string.find(text, words, 1, true))
 			end
 			if HERO[page] then
 				check(label .. ": the character sheet's numbers", string.find(text, HERO[page], 1, true) ~= nil)
