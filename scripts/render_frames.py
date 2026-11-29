@@ -134,11 +134,25 @@ def blend(image, box, color):
     return rgb(color, below)
 
 
+FLAT = ("chatframebackground", "white8x8", "ui-statusbar")
+
+
+def flat(texture):
+    return not texture or any(name in texture.lower() for name in FLAT)
+
+
+def opacity(region):
+    return region.get("alpha") or 1
+
+
 def draw_region(image, draw, region, x, y, w, h, font_path):
     if region["kind"] == "FontString":
         draw_text(draw, region, x, y, w, font_path)
         return
     name = region.get("name")
+    if region.get("blend") == "ADD" and not flat(region.get("texture")):
+        # Additive glows and sparks light what is under them; a placeholder would hide it.
+        return
     if region.get("backdrop") or region.get("border"):
         box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
         if name == "banish":
@@ -147,9 +161,15 @@ def draw_region(image, draw, region, x, y, w, h, font_path):
         fill = blend(image, box, region["backdrop"]) if region.get("backdrop") else None
         outline = blend(image, box, region["border"]) if region.get("border") else None
         draw.rectangle(box, fill=fill, outline=outline, width=1 if name != "banish" else 2)
+    elif region.get("color") and not flat(region.get("texture")):
+        # A tinted image (an icon, glow or art) is not redistributed: a translucent tinted outline.
+        box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
+        color = list(region["color"][:3]) + [0.25 * opacity(region)]
+        draw.rectangle(box, fill=blend(image, box, color), outline=rgb(region["color"]))
     elif region.get("color"):
         box = [x, y, x + max(w, 1) - 1, y + max(h, 1) - 1]
-        draw.rectangle(box, fill=blend(image, box, region["color"]))
+        color = list(region["color"][:3]) + [(region["color"][3] if len(region["color"]) > 3 else 1) * opacity(region)]
+        draw.rectangle(box, fill=blend(image, box, color))
     elif name == "icon":
         # Placeholder for the native spell or item icon, which is not redistributed.
         draw.rectangle([x, y, x + w - 1, y + h - 1], fill=(58, 48, 72), outline=(128, 97, 148), width=2)

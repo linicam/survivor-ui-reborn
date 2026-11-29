@@ -1442,7 +1442,7 @@ local function Draw(game, phase)
 				head.bosses[table.getn(head.bosses)] = nil
 				head.riftBossLines[i] = line
 			end
-			line.name:SetText((boss.name or "?") .. "（" .. SurvivorUI_T("Rift") .. "）")
+			line.name:SetText(SurvivorUI_TF("{1} (Rift)", boss.name or "?"))
 			local shade = (boss.state == "dead" or boss.missing) and 0.55 or 1
 			line.name:SetTextColor(shade, shade, shade)
 			if boss.state == "dead" then
@@ -1593,7 +1593,7 @@ function SurvivorUI_TrackerSnapshot()
 		for i = 1, table.getn(riftBosses) do
 			local boss = riftBosses[i]
 			table.insert(shot.bosses, {
-				name = (boss.name or "?") .. "（" .. SurvivorUI_T("Rift") .. "）",
+				name = SurvivorUI_TF("{1} (Rift)", boss.name or "?"),
 				state = boss.state == "dead" and "dead" or "up",
 				fell = boss.fell,
 				hp = not boss.missing and boss.healthShare or nil,

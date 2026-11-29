@@ -780,6 +780,7 @@ SurvivorUI_WORDS.zh = {
 	["Movement speed reduced "] = "移动速度降低",
 	["Cooldowns increased "] = "冷却时间延长",
 	["Rift crystals"] = "裂隙水晶",
+	["{1} (Rift)"] = "{1}（裂隙）",
 	-- The run tracker's Tracker Ring (Dial.lua).
 	["of {1}"] = "共{1}",
 

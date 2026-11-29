@@ -122,8 +122,16 @@ end
 local methods = {}
 local function Noop() end
 
-function methods:Show() self.shown = true end
-function methods:Hide() self.shown = false end
+function methods:Show()
+	if self.shown then return end
+	self.shown = true
+	if self.scripts.OnShow then this = self; self.scripts.OnShow(self) end
+end
+function methods:Hide()
+	if not self.shown then return end
+	self.shown = false
+	if self.scripts.OnHide then this = self; self.scripts.OnHide(self) end
+end
 function methods:IsShown() return self.shown end
 function methods:IsVisible()
 	local node = self
@@ -174,6 +182,7 @@ function methods:GetTextColor() local c = self.textColor or { 1, 1, 1, 1 }; retu
 function methods:SetJustifyH(value) self.justifyH = value end
 function methods:GetJustifyH() return self.justifyH or "CENTER" end
 function methods:SetTexture(path) self.texture = path end
+function methods:SetBlendMode(mode) self.blend = mode end
 function methods:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 function methods:SetAlpha(value) self.alpha = value end
 function methods:GetAlpha() return self.alpha or 1 end
@@ -197,12 +206,19 @@ function methods:GetNumPoints() return #self.points end
 function methods:GetPoint(index) local p = self.points[index or 1]; if p then return p[1], p[2], p[3], p[4], p[5] end end
 function methods:SetScript(event, handler) self.scripts[event] = handler end
 function methods:GetScript(event) return self.scripts[event] end
+function methods:RegisterEvent(event) self.events = self.events or {}; self.events[event] = true end
+function methods:UnregisterEvent(event) if self.events then self.events[event] = nil end end
+function methods:UnregisterAllEvents() self.events = nil end
+function methods:IsEventRegistered(event) return self.events and self.events[event] or nil end
 function methods:HookScript(event, after)
 	local before = self.scripts[event]
 	self.scripts[event] = function(...) if before then before(...) end; after(...) end
 end
 function methods:GetParent() return self.parent end
-function methods:GetName() return self.name end
+function methods:GetObjectType() return self.kind end
+function methods:GetRegions() return unpack(self.childRegions) end
+function methods:GetChildren() return unpack(self.childFrames) end
+function methods:GetName() return self.frameName end
 function methods:GetEffectiveScale() return 1 end
 function methods:GetScale() return 1 end
 function methods:GetFrameLevel() return self.frameLevel or 1 end
@@ -221,14 +237,17 @@ function methods:GetLeft() return (Frames.Rect(self)) end
 function methods:GetRight() local _, _, right = Frames.Rect(self); return right end
 
 local function NewRegion(kind, parent, name, layer)
-	local region = setmetatable({ kind = kind, parent = parent, name = name, layer = LAYERS[layer or "ARTWORK"] or 3,
-		shown = true, points = {}, scripts = {}, order = #Frames.regions + 1 }, {
+	local region = setmetatable({ kind = kind, parent = parent, frameName = name, layer = LAYERS[layer or "ARTWORK"] or 3,
+		shown = true, points = {}, scripts = {}, order = #Frames.regions + 1, childRegions = {}, childFrames = {} }, {
 		__index = function(_, key)
 			if methods[key] then return methods[key] end
 			if type(key) == "string" and string.find(key, "^%u") then return Noop end
 		end,
 	})
 	table.insert(Frames.regions, region)
+	if parent then
+		table.insert((kind == "FontString" or kind == "Texture") and parent.childRegions or parent.childFrames, region)
+	end
 	if name then _G[name] = region end
 	return region
 end
@@ -296,18 +315,26 @@ function Frames.Dump(root)
 			node = node.parent
 		end
 		local left, bottom, right, top = Frames.Rect(region)
-		if inside and left and region:IsVisible() and (region.kind ~= "FontString" or Plain(region.text) ~= "") then
+		local alpha, chain = 1, region
+		while chain do
+			alpha = alpha * (chain.alpha or 1)
+			chain = chain.parent
+		end
+		if inside and left and alpha > 0.02 and region:IsVisible() and (region.kind ~= "FontString" or Plain(region.text) ~= "") then
 			local strata, level = DrawKey(region)
+			if region.kind == "StatusBar" and region.range and region.value and region.range[2] > region.range[1] then
+				right = left + (right - left) * math.max(0, math.min(1, (region.value - region.range[1]) / (region.range[2] - region.range[1])))
+			end
 			table.insert(out, { kind = region.kind, layer = region.layer, order = region.order, strata = strata, level = level,
 				x = left - rl, y = rt - top, w = right - left, h = top - bottom,
-				text = region.kind == "FontString" and region.text or nil, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
+				text = region.kind == "FontString" and region.text ~= nil and tostring(region.text) or nil, size = region.fontSize, justify = region.justifyH, wrap = region.width ~= nil,
 				anchor = region.kind == "FontString" and not region.width and #region.points == 1 and region.points[1][1] or nil,
-				color = region.kind == "FontString" and region.textColor or region.color, texture = region.texture,
+				color = region.kind == "FontString" and region.textColor or region.color, texture = type(region.texture) == "string" and region.texture or nil,
 				lines = Frames.metrics and region.kind == "FontString" and Layout(region) or nil,
 				lineHeight = Frames.metrics and region.kind == "FontString" and (region.fontSize or 12) * LINE_HEIGHT
 					+ (region.spacing or 0) or nil,
 				backdrop = region.backdrop and region.backdropColor, border = region.backdrop and region.borderColor,
-				name = region.dumpName })
+				name = region.dumpName, alpha = alpha < 1 and alpha or nil, blend = region.blend == "ADD" and "ADD" or nil })
 		end
 	end
 	table.sort(out, function(a, b)

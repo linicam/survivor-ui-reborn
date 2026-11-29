@@ -4,12 +4,14 @@
 Usage: python3 scripts/render_visuals.py [--out DIR] [--lua LUA]
 
 Runs each tests/render_*.lua dump in enUS and zhCN at normal and +2 text size
-and draws it with scripts/render_frames.py. Needs Lua 5.1+ and Pillow
+and draws it with scripts/render_frames.py. The HUD scenes load the whole
+addon and need Lua 5.1 (--lua51); without it they are skipped. Needs Pillow
 (scripts/requirements-visual.txt). Output defaults to dist/visual, which is
 not committed; copy reviewed images to docs/reviews/assets/ by hand.
 """
 import argparse
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -29,7 +31,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "dist/visual"))
     parser.add_argument("--lua", default="lua")
+    parser.add_argument("--lua51", default="lua5.1", help="Lua 5.1 for the whole-addon HUD scenes")
     args = parser.parse_args()
+    lua51 = shutil.which(args.lua51) or (args.lua51 if Path(args.lua51).is_file() else None)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -62,6 +66,24 @@ def main():
                 render(json.loads(guide.read_text(encoding="utf-8")), target,
                        f"{locale} · fonts +{bump} · production Guide.lua Luck page · host render")
                 print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
+                if not lua51:
+                    continue
+                hud = tmp / f"hud-{locale}-{scale}.json"
+                run(lua51, "tests/render_hud.lua", locale, str(bump), str(hud))
+                dump = json.loads(hud.read_text(encoding="utf-8"))
+                for name, group in zip(hud_scene_names(lua51), dump["groups"]):
+                    target = out / f"hud-{locale}-{scale}-{name}.png"
+                    render(dict(dump, groups=[group]), target,
+                           f"{locale} · text +{bump} · whole production addon, synthetic native state · host render")
+                    print(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
+    if not lua51:
+        print(f"Skipped the HUD scenes: {args.lua51} not found (they need Lua 5.1).")
+
+
+def hud_scene_names(lua):
+    listing = subprocess.run([lua, "-e", 'for _, s in ipairs(dofile("tests/hud_scenes.lua")("enUS")) do print(s.name) end'],
+                             cwd=ROOT, check=True, capture_output=True, text=True)
+    return listing.stdout.split()
 
 
 if __name__ == "__main__":
