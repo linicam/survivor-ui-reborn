@@ -1,10 +1,25 @@
-# Reborn loot and Luck (0.8.3)
+# Reborn loot and Luck (0.8.3, with 0.8.4 changes)
 
 ## Version boundary and sources
 
 These rules describe Reborn 0.8.3, release serial 1795892367 (a release timestamp of 2026-11-28 18:59 UTC). Sessions 036 and 037 and the user's reported missing set drops were all on 0.8.3. Earlier versions are covered only where noted. The values come from the public update host's 0.8.3 release manifest and the content tables embedded in that release's game executable. The values below are configuration. The compiled simulation combines them, and this document describes the combination only where the configuration's own comments or the official content reference state it. The private bundle pins the manifest, the executable hash and the extraction script, and records the exact values. [Private 0.8.3 evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/cebdeab1c4363456370bcfe1ff6e0acf37ac1838/research/PR-011-083) · [Content reference](https://azreborn.com/guides/content-reference)
 
 The earlier 0.7.4 extract and the historical zone "boss gear rarity" tables are superseded for the rules below.
+
+### Reborn 0.8.4
+
+Reborn 0.8.4 is release serial 1795979932 (2026-11-29 19:18:52 UTC). Its configuration changes only the set chances of four drop sources, each by exactly half again, and adds an empowerment threshold. Every other value in this document is unchanged in 0.8.4, read from the same tables: the card rarity weights and formula, the level term, the damage lines and jewelry growth, jewels, amulets, every source's drop chance, item count and rarity weights, the Campaign victory chests and Hunt bonus (`hunt_set_bonus` 0.25), the difficulty loot factors and the Torghast floor tables. [0.8.4 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/6664cf63451996ffadb19c16cc6b262a541e4925/research/PR-011-084)
+
+| Source | 0.8.3 set chance | 0.8.4 set chance |
+| --- | --- | --- |
+| Elite (after its 8% drop chance) | 0.4% | 0.6% |
+| Boss | 5% | 7.5% |
+| Final boss (2 items) | 12% | 18% |
+| Rift boss | 8% | 12% |
+| Torghast floor bosses, premium shares, shop chests | unchanged | unchanged |
+
+- `cards.toml` adds `min_gain = 0.01` to the amulet empowering card: it is dealt only while the next rank adds at least 1% of the amulet's numbers. The table's comment puts that at "a legendary to rank 30, a Common amulet to rank 13". The changelog wording ("from rank 3" for legendary amulets) does not match this comment. The rank curve is compiled, so neither reading is verified. SurvivorUI does not model which cards the server deals.
+- The Luck odds give a card's rarity when that card is dealt. Whether a given upgrade is available at all (an amulet past its threshold, Dragonslayer's Ring at the 100% critical cap, a cooldown line for a spell at its floor) is decided by the server first and is not part of the rarity probability.
 
 ## Luck and offer rarity
 

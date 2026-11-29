@@ -1,4 +1,4 @@
-# Reborn combat scheduling, caps and growth (0.8.3)
+# Reborn combat scheduling, caps and growth (0.8.3, with 0.8.4 changes)
 
 This note covers output efficiency (cooldowns, recast intervals, extra casts, durations, coverage and summons), the caps that bound offensive and growth stats, and experience gain. It complements the [damage model](damage-model.md) and the [loot and Luck note](reborn-loot-and-luck.md). It forecasts no DPS, health, healing, defence, gold or pickup.
 
@@ -111,6 +111,22 @@ Three things are kept apart: the character cooldown reduction cap (`AZSCAPS.cdr`
 **Offered lines.** Rank cards of cast spells carry a cooldown line in 53 of 144 offers above the floor (033–037) and in 0 of 60 at the floor (035 and 037, all at `cdr` 80), consistent with `Run::floored_spells`.
 
 **Confidence.** Documented: one final floor of 20% of base. Confirmed observation: the floor at `cdr` 80 only. Calibrated: below the floor the native interval is the product at 0.1 s, and the 0.8.3 reduction is a whole percent. Unknown: whether the floor binds below the cap (item 14).
+
+## Reborn 0.8.4 cooldown changes
+
+Reborn 0.8.4 (serial 1795979932) changes only permanent equipment. Everything above stays pinned to 0.8.3. [0.8.4 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/6664cf63451996ffadb19c16cc6b262a541e4925/research/PR-011-084)
+
+| Change | 0.8.3 → 0.8.4 configuration | Scope |
+| --- | --- | --- |
+| Equipment cap | `item_rules.gear_cooldown_cap = 40`, new | "The most cooldown reduction what a hero wears adds, items and set stat lines together (the run's overall cap of 80 still holds over all of it)." In-run jewelry, cards and talents are not worn equipment. |
+| Off-hand frill implicit | `frill` cooldown `per` 1.0 → 0.5 | Orbs and other off-hand frills |
+| Shoulder implicit | `item_slot.shoulders.implicit` cooldown `per` 1.0 → 0.5 | Shoulders |
+| Cooldown item affix | `item_affix.cooldown.per_unit` 0.4 → 0.8 | Rolled and forged affixes |
+
+- **Unchanged in configuration:** Demonic Knowledge's skill-local `haste_cap = 20`, every Warlock spell and talent, `min_cast_interval` and the summon play `floor`. The character caps (`AZSCAPS`: `cdr` 80, haste 60) and the 20% floor are compiled. The new comment restates the overall 80, and the live `AZSCAPS` line remains the runtime source. The 40 cap bounds only the equipment share that enters the sheet's `cdr`. It is not a character cap and must not be applied to the sheet.
+- **Order:** the comment places the 40 cap on the sum of worn items and set stat lines, then the 80 cap on the whole. Whether the equipment cap applies before or after an item's own rounding, and where account talents fall, is compiled and not stated.
+- **Forecast:** the cooldown forecast uses the native sheet `cdr` and `AZSCAPS.cdr`, and in-run jewelry adds on top. Neither changes, so nothing in the provider or the cards depends on the new cap.
+- **Floor evidence:** the cap's comment says that at 60, "a hero stacking it on Northrend gear began a run 3 card lines from the cooldown floor". With the sheet at 60 and the floor at 20% of base, three card lines (about 49% compounded) reach the floor only if the floor applies to the combined product below the 80 cap. The 0.8.4 changelog's stored-upgrade rule (no cooldown lines for "spells that have since reached their cooldown floor") is per spell, like `Run::floored_spells`. Both are publisher statements that strengthen the documented reading. Neither is an observation, so item 14 stays open.
 
 ## Warlock interactions
 

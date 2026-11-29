@@ -699,6 +699,30 @@ Learned({ Bond(8, "Current full snapshot"), { key = "searing_pain", spell = 5676
 Stats(200)
 assert(Preview(jewelHand, acquisition), "the reoffer and full snapshot confirm the spell is still unlearned")
 
+-- Reborn 0.8.4 replaces a stored upgrade's cards that it no longer deals (a
+-- cooldown line for a spell at its floor) when the hand opens, before any
+-- pick. The replacement is a new hand: no choice, no pending intent, and the
+-- forecast follows the cards shown.
+-- Earlier unapplied picks of this rank expire first (15 s), as in play.
+now = now + 16
+local choicesBefore = #progress.Live().choices
+local function StoredHand(lines)
+	AZS_CARDS = { kind = "spell", lvl = AZS_RUN.lvl, sl = 2, cards = { Skill("searing_pain", 5676, 7, 2, lines) } }
+	Emit("AZSCARDS")
+end
+StoredHand("c10:20:28")
+StoredHand("d34:149:234")
+assert(#progress.Live().choices == choicesBefore, "a replaced stored card is not a selection")
+assert(Preview(jewelHand, acquisition), "a replacement leaves no pending intent")
+Pick()
+assert(not Preview(jewelHand, acquisition), "a pick from the replacement is pending until native state")
+KnownRank(7)
+Stats(200)
+assert(Preview(jewelHand, acquisition), "the replacement's pick settles on the learned rank")
+local storedChoice = progress.Live().choices[choicesBefore + 1]
+assert(#progress.Live().choices == choicesBefore + 1 and storedChoice.key == "searing_pain" and storedChoice.rank == 7
+	and storedChoice.affixes[1].code == "d", "only the replacement card is recorded")
+
 Offer("spell", nextSpell)
 Pick()
 Offer("spell", newSpell)

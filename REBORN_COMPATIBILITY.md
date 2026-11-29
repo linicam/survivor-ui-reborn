@@ -20,6 +20,18 @@ The legacy Gear Analyzer and Equipment Simulator are suspended following the
 Reborn 0.8.0 random-loot overhaul. No client loads the legacy planner through
 the addon manifest. See the [historical equipment model](docs/REBORN_GEAR.md).
 
+### Reborn 0.8.4 native contract changes
+
+Reborn 0.8.4 is release serial 1795979932 (2026-11-29 19:18:52 UTC). The update host still serves every 0.8.3 object by its full hash, so all 56 changed Interface files and both executables were compared with their 0.8.3 versions; none was unavailable. Code was compared with comment lines ignored. The 37 changed `Data` packs were not compared. [Private 0.8.4 evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/6664cf63451996ffadb19c16cc6b262a541e4925/research/PR-011-084) · [PR #11 review](docs/reviews/PR-011.md)
+
+| Native change | SurvivorUI consequence |
+| --- | --- |
+| All seven `AzerothSurvivorsAPI` files, `!AzerothSurvivorsCompat` and `AzerothSurvivorsUI/Core/Conflicts.lua` change comments only. | None. Packet parsing, the combat text feed, HUD switches, anchors and the meter API are code-identical to 0.8.3. |
+| `Cards.lua`, `Run.lua`, `Lairs.lua`, `Meter.lua`, `Revive.lua` and `Spoils.lua` change comments only. | Card size, controls, run and Endless timers are unchanged. |
+| `Spells.lua` and `Inspect.lua` show a friend's spell tooltip in the inspect window from the new `AZSPEERTIP` line. `Bag.lua` counts used places from the server's `n=`. `Chests.lua`, `LootBags.lua`, `ProvingBuild.lua` and `Generated/Content.lua` change presentation and cosmetics. | None. SurvivorUI reads none of these. `AZS_GEN.cardLines`, `rarityColor`, races and the account tree are unchanged. |
+| Content: an equipment cooldown cap of 40, halved shoulder and off-hand implicit cooldown, doubled cooldown affixes, set chances × 1.5 on four sources, an amulet empowering threshold, rolling set damage over time on three set bonuses and Pyroblast 315. | Documentation only. See the [0.8.4 sections](docs/research/combat-scheduling.md#reborn-084-cooldown-changes) of the research notes. |
+| The launcher's install record (`.azs\installed.json`) keeps its `version` and `serial` fields. | The upload helper's installation evidence is unchanged. |
+
 ### Reborn 0.8.3 native contract changes
 
 Reborn 0.8.3 is release serial 1795892367. The 0.8.3 release manifest marks 175 files of the three native interface addons as changed, each with the hash of its earlier version. The update host still serves 72 of those earlier versions, and the table below compares them. Every change found matches the 0.8.3 changelog. The other 103 files, including every `AzerothSurvivorsAPI` file, could not be compared. The documented addon API is the reference for them. [Private release evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/cebdeab1c4363456370bcfe1ff6e0acf37ac1838/research/PR-011-083) · [PR #11 review](docs/reviews/PR-011.md)
