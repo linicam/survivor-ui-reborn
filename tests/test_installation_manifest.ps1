@@ -13,9 +13,9 @@ function Assert-Test($condition, $message) {
     if (-not $condition) { throw "ASSERT FAILED: $message" }
 }
 
-$wanted = @("Find-InstallationManifest", "Read-InstallationManifest", "Get-VersionCore", "Get-InstallationEvidence",
-    "Format-BuildSummary", "Process-DiagnosticSession", "ConvertTo-SortedValue", "New-EventChunks", "WriteExactText",
-    "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
+$wanted = @("Find-InstallationManifest", "Read-InstallationManifest", "Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence",
+    "Get-SegmentChain", "Format-ProvenanceSummary", "Process-DiagnosticSession", "ConvertTo-SortedValue", "New-EventChunks", "WriteExactText",
+    "Write-LocalExport", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
 foreach ($fn in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
     if ($wanted -contains $fn.Name) { . ([scriptblock]::Create($fn.Extent.Text)) }
 }
@@ -72,10 +72,13 @@ try {
     $same = Get-InstallationEvidence @{ gameBuild = "0.8.3"; startedAt = 1795915939 } $install
     Assert-Test ($same.association -eq "same_installation" -and $same.serial -eq 1795892367) "an installation unchanged since the start is the session's"
     Assert-Test ($same.provenance -eq "upload_time_manifest") "the installation keeps its provenance"
+    Assert-Test ($same.associationBasis -eq "runtime_handshake+manifest_mtime") "same_installation names its handshake and modification-time basis"
     $historical = Get-InstallationEvidence @{ startedAt = 1795100000 } $install
-    Assert-Test ($historical.association -eq "unverified") "a session older than the installation gets no serial association"
+    Assert-Test ($historical.association -eq "unverified" -and $historical.associationBasis -eq "none") "a session older than the installation gets no serial association"
+    $mtimeOnly = Get-InstallationEvidence @{ startedAt = 1795915939 } $install
+    Assert-Test ($mtimeOnly.association -eq "same_installation" -and $mtimeOnly.associationBasis -eq "manifest_mtime") "without a handshake the association is labelled as inferred from the modification time"
     $mismatch = Get-InstallationEvidence @{ gameBuild = "0.8.2"; startedAt = 1795915939 } $install
-    Assert-Test ($mismatch.association -eq "different_build") "a different handshake build is never associated"
+    Assert-Test ($mismatch.association -eq "different_build" -and $mismatch.associationBasis -eq "runtime_handshake") "a different handshake build is never associated"
     $updated = Get-InstallationEvidence @{ gameBuild = "v0.8.3"; startedAt = 1795800000 } $install
     Assert-Test ($updated.association -eq "version_match") "a later reinstall of the same version leaves the serial unattributed"
     $unknown = Get-InstallationEvidence @{ startedAt = 1795915939 } @{ status = "missing" }
@@ -111,7 +114,8 @@ try {
     Assert-Test ($metadata.gameBuild -eq "0.8.3" -and $metadata.gameProto -eq 1 -and $metadata.interfaceProto -eq 1) "the handshake build is exported"
     Assert-Test ($metadata.installation.association -eq "same_installation" -and $metadata.installation.serial -eq 1795892367) "the matching installation is exported with its serial"
     $summary = $script:remoteFiles["test/build-fixture/summary.md"]
-    Assert-Test ($summary -like "*Game build (server handshake): 0.8.3*" -and $summary -like "*serial 1795892367 (same_installation)*") "the summary shows both provenances"
+    Assert-Test ($summary -like "*Game build (runtime-reported, server handshake): 0.8.3*" -and $summary -like "*Installation manifest at upload: 0.8.3, serial 1795892367*") "the summary shows both provenances"
+    Assert-Test ($summary -like "*Installation association: same_installation (runtime-reported version matches; unchanged installation inferred from the manifest modification time)*") "the summary names the association's confidence"
     $null = Process-DiagnosticSession "historical-fixture" $false
     $old = $script:remoteFiles["test/historical-fixture/metadata.json"] | ConvertFrom-Json
     Assert-Test (-not $old.PSObject.Properties["gameBuild"] -and $old.installation.association -eq "unverified") "a historical session is not attributed to the current installation"

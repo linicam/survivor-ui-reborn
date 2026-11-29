@@ -52,6 +52,7 @@ jobs:
         run: |
           ./tests/test_installation_manifest.ps1
           ./tests/test_large_payload_chunking.ps1
+          ./tests/test_diagnostic_provenance.ps1
 
       - name: Replay fixtures
         run: |

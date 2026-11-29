@@ -27,12 +27,36 @@ on logout; a session left active by a crash or reload is marked
 Each session records the game's server build from the native `AZSHELLO`
 handshake (`gameBuild`, `gameProto`) and the interface protocol
 (`interfaceProto`). A session that starts before the handshake takes it when
-it arrives; a later, different build sets `gameBuildChanged`. Earlier
-sessions have no such fields.
+it arrives. `gameBuild` is the first observed build and `gameBuilds` lists
+every distinct build in arrival order. A later, different build sets
+`gameBuildChanged`, and every handshake is also a `native_hello` event.
+Sessions recorded before these fields existed have none of them, or only
+`gameBuild` and `gameBuildChanged`.
 
 Sessions live in the `SurvivorUIRebornDiagnostics` SavedVariables
 database, bounded by event count and approximate serialized size;
 low-priority events drop first and drops are counted per type.
+
+### Segments and retention
+
+A recording that reaches 90% of the 3,000-event or 2 MiB budget continues in
+a new segment. Segments share a `captureId` and carry their `segment` number,
+`seqBase` (the events recorded in earlier segments), `previous` (the earlier
+segment's ID) and `captureStartedAt`. A capture has at most ten segments.
+In the tenth segment, ordinary events stop at 90% of the budget, critical
+events (card, tooltip, boss, phase and native observations) at 95%, and
+terminal events (stop, run transition, revive, end and marks) can use the
+rest. Drops set `truncated` and are counted in `dropped`.
+
+The database keeps the ten newest sessions and segments together and
+discards the oldest first, counting discards in `droppedSessions`. The addon
+does not know which sessions were uploaded, so a long capture or a new
+recording can discard the first segments of an earlier capture, uploaded or
+not. Upload after each play session to keep complete captures. SavedVariables
+are written only on logout or reload. A segment left active by a crash or
+disconnect, if the client saved it, becomes `interrupted` at the next login;
+earlier segments of that capture stay `completed`. Events after the last
+save are lost.
 Owner identifiers are replaced with stable session-local pseudonyms
 (`player-1`, ...). Recording is off by default.
 Native card payloads, spell descriptions, and manual marks can contain
@@ -74,23 +98,80 @@ contents for an existing session ID are refused.
 New exports include per-event `dropped` counts in `metadata.json` when
 available. Existing complete uploads keep their original manifests.
 
-The helper also reads the launcher's `<game root>\.azs\installed.json`,
-where the game root is the folder holding the SavedVariables path's `WTF`
-folder, and exports it as
-`installation` with `provenance` `upload_time_manifest`. Its `association`
-is `same_installation` only when the manifest has not changed since the
-session started, `different_build` when the session's handshake names another
-version, `version_match` when the versions agree but the installation changed
-later, and `unverified` otherwise. Only `same_installation` ties the serial
-to the session. A missing, unreadable or malformed manifest is reported as
-such and the upload continues. The helper never writes the manifest.
+### Version provenance
+
+Exports keep three kinds of version evidence apart:
+
+| Evidence | Fields | Confidence |
+| --- | --- | --- |
+| Observed runtime build | `gameBuild` and `gameProto` for one build; `gameBuilds` and `gameBuildChanged` when the build changed | Runtime-reported by the game's handshake during the session |
+| Installation manifest | `installation` with `provenance` `upload_time_manifest`: `version`, `serial`, `manifestModifiedAt` | Read from disk when the helper runs, which can be after a game update |
+| Association | `installation.association` and `installation.associationBasis` | Derived. `manifest_mtime` means inferred from the manifest's modification time, which the launcher does not report and a copy or restore can change |
+
+When a session observed more than one build, metadata has no `gameBuild`:
+it lists `gameBuilds` (sessions recorded before that list fall back to their
+`native_hello` events) and sets `gameBuildChanged`, and the association is
+`multiple_builds`. No single build or serial is attributed to such a session.
+
+The helper reads the launcher's `<game root>\.azs\installed.json`, where the
+game root is the folder holding the SavedVariables path's `WTF` folder.
+`association` is:
+
+- `multiple_builds` when the handshake reported more than one build (basis `runtime_handshake`);
+- `different_build` when the handshake names another version (basis `runtime_handshake`);
+- `same_installation` when the manifest has not changed since the capture
+  started (basis `runtime_handshake+manifest_mtime`, or `manifest_mtime`
+  without a handshake build). A later segment is judged from
+  `captureStartedAt`, and an older segment without it is never
+  `same_installation`;
+- `version_match` when the versions agree but the installation changed later (basis `runtime_handshake`);
+- `unverified` otherwise (basis `none`).
+
+Only `same_installation` ties the serial to the session, and it remains an
+inference from the modification time. A missing, unreadable or malformed
+manifest is reported as such and the upload continues. The helper never
+writes the manifest. `summary.md` labels each line as runtime-reported, read
+from the manifest at upload, or inferred.
+
+### Re-uploads, repairs and local copies
+
 An uploaded session's metadata is never rewritten: a re-upload is checked
-by its events, and repairing a damaged remote copy keeps the uploaded
-metadata and summary when they still match the remote manifest. The local verification index fingerprints only the
-session's own metadata and events, so a game update does not send verified
-sessions back through a full remote check. The first run of a helper with
-this fingerprint checks each kept session against the remote once, without
+by its events. Repairing a damaged remote copy keeps the uploaded metadata
+and summary when the remote copy, or else the local export copy, still
+matches the remote manifest. When the original metadata cannot be
+recovered, the replacement records `installation.status`
+`original_unavailable` with `reason` `missing`, `corrupted` or `not_listed`,
+and the summary says so. The current installation is never written as the
+original attribution. The session's own fields still come from the recording.
+
+The local `export/<id>` folder mirrors the verified remote copy. A session
+verified remotely after a game update gets the remote files, not a
+regeneration with the current installation. A warm verification that finds
+the local copy missing or changed downloads the verified files. It then
+removes stray `events-*.json` files that replay would otherwise read. The
+local verification index fingerprints only the session's own metadata and
+events, so a game update or an in-game discard does not send verified
+sessions back through a full remote check. With an intact local copy a warm
+verification is one directory listing. The first run of a helper with this
+fingerprint checks each kept session against the remote once, without
 uploading it.
+
+### Segment chains
+
+A segment's metadata records `segmentChain` with `status`:
+
+- `first`;
+- `previous_retained` when the previous segment is in the same SavedVariables
+  file with continuous `seqBase`;
+- `previous_uploaded` when the game already discarded it but the remote
+  repository has its manifest;
+- `gap` with `reason` `previous_missing`, `offset_mismatch` or
+  `link_missing`. The summary and the console then report the capture as
+  incomplete.
+
+The status is recorded at the first upload and links only to the immediate
+predecessor; follow the links to check a whole capture. The console also
+reports `droppedSessions`.
 
 ## Replay
 

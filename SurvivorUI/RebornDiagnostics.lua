@@ -19,7 +19,7 @@ local CRITICAL = {
 	session_start = true, session_stop = true, run_transition = true,
 	rank_change = true, tooltip = true, curse_banner = true,
 	jewelry_update = true, error = true, mark = true,
-	boss_unit = true, guardian_lairs = true, card_offer = true, card_action = true,
+	boss_unit = true, boss_transition = true, guardian_lairs = true, card_offer = true, card_action = true,
 	analysis_pick_before = true, analysis_pick_result = true,
 	progression_choice = true,
 	damage_context = true, native_spell_tip = true, native_gear = true, native_armor = true,
@@ -49,13 +49,25 @@ end
 
 -- The server build from the native AZSHELLO handshake (Core.lua keeps it in
 -- AZS.ServerProto/ServerBuild). It describes the session's own server, unlike
--- the installation manifest the upload helper reads later.
+-- the installation manifest the upload helper reads later. gameBuild stays the
+-- first observation; gameBuilds lists every distinct build in arrival order.
 local function StampGameBuild(target)
 	if type(AZS) ~= "table" then return end
 	target.interfaceProto = tonumber(AZS.PROTO)
-	if AZS.ServerBuild ~= nil and target.gameBuild == nil then
-		target.gameBuild, target.gameProto = tostring(AZS.ServerBuild), tonumber(AZS.ServerProto)
+	if AZS.ServerBuild == nil then return end
+	local build = tostring(AZS.ServerBuild)
+	if target.gameBuild == nil then
+		target.gameBuild, target.gameProto = build, tonumber(AZS.ServerProto)
 	end
+	target.gameBuilds = target.gameBuilds or { target.gameBuild }
+	for i = 1, table.getn(target.gameBuilds) do
+		if target.gameBuilds[i] == build then return end
+	end
+	target.gameBuildChanged = true
+	-- Session metadata sits outside the event budget. Handshakes arrive once
+	-- per login, so eight builds is far beyond a real session; every
+	-- handshake is still recorded as a native_hello event.
+	if table.getn(target.gameBuilds) < 8 then table.insert(target.gameBuilds, build) end
 end
 
 local function DB()
@@ -141,10 +153,16 @@ local function ContinueSession()
 		segment = segment, seqBase = previous.seqBase + previous.seq, previous = previous.id,
 		schema = previous.schema, status = "active", addonVersion = previous.addonVersion, addonCommit = previous.addonCommit,
 		gameLanguage = previous.gameLanguage, class = previous.class, startedAt = previous.endedAt,
+		captureStartedAt = previous.captureStartedAt or previous.startedAt,
 		gameBuild = previous.gameBuild, gameProto = previous.gameProto, interfaceProto = previous.interfaceProto,
 		gameBuildChanged = previous.gameBuildChanged,
 		seq = 0, runs = {}, truncated = false, bytes = 0, dropped = {}, events = {},
 	}
+	-- Copied, not shared: a later build must not rewrite a sealed segment.
+	if previous.gameBuilds then
+		session.gameBuilds = {}
+		for i = 1, table.getn(previous.gameBuilds) do session.gameBuilds[i] = previous.gameBuilds[i] end
+	end
 	StoreSession(DB(), session)
 	return true
 end
@@ -743,9 +761,7 @@ if AZS and type(AZS.On) == "function" then
 	end)
 	AZS.On("AZSHELLO", function()
 		if not recording or not session then return end
-		local first = session.gameBuild
 		StampGameBuild(session)
-		if first ~= nil and first ~= tostring(AZS.ServerBuild) then session.gameBuildChanged = true end
 		ObserveNative("hello", tostring(AZS.ServerProto) .. "|" .. tostring(AZS.ServerBuild), "native_hello",
 			{ proto = AZS.ServerProto, build = AZS.ServerBuild, interfaceProto = AZS.PROTO })
 	end)

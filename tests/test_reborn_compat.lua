@@ -1167,5 +1167,80 @@ eq("long diagnostic: segment ends cleanly", lastSegment.status, "completed")
 eq("long diagnostic: segments keep the game build", lastSegment.gameBuild, "0.8.3")
 eq("long diagnostic: segments keep the interface protocol", lastSegment.interfaceProto, 1)
 
+-- One long capture: build changes across segments, a terminal event at a full
+-- segment, Campaign into Endless, the segment cap, eviction and an exit
+-- without stop.
+SurvivorUI_RebornRecordClear()
+local segs = SurvivorUIRebornDiagnostics
+local function fillUntilSegments(count)
+	local guard = 0
+	while (segs.sessions[segs.order[table.getn(segs.order)]].segment or 1) < count and guard < 40000 do
+		guard = guard + 1
+		SurvivorUI_RebornRecord("stress_sample", { order = guard })
+	end
+end
+AZS = { On = function() end, PROTO = 1, ServerProto = 1 }
+fakeTime = 2000
+local longCapture = SurvivorUI_RebornRecordStart()
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: a handshake without a build records none", segs.sessions[longCapture].gameBuild, nil)
+AZS.ServerBuild = "0.8.3"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: the first build is listed", segs.sessions[longCapture].gameBuilds and segs.sessions[longCapture].gameBuilds[1], "0.8.3")
+AZS.ServerBuild = nil
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: a later handshake without a build is not a change", segs.sessions[longCapture].gameBuildChanged, nil)
+AZS.ServerBuild = "0.8.3"
+fakeTime = 2100
+fillUntilSegments(2)
+local firstPart, secondPart = segs.sessions[segs.order[1]], segs.sessions[segs.order[2]]
+eq("segment start: a later part keeps the capture start", secondPart.captureStartedAt, 2000)
+eq("segment start: a later part starts when the previous one sealed", secondPart.startedAt, 2100)
+AZS.ServerBuild = "0.8.4"
+nativeDiagnosticHandlers.AZSHELLO()
+AZS.ServerBuild = "0.8.3"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: the first observation stays", secondPart.gameBuild, "0.8.3")
+eq("build list: the later build is kept", secondPart.gameBuilds and secondPart.gameBuilds[2], "0.8.4")
+eq("build list: a returning build is listed once", secondPart.gameBuilds and table.getn(secondPart.gameBuilds), 2)
+eq("build list: the change is flagged", secondPart.gameBuildChanged, true)
+eq("build list: a sealed part keeps only its own build", firstPart.gameBuilds and table.getn(firstPart.gameBuilds), 1)
+eq("build list: a sealed part is not flagged by a later build", firstPart.gameBuildChanged, nil)
+while table.getn(secondPart.events) < 3000 do SurvivorUI_RebornRecord("mark", { text = "terminal reserve" }) end
+SurvivorUI_RebornRecord("native_end", { result = "victory", endless = 0 })
+local thirdPart = segs.sessions[segs.order[3]]
+eq("full segment: a terminal event opens the next part", thirdPart and thirdPart.events[1].type, "native_end")
+eq("full segment: the next part continues the offsets", thirdPart and thirdPart.seqBase, firstPart.seq + 3000)
+eq("full segment: the sealed part is complete, not truncated", secondPart.status, "completed")
+SurvivorUI_RebornRecord("damage_context", { event = "run", run = "azs:r12345678", endless = 1, phase = "playing" })
+eq("Campaign to Endless: the Endless run follows the end in one capture", thirdPart.events[2].data.endless, 1)
+eq("Campaign to Endless: the capture identity is shared", thirdPart.captureId, longCapture)
+fillUntilSegments(10)
+local finalPart = segs.sessions[segs.order[10]]
+eq("segment cap: ten parts are stored", finalPart.segment, 10)
+while not finalPart.dropped.stress_sample do SurvivorUI_RebornRecord("stress_sample", { order = 0 }) end
+SurvivorUI_RebornRecord("boss_transition", { nextBoss = { mode = "endless", state = "arrived", number = 7 } })
+eq("segment cap: a boss phase transition survives low-priority drops", finalPart.events[table.getn(finalPart.events)].type, "boss_transition")
+while not finalPart.dropped.card_offer do SurvivorUI_RebornRecord("card_offer", { hand = {} }) end
+SurvivorUI_RebornRecord("native_end", { result = "defeat", endless = 1 })
+eq("segment cap: the terminal result survives critical drops", finalPart.events[table.getn(finalPart.events)].type, "native_end")
+eq("segment cap: no eleventh part is created", table.getn(segs.order), 10)
+SurvivorUI_RebornRecordStop()
+eq("segment cap: the final part ends truncated", finalPart.status, "truncated")
+eq("segment cap: the stop survives in the reserve", finalPart.events[table.getn(finalPart.events)].type, "session_stop")
+local nextCapture = SurvivorUI_RebornRecordStart()
+eq("eviction: a new capture discards the oldest part", segs.sessions[longCapture], nil)
+eq("eviction: the discard is counted", segs.droppedSessions, 1)
+eq("eviction: the next part still names the discarded predecessor", segs.sessions[secondPart.id].previous, longCapture)
+fillUntilSegments(3)
+eq("eviction: older parts give way to the recording capture", segs.sessions[secondPart.id], nil)
+check("eviction: the new capture's first part is retained while it records", segs.sessions[nextCapture] ~= nil)
+local activePart = segs.sessions[segs.order[table.getn(segs.order)]]
+dofile("SurvivorUI/RebornDiagnostics.lua")
+SurvivorUI_RebornRecordInitialize()
+eq("exit without stop: the active part is interrupted", activePart.status, "interrupted")
+eq("exit without stop: sealed parts stay complete", segs.sessions[nextCapture].status, "completed")
+eq("exit without stop: no new session starts without auto", segs.order[table.getn(segs.order)], activePart.id)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

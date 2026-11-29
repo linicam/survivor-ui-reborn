@@ -15,7 +15,7 @@ function Assert-Test($condition, $message) {
 
 $wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
 $wanted += "SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics"
-$wanted += "Get-VersionCore", "Get-InstallationEvidence", "Format-BuildSummary"
+$wanted += "Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence", "Get-SegmentChain", "Format-ProvenanceSummary", "Write-LocalExport"
 $functions = $ast.FindAll({
     param($node)
     $node -is [System.Management.Automation.Language.FunctionDefinitionAst]

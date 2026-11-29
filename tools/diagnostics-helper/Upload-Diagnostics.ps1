@@ -248,10 +248,26 @@ function Get-VersionCore($text) {
     return $null
 }
 
-# Associates the upload-time installation with a session only on evidence:
-# same_installation when the manifest has not changed since the session
-# started; version_match when the handshake build names the same version
-# but the manifest changed later (the serial is then not attributed).
+# Every distinct runtime-reported build in arrival order: the recorder's list,
+# its first observation, then handshake events, which are the only record in
+# sessions captured before the list existed.
+function Get-ObservedBuilds($session) {
+    $builds = New-Object System.Collections.ArrayList
+    $candidates = @($session.gameBuilds) + @($session.gameBuild)
+    foreach ($event in @($session.events)) {
+        if ($event.type -eq "native_hello" -and $event.data) { $candidates += ,$event.data.build }
+    }
+    foreach ($build in $candidates) {
+        if ($null -ne $build -and -not $builds.Contains([string]$build)) { [void]$builds.Add([string]$build) }
+    }
+    return ,$builds.ToArray()
+}
+
+# Associates the upload-time installation with a session only on evidence.
+# multiple_builds and different_build rest on the runtime handshake and never
+# attribute the serial. same_installation is inferred from the manifest's
+# modification time, which is indirect: the launcher does not report it.
+# version_match leaves the serial unattributed.
 function Get-InstallationEvidence($session, $installation) {
     if ($null -eq $installation) { return $null }
     if ($installation.status -ne "read") { return [ordered]@{ provenance = "upload_time_manifest"; status = $installation.status } }
@@ -259,20 +275,48 @@ function Get-InstallationEvidence($session, $installation) {
         provenance = "upload_time_manifest"; status = "read"
         version = $installation.version; serial = $installation.serial; manifestModifiedAt = $installation.modifiedAt
     }
-    $sessionVersion = Get-VersionCore $session.gameBuild
+    $builds = Get-ObservedBuilds $session
+    $sessionVersion = if ($builds.Count -gt 0) { Get-VersionCore $builds[0] }
     $installedVersion = Get-VersionCore $installation.version
+    # A later segment starts when its predecessor seals, long after the game
+    # started; without the capture start the unchanged-manifest test is unsafe.
+    $start = if ($null -ne $session.captureStartedAt) { $session.captureStartedAt } elseif (-not ($session.segment -gt 1)) { $session.startedAt }
     $started = 0.0
-    $hasStart = $null -ne $session.startedAt -and [double]::TryParse([string]$session.startedAt, [ref]$started)
-    if ($sessionVersion -and $sessionVersion -ne $installedVersion) {
-        $evidence.association = "different_build"
+    $hasStart = $null -ne $start -and [double]::TryParse([string]$start, [ref]$started)
+    if ($builds.Count -gt 1 -or $session.gameBuildChanged) {
+        $evidence.association = "multiple_builds"; $evidence.associationBasis = "runtime_handshake"
+    } elseif ($sessionVersion -and $sessionVersion -ne $installedVersion) {
+        $evidence.association = "different_build"; $evidence.associationBasis = "runtime_handshake"
     } elseif ($hasStart -and $installation.modifiedAt -le $started) {
         $evidence.association = "same_installation"
+        $evidence.associationBasis = if ($sessionVersion) { "runtime_handshake+manifest_mtime" } else { "manifest_mtime" }
     } elseif ($sessionVersion) {
-        $evidence.association = "version_match"
+        $evidence.association = "version_match"; $evidence.associationBasis = "runtime_handshake"
     } else {
-        $evidence.association = "unverified"
+        $evidence.association = "unverified"; $evidence.associationBasis = "none"
     }
     return $evidence
+}
+
+# Links a segment to its predecessor from the local SavedVariables first; the
+# remote copy is asked only when in-game retention already discarded that part.
+function Get-SegmentChain($session) {
+    if (-not $session.captureId) { return $null }
+    $chain = [ordered]@{ captureId = $session.captureId; segment = $session.segment; previousSegment = $session.previous; status = "first" }
+    if ($session.segment -eq 1 -and -not $session.previous) { return $chain }
+    $prior = if ($session.previous) { $db.sessions[[string]$session.previous] }
+    if (-not $session.previous -or $null -eq $session.seqBase -or -not ($session.segment -gt 1)) {
+        $chain.status = "gap"; $chain.reason = "link_missing"
+    } elseif ($prior) {
+        if ([long]$prior.seqBase + [long]$prior.seq -eq [long]$session.seqBase) { $chain.status = "previous_retained" }
+        else { $chain.status = "gap"; $chain.reason = "offset_mismatch" }
+    } elseif ($script:VerifiedIndex.ContainsKey([string]$session.previous) -or
+        $null -ne (GetRemoteText "$BaseDir/$($session.previous)/manifest.json")) {
+        $chain.status = "previous_uploaded"
+    } else {
+        $chain.status = "gap"; $chain.reason = "previous_missing"
+    }
+    return $chain
 }
 
 # ---------- GitHub upload ----------
@@ -386,6 +430,15 @@ function Test-VerifiedDirectory($base, $expected) {
 function WriteExactText($path, $contentText) {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($path, $contentText, $utf8NoBom)
+}
+# Replay reads every events-*.json in the folder, so chunks left by an
+# earlier export with other boundaries must not survive next to these.
+function Write-LocalExport($exportDir, $texts) {
+    New-Item -ItemType Directory -Force -Path $exportDir | Out-Null
+    foreach ($stale in @(Get-ChildItem -LiteralPath $exportDir -Filter "events-*.json" -File)) {
+        if (-not $texts.Contains($stale.Name)) { Remove-Item -LiteralPath $stale.FullName -Force }
+    }
+    foreach ($name in $texts.Keys) { WriteExactText (Join-Path $exportDir $name) $texts[$name] }
 }
 function GetRemoteText($path) {
     $res = GhApi "GET" "repos/$Repo/contents/$path"
@@ -508,7 +561,7 @@ SurvivorUIRebornDiagnostics = {
     @{ SavedVariablesPath = $svPath } | ConvertTo-Json | Set-Content -Path $ConfigPath -Encoding UTF8
     $script:Installation = Read-InstallationManifest (Find-InstallationManifest $svPath)
     if ($script:Installation.status -eq "read") {
-        Write-Host "Installation: $($script:Installation.version), serial $($script:Installation.serial)"
+        Write-Host "Installation manifest (read now, not reported by the game): $($script:Installation.version), serial $($script:Installation.serial)"
     } else {
         Write-Host "Installation manifest $($script:Installation.status); continuing without an installation serial."
     }
@@ -519,6 +572,7 @@ $parseTimer = [Diagnostics.Stopwatch]::StartNew()
 $db = ParseDiagnostics $text
 Write-Host "Parsed SavedVariables in $($parseTimer.ElapsedMilliseconds) ms"
 if (-not $db.sessions -or -not $db.order -or $db.order.Count -eq 0) { Fail "No diagnostic sessions found. In game, run /sui reborn record start, play, then /sui reborn record stop." }
+if ($db.droppedSessions) { Write-Host "In-game retention has discarded $($db.droppedSessions) older sessions or segments in total (ten are kept); discarded parts are not in this file." }
 
 $eligible = @()
 foreach ($id in $db.order) {
@@ -576,16 +630,38 @@ if ($SelfTest) {
     AssertSelfTest ($bigParsed.Count -eq 200) "all synthetic events must survive chunking"
 }
 
-function Format-BuildSummary($session, $installation) {
+function Format-ProvenanceSummary($meta) {
     $lines = ""
-    if ($null -ne $session.gameBuild) {
-        $changed = if ($session.gameBuildChanged) { " (changed during the session)" } else { "" }
-        $lines += "- Game build (server handshake): $($session.gameBuild)$changed`n"
+    if ($meta.gameBuildChanged) {
+        $lines += "- Game builds (runtime-reported, server handshake): $(@($meta.gameBuilds) -join ', '); the build changed during the session, so no single build applies`n"
+    } elseif ($null -ne $meta.gameBuild) {
+        $lines += "- Game build (runtime-reported, server handshake): $($meta.gameBuild)`n"
     }
+    $installation = $meta.installation
     if ($installation -and $installation.status -eq "read") {
-        $lines += "- Installation at upload: $($installation.version), serial $($installation.serial) ($($installation.association))`n"
+        $basis = switch ($installation.associationBasis) {
+            "runtime_handshake" { "runtime-reported build compared with the manifest version" }
+            "manifest_mtime" { "inferred from the manifest modification time; no runtime build" }
+            "runtime_handshake+manifest_mtime" { "runtime-reported version matches; unchanged installation inferred from the manifest modification time" }
+            "none" { "no evidence ties the installation to this session" }
+            default { "basis not recorded by the helper that first uploaded this session" }
+        }
+        $lines += "- Installation manifest at upload: $($installation.version), serial $($installation.serial)`n"
+        $lines += "- Installation association: $($installation.association) ($basis)`n"
+    } elseif ($installation -and $installation.status -eq "original_unavailable") {
+        $lines += "- Installation at original upload: unavailable (original metadata $($installation.reason)); not re-derived from the current installation`n"
     } elseif ($installation) {
-        $lines += "- Installation at upload: $($installation.status)`n"
+        $lines += "- Installation manifest at upload: $($installation.status)`n"
+    }
+    $chain = $meta.segmentChain
+    if ($chain) {
+        $part = "- Segment $($chain.segment) of capture $($chain.captureId)"
+        $lines += switch ($chain.status) {
+            "first" { "$part (first part)`n" }
+            "previous_retained" { "$part; previous part $($chain.previousSegment) retained with continuous offsets`n" }
+            "previous_uploaded" { "$part; previous part $($chain.previousSegment) no longer retained in game, already uploaded`n" }
+            default { "$part; GAP ($($chain.reason)) before this part: the capture is incomplete`n" }
+        }
     }
     return $lines
 }
@@ -598,9 +674,7 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     $runs = @($events | ForEach-Object { $_.run } | Where-Object { $_ } | Select-Object -Unique).Count
 
     $exportDir = Join-Path $ScriptDir ("export\" + $sessionId)
-    New-Item -ItemType Directory -Force -Path $exportDir | Out-Null
 
-    $files = [ordered]@{}
     $exportStatus = $session.status
     if ($recoveredActive) { $exportStatus = "recovered" }
     $meta = [ordered]@{
@@ -614,10 +688,13 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($session.dropped -is [System.Collections.IDictionary] -and $session.dropped.Count -gt 0) {
         $meta.dropped = ConvertTo-SortedValue $session.dropped
     }
-    if ($null -ne $session.gameBuild) {
-        $meta.gameBuild = $session.gameBuild
+    $builds = Get-ObservedBuilds $session
+    if ($builds.Count -eq 1 -and -not $session.gameBuildChanged) {
+        $meta.gameBuild = $builds[0]
         $meta.gameProto = $session.gameProto
-        if ($session.gameBuildChanged) { $meta.gameBuildChanged = $true }
+    } elseif ($builds.Count -gt 0 -or $session.gameBuildChanged) {
+        $meta.gameBuilds = $builds
+        $meta.gameBuildChanged = $true
     }
     if ($null -ne $session.interfaceProto) { $meta.interfaceProto = $session.interfaceProto }
     if ($session.captureId) {
@@ -625,50 +702,55 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
         $meta.segment = $session.segment
         $meta.seqBase = $session.seqBase
         $meta.previousSegment = $session.previous
+        if ($null -ne $session.captureStartedAt) { $meta.captureStartedAt = $session.captureStartedAt }
     }
     $sessionMeta = $meta | ConvertTo-Json -Depth 10 -Compress
-    $installation = Get-InstallationEvidence $session $script:Installation
-    if ($installation) { $meta.installation = $installation }
-    $files["metadata.json"] = $meta | ConvertTo-Json -Depth 10 -Compress
     $chunks = New-EventChunks $events 524288
-    for ($i = 0; $i -lt $chunks.Count; $i++) {
-        $files[("events-{0:D3}.json" -f ($i + 1))] = $chunks[$i]
-    }
-    $summary = "# Diagnostic session $sessionId`n`n- Status: $exportStatus`n- Original status: $($session.status)`n- Recovered active session: $([bool]$recoveredActive)`n- Addon commit: $($session.addonCommit)`n$(Format-BuildSummary $session $installation)- Events: $($events.Count)`n- Runs: $runs`n- Truncated: $($session.truncated)`n"
-    $files["summary.md"] = $summary
-
-    $manifest = [ordered]@{ sessionId = $sessionId; files = [ordered]@{} }
-    foreach ($name in $files.Keys) {
-        $manifest.files[$name] = Sha256Hex $files[$name]
-    }
-    $files["manifest.json"] = $manifest | ConvertTo-Json -Depth 10 -Compress
-    # The session's own content, without the upload-time installation: a
-    # game update must not send every verified session back to a full check.
+    # The session's own content, without upload-time installation or retention
+    # state: a game update or an in-game eviction must not send every verified
+    # session back to a full check.
     $fingerprint = Sha256Hex ($sessionMeta + "`n" + ($chunks -join "`n"))
 
     $base = "$BaseDir/$sessionId"
     $result = [pscustomobject]@{
         SessionId = $sessionId; Status = "uploaded"; StartedAt = $session.startedAt
-        EventCount = $events.Count; RunCount = $runs; AddonCommit = $session.addonCommit; Path = $base
+        EventCount = $events.Count; RunCount = $runs; AddonCommit = $session.addonCommit; Path = $base; Chain = $null
     }
     Write-Host "$sessionId prepared and hashed in $($prepareTimer.ElapsedMilliseconds) ms; checking GitHub..."
     $known = $script:VerifiedIndex[$sessionId]
     if (-not $SelfTest -and $known -and $known.fingerprint -eq $fingerprint -and (Test-VerifiedDirectory $base $known)) {
-        foreach ($name in $files.Keys) {
-            $exportPath = Join-Path $exportDir $name
-            if (-not (Test-Path -LiteralPath $exportPath -PathType Leaf)) { WriteExactText $exportPath $files[$name] }
+        # The local export mirrors the verified remote copy. Regenerating it
+        # here would pair the original upload with the current installation.
+        $expected = @{ "manifest.json" = $known.manifest }
+        foreach ($file in $known.files.PSObject.Properties) { $expected[$file.Name] = $file.Value }
+        $coherent = @(Get-ChildItem -LiteralPath $exportDir -Filter "events-*.json" -File -ErrorAction SilentlyContinue |
+            Where-Object { -not $expected.ContainsKey($_.Name) }).Count -eq 0
+        foreach ($name in $expected.Keys) {
+            if (-not $coherent) { break }
+            $path = Join-Path $exportDir $name
+            $coherent = (Test-Path -LiteralPath $path -PathType Leaf) -and (GitBlobId ([IO.File]::ReadAllText($path))) -eq $expected[$name]
+        }
+        if (-not $coherent) {
+            $texts = @{}
+            foreach ($name in $expected.Keys) {
+                $texts[$name] = GetRemoteText "$base/$name"
+                if ($null -eq $texts[$name] -or (GitBlobId $texts[$name]) -ne $expected[$name]) {
+                    throw "Remote copy of $base/$name changed during verification. Run the script again."
+                }
+            }
+            Write-LocalExport $exportDir $texts
         }
         $result.Status = "verified"
         return $result
     }
-    foreach ($name in $files.Keys) { WriteExactText (Join-Path $exportDir $name) $files[$name] }
 
+    $remoteManifest = $null
     $remoteManifestText = GetRemoteText "$base/manifest.json"
     if ($null -ne $remoteManifestText) {
         $remoteManifest = $remoteManifestText | ConvertFrom-Json
         $remoteComplete = $true
         $remoteEvents = @()
-        $verifiedBlobs = @{}
+        $remoteTexts = [ordered]@{}
         foreach ($name in @($remoteManifest.files.PSObject.Properties.Name | Sort-Object)) {
             $remoteText = GetRemoteText "$base/$name"
             if ($null -eq $remoteText -or (Sha256Hex $remoteText) -ne $remoteManifest.files.$name) {
@@ -679,7 +761,7 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
                 $decoded = ConvertFrom-Json -InputObject $remoteText
                 $remoteEvents += @($decoded)
             }
-            $verifiedBlobs[$name] = GitBlobId $remoteText
+            $remoteTexts[$name] = $remoteText
         }
         if ($remoteComplete) {
             for ($i = 0; $i -lt $remoteEvents.Count; $i++) {
@@ -692,6 +774,10 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
             if ($remoteCanonical -ne $localCanonical) {
                 throw "Session $sessionId already exists remotely with different contents. Refusing to overwrite; investigate the collision."
             }
+            $verifiedBlobs = @{}
+            foreach ($name in $remoteTexts.Keys) { $verifiedBlobs[$name] = GitBlobId $remoteTexts[$name] }
+            $remoteTexts["manifest.json"] = $remoteManifestText
+            Write-LocalExport $exportDir $remoteTexts
             $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
                 fingerprint = $fingerprint; manifest = (GitBlobId $remoteManifestText); files = [pscustomobject]$verifiedBlobs
             }
@@ -699,28 +785,54 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
             return $result
         }
         $result.Status = "recovered"
-        # A repair keeps the metadata and summary the session was first
-        # uploaded with, so a later installation never replaces its attribution.
-        $kept = $false
+    }
+
+    $result.Chain = Get-SegmentChain $session
+    if ($result.Chain) { $meta.segmentChain = $result.Chain }
+    $installation = Get-InstallationEvidence $session $script:Installation
+    if ($installation) { $meta.installation = $installation }
+    # A repair keeps the metadata and summary the session was first uploaded
+    # with: the remote copy, else the local export copy, when either still
+    # matches the remote manifest. Lost original metadata is marked
+    # unavailable instead of being replaced by the current installation.
+    $kept = @{}
+    if ($remoteManifest) {
+        $lostReason = "not_listed"
         foreach ($name in @("metadata.json", "summary.md")) {
             $expected = $remoteManifest.files.$name
             if (-not $expected) { continue }
-            $remoteText = GetRemoteText "$base/$name"
-            if ($null -ne $remoteText -and (Sha256Hex $remoteText) -eq $expected) {
-                $files[$name] = $remoteText
-                WriteExactText (Join-Path $exportDir $name) $remoteText
-                $kept = $true
+            $candidate = GetRemoteText "$base/$name"
+            if ($name -eq "metadata.json") { $lostReason = if ($null -eq $candidate) { "missing" } else { "corrupted" } }
+            $localPath = Join-Path $exportDir $name
+            if (($null -eq $candidate -or (Sha256Hex $candidate) -ne $expected) -and (Test-Path -LiteralPath $localPath -PathType Leaf)) {
+                $candidate = [IO.File]::ReadAllText($localPath)
             }
+            if ($null -ne $candidate -and (Sha256Hex $candidate) -eq $expected) { $kept[$name] = $candidate }
         }
-        if ($kept) {
-            $manifest.files = [ordered]@{}
-            foreach ($name in @($files.Keys)) {
-                if ($name -ne "manifest.json") { $manifest.files[$name] = Sha256Hex $files[$name] }
-            }
-            $files["manifest.json"] = $manifest | ConvertTo-Json -Depth 10 -Compress
-            WriteExactText (Join-Path $exportDir "manifest.json") $files["manifest.json"]
+        if (-not $kept.ContainsKey("metadata.json")) {
+            $meta.installation = [ordered]@{ provenance = "upload_time_manifest"; status = "original_unavailable"; reason = $lostReason }
         }
     }
+    $summaryMeta = $meta
+    $files = [ordered]@{}
+    if ($kept.ContainsKey("metadata.json")) {
+        $files["metadata.json"] = $kept["metadata.json"]
+        $summaryMeta = $kept["metadata.json"] | ConvertFrom-Json
+    } else {
+        $files["metadata.json"] = $meta | ConvertTo-Json -Depth 10 -Compress
+    }
+    for ($i = 0; $i -lt $chunks.Count; $i++) {
+        $files[("events-{0:D3}.json" -f ($i + 1))] = $chunks[$i]
+    }
+    $files["summary.md"] = if ($kept.ContainsKey("summary.md")) { $kept["summary.md"] } else {
+        "# Diagnostic session $sessionId`n`n- Status: $exportStatus`n- Original status: $($session.status)`n- Recovered active session: $([bool]$recoveredActive)`n- Addon commit: $($session.addonCommit)`n$(Format-ProvenanceSummary $summaryMeta)- Events: $($events.Count)`n- Runs: $runs`n- Truncated: $($session.truncated)`n"
+    }
+    $manifest = [ordered]@{ sessionId = $sessionId; files = [ordered]@{} }
+    foreach ($name in $files.Keys) {
+        $manifest.files[$name] = Sha256Hex $files[$name]
+    }
+    $files["manifest.json"] = $manifest | ConvertTo-Json -Depth 10 -Compress
+    Write-LocalExport $exportDir $files
 
     foreach ($name in $files.Keys) {
         if ($name -ne "manifest.json") { PutFile "$base/$name" $files[$name] "diagnostics: $sessionId $name" }
@@ -773,6 +885,9 @@ foreach ($entry in $eligible) {
         }
         $verified += ,$r
         Write-Host "$($r.Status): $($r.SessionId) ($($r.EventCount) events, $($r.RunCount) runs)"
+        if ($r.Chain -and $r.Chain.status -eq "gap") {
+            Write-Host "warning: $($r.SessionId) follows a missing part of capture $($r.Chain.captureId) ($($r.Chain.reason)); the capture is incomplete." -ForegroundColor Yellow
+        }
     } catch {
         $failed += ,$entry.Id
         Write-Host "failed: $($entry.Id): $($_.Exception.Message)" -ForegroundColor Red
