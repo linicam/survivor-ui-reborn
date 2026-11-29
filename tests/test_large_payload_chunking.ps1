@@ -93,6 +93,114 @@ Assert-Test ($calibrationEvents[2].data.previous.luck -eq $false -and $calibrati
 $calibrationJson = (New-EventChunks $calibrationEvents 524288) -join ""
 Assert-Test ($calibrationJson.Contains('"skills":["686,0,6,621,101,106,1,103,0,2","melee,1,1,880,880,880,0,0,0,1"]')) "compact rows export as a JSON string array"
 
+# Research events as the client writes them: window completeness, per-source
+# series with blow times and per-target ticks, batched sample rows and edges.
+$research = @'
+SurvivorUIRebornDiagnostics = {
+	["sessions"] = {
+		["research"] = {
+			["events"] = {
+				{
+					["type"] = "combat_window",
+					["data"] = {
+						["status"] = "partial",
+						["reasons"] = {
+							"gap", -- [1]
+						},
+						["loss"] = {
+							["lost"] = 388,
+							["gaps"] = {
+								"1.95,2.4,388", -- [1]
+							},
+						},
+						["before"] = {
+							["from"] = 632.25,
+							["series"] = {
+								"1,melee,0,24,12036,0,0,500,502,,,3,8,3,501 502 500", -- [1]
+							},
+							["times"] = {
+								"1,melee,0:-7.98/3 -6.98/3 -5.98/3", -- [1]
+							},
+							["ticks"] = {
+								"0,172,1,2:-7.69 -6.69", -- [1]
+							},
+						},
+						["counters"] = {
+							["lost"] = 388,
+							["fast"] = 41,
+						},
+					},
+					["seq"] = 1,
+				}, -- [1]
+				{
+					["type"] = "spell_cd",
+					["data"] = {
+						["format"] = "key,edge,cd,cdmax,at,prev,t,runTime,phase,cast",
+						["rows"] = {
+							"drain_life,cast,3,3.2,120.5,119.5,120.5,640.3,playing,120.3", -- [1]
+						},
+						["dropped"] = {
+							["spacing"] = 1,
+						},
+					},
+					["seq"] = 2,
+				}, -- [2]
+				{
+					["type"] = "aura_log",
+					["data"] = {
+						["rows"] = {
+							"applied,47193,0,1m,130.25,650.25,playing", -- [1]
+						},
+					},
+					["seq"] = 3,
+				}, -- [3]
+				{
+					["type"] = "damage_context",
+					["data"] = {
+						["event"] = "buffs",
+						["buffs"] = "5:472411:1",
+						["edges"] = {
+							{
+								["edge"] = "start",
+								["spell"] = 47241,
+								["left"] = 12,
+							}, -- [1]
+						},
+						["runTime"] = 361.5,
+					},
+					["seq"] = 4,
+				}, -- [4]
+				{
+					["type"] = "abilities_update",
+					["data"] = {
+						["cooldowns"] = {
+							["changes"] = {
+								"metamorphosis,18.9,16.4,16.4,19:offer", -- [1]
+							},
+							["buffs"] = "",
+						},
+					},
+					["seq"] = 5,
+				}, -- [5]
+			},
+		},
+	},
+}
+'@
+$parsed = ParseDiagnostics $research
+$researchEvents = @($parsed.sessions["research"].events)
+Assert-Test ($researchEvents[0].data.reasons.Count -eq 1 -and $researchEvents[0].data.reasons[0] -eq "gap") "a single completeness reason stays a list"
+Assert-Test ($researchEvents[0].data.loss.gaps[0] -eq "1.95,2.4,388" -and $researchEvents[0].data.loss.lost -eq 388) "gap ranges and lost counts survive"
+Assert-Test ($researchEvents[0].data.before.times[0] -eq "1,melee,0:-7.98/3 -6.98/3 -5.98/3") "blow time series stay strings"
+Assert-Test ($researchEvents[0].data.before.series[0] -eq "1,melee,0,24,12036,0,0,500,502,,,3,8,3,501 502 500") "empty critical fields stay in the row"
+Assert-Test ($researchEvents[1].data.rows[0].StartsWith("drain_life,cast,") -and $researchEvents[1].data.dropped.spacing -eq 1) "sample rows and drop reasons survive"
+Assert-Test ($researchEvents[2].data.rows[0] -eq "applied,47193,0,1m,130.25,650.25,playing") "aura rows keep pseudonyms"
+Assert-Test ($researchEvents[3].data.edges[0].left -eq 12 -and $researchEvents[3].data.buffs -eq "5:472411:1") "merged buff edges keep the replay signature"
+Assert-Test ($researchEvents[4].data.cooldowns.buffs -eq "" -and $researchEvents[4].data.cooldowns.changes[0].EndsWith(":offer")) "cooldown changes keep empty strings"
+$researchJson = (New-EventChunks $researchEvents 524288) -join ""
+Assert-Test ($researchJson.Contains('"times":["1,melee,0:-7.98/3 -6.98/3 -5.98/3"]')) "time series export as a JSON string array"
+Assert-Test ($researchJson.Contains('"reasons":["gap"]')) "reasons export as a JSON array"
+
 $payload = "x" * 12000
 $events = @()
 for ($i = 1; $i -le 200; $i++) {
