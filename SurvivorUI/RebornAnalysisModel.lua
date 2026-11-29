@@ -10,6 +10,30 @@ function Model.Number(value)
 	if number and number > -math.huge and number < math.huge then return number end
 end
 
+local chineseUnits = { { 1e20, "垓" }, { 1e16, "京" }, { 1e12, "万亿" }, { 1e8, "亿" }, { 1e4, "万" } }
+local englishUnits = { { 1e21, "Sx" }, { 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+function Model.FormatNumber(value, language, compact, decimals)
+	local number = Model.Number(value)
+	if not number then return "—" end
+	decimals = decimals or 2
+	local suffix = ""
+	if compact then
+		if math.abs(number) >= 1e24 then
+			local mantissa, exponent = string.match(string.format("%.2e", number), "^(.-)e%+?(%d+)$")
+			return (string.gsub(mantissa, "%.?0+$", "")).."e"..exponent
+		end
+		for _, unit in ipairs(language == "zh" and chineseUnits or englishUnits) do
+			if math.abs(number) >= unit[1] then
+				number, suffix = number / unit[1], unit[2]
+				break
+			end
+		end
+	end
+	local formatted = string.format("%."..decimals.."f", number)
+	if decimals > 0 then formatted = string.gsub(string.gsub(formatted, "0+$", ""), "%.$", "") end
+	return formatted..suffix
+end
+
 -- Sheet and offer inputs here are whole percentages. Convert critical
 -- damage bonus to the multiplier contribution above a normal hit.
 function Model.DamageRatio(before, after)

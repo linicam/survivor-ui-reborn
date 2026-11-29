@@ -17,7 +17,9 @@ end
 
 local function Boost(key, code, value)
 	if code == "t" and value == 1 then return T("+1 target") end
-	return string.format(BoostTemplate(key, code), value)
+	local text = SurvivorUI_RebornAnalysisModel.FormatNumber(value, SurvivorUI_Language and SurvivorUI_Language(), true)
+	local formatted = string.gsub(BoostTemplate(key, code), "%%d", function() return text end)
+	return (string.gsub(formatted, "%%%%", "%%"))
 end
 
 local function Rarity(rarity)
@@ -45,8 +47,11 @@ local function Modifiers(key, skill, historyChoices)
 		if shown[code] then return end
 		shown[code] = true
 		local total = skill.totals[code]
+		if total == 0 then return end
 		if total ~= nil then
 			table.insert(parts, Boost(key, code, total))
+		elseif offered[code] == 0 then
+			return
 		elseif offered[code] ~= nil then
 			table.insert(parts, TF("{1} (last offer)", Boost(key, code, offered[code])))
 		elseif skill.unknown[code] then
@@ -265,7 +270,7 @@ local function Draw(reset)
 		end
 		table.sort(keys, function(a, b) return AbilityName(a, data.skills[a]) < AbilityName(b, data.skills[b]) end)
 		autoKey = autoKey or (choices[table.getn(choices)] or {}).key
-		if choices[1] then
+		local function AddColumns()
 			local columns = { T("Lv."), T("Time") }
 			if chronological then table.insert(columns, T("Skill")) end
 			table.insert(columns, T("Rarity"))
@@ -273,6 +278,7 @@ local function Draw(reset)
 			Add("", "", nil, nil, columns)
 		end
 		if chronological then
+			if choices[1] then AddColumns() end
 			for index = table.getn(choices), 1, -1 do
 				local choice = choices[index]
 				AddChoice(choice, data.skills[choice.key])
@@ -287,6 +293,7 @@ local function Draw(reset)
 				if not skill.complete or skill.historyPartial then detail = detail..SEP..T("Partial history") end
 				local closed = Add(name..SEP..TF("Rank {1}", skill.rank), detail, icon, groups[key] and key)
 				if not closed then
+					AddColumns()
 					for _, choice in ipairs(groups[key] or {}) do AddChoice(choice, skill) end
 				end
 			end

@@ -155,6 +155,9 @@ end
 
 function getglobal(key) return _G[key] end
 function SurvivorUI_T(key) return key end
+function SurvivorUI_TF(key, first, second)
+	return (key:gsub("{1}", tostring(first)):gsub("{2}", tostring(second)))
+end
 function hooksecurefunc(object, key, after)
 	local before = object[key]
 	object[key] = function(...) before(...); after(...) end
@@ -235,7 +238,7 @@ assert(VisibleCardText(card, "+65% damage"):GetJustifyH() == "LEFT"
 assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
 assert(not AZSCard4:IsShown() and card:GetWidth() == 248 and card:GetHeight() == 342)
 card.Fit()
-assert(card.label:GetText() == spellLabel and #card.texts[12] == 11, "repeated Fit must reuse the same rows")
+assert(card.label:GetText() == spellLabel and #card.texts[12] == 15, "repeated Fit must reuse the same rows")
 SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
@@ -372,7 +375,6 @@ do
 	local translate = SurvivorUI_T
 	function SurvivorUI_Language() return "zh" end
 	function SurvivorUI_T(text) return text == "Rare" and "稀有" or text end
-	function SurvivorUI_TF(text, value) return (string.gsub(text, "{1}", tostring(value))) end
 	card.note:SetText("占用一个饰品栏位 · 1 2")
 	card.rarityText:SetText("稀 有")
 	Hand("jewel", 3, "Luck +8.4%", "", { mode = "new", rarity = 2 })
