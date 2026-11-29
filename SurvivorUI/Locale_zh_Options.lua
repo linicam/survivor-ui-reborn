@@ -86,6 +86,7 @@ SurvivorUI_OPTION_WORDS.zh = {
 	["The game's"] = "游戏自带",
 	["The game's {1}"] = "游戏自带的{1}",
 	["The game's own {1}, shown while SurvivorUI's is off. Ticked, SurvivorUI's goes (and the run tracker's boss health); untick both for neither."] = "游戏自带的{1}，在 SurvivorUI 的关闭时显示。勾选后，SurvivorUI 的会隐藏（冒险追踪的首领生命值也是）；两个都取消勾选则都不显示。",
+	["Neither shows now: tick SurvivorUI's or the game's to bring one back."] = "现在两者都不显示：勾选 SurvivorUI 的或游戏自带的即可恢复其一。",
 	["The game's own {1}, shown while SurvivorUI's is off. Ticked, SurvivorUI's goes; untick both for neither."] = "游戏自带的{1}，在 SurvivorUI 的关闭时显示。勾选后，SurvivorUI 的会隐藏；两个都取消勾选则都不显示。",
 	["clock"] = "时钟",
 	["boss bars"] = "首领血条",
@@ -339,6 +340,7 @@ SurvivorUI_OPTION_WORDS.zh = {
 	-- Boss bars.
 	["At the top of the screen: the bosses and the awake guardians, with their debuffs, apart from the run tracker."] = "位于屏幕顶部：首领和苏醒的守护者及其减益效果，独立于冒险追踪。",
 	["No boss bars"] = "无首领血条",
+	["No boss bars: SurvivorUI's are off and the game's are hidden"] = "无首领血条：SurvivorUI 的已关闭，游戏自带的也已隐藏",
 	["Elite"] = "精英",
 	["Elites"] = "精英",
 	["Health"] = "生命值",

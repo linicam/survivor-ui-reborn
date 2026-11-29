@@ -98,6 +98,19 @@ do
 	shape.kinds.Boss.on = false
 	assert(not wanted({ kind = "rift", hp = 12270960 }, shape))
 end
+do
+	local db = {}
+	local neither, game = assert(Load("local DB = ...\n" .. Section(Read("SurvivorUI/Options.lua"), "local GAME = {", "-- Ticked on:")
+		.. "return NeitherShown, GAME"))(function() return db end)
+	local off, on = function() return false end, function() return true end
+	assert(not neither(game.bosses, off), "the game's boss bars show by default")
+	db.noGameBosses = true
+	assert(neither(game.bosses, off) and not neither(game.bosses, on), "module off and the game's hidden: no boss bars")
+	db.trackerHealth = true
+	assert(not neither(game.bosses, off), "the run tracker's boss health stands in")
+	assert(db.noGameBosses and db.trackerHealth and db.bossBars == nil, "the warning changes no setting")
+	print("PASS: boss bars settings warn when neither SurvivorUI's nor the game's bars show")
+end
 local function Frame()
 	-- Reborn 0.8.3 native Cards.lua: CARD_W, CARD_H = 238, 328 (0.8.2: 248, 342).
 	local self = { points = {}, shown = true, width = 238, height = 328, scripts = {}, registrations = {}, spacing = 3 }

@@ -1770,6 +1770,12 @@ local function GameShown(game, oursOn)
 	return not oursOn() and not DB()[game.key] and not (game.also and DB()[game.also])
 end
 
+-- Both unticked: nothing stands in for the part (Sessions 036 and 037 had no boss bars this way).
+local function NeitherShown(game, oursOn)
+	return not game.paired and not oursOn() and not GameShown(game, oursOn) and not (game.also and DB()[game.also])
+end
+local NEITHER_SHOWN = "Neither shows now: tick SurvivorUI's or the game's to bring one back."
+
 -- Ticked on: SurvivorUI's goes (and what else stood in), the Default comes;
 -- ticked off: it goes, and with SurvivorUI's off, neither shows.
 local function GameToggle(game, oursOn, oursToggle)
@@ -1827,6 +1833,7 @@ local function GameTick(page, x, y, width, label, game, oursOn, oursToggle, relo
 			and "The game's own {1}, shown while SurvivorUI's is off. Ticked, SurvivorUI's goes (and the run tracker's boss health); untick both for neither."
 			or "The game's own {1}, shown while SurvivorUI's is off. Ticked, SurvivorUI's goes; untick both for neither.",
 			SurvivorUI_OT(game.name)), 1, 1, 1, 1)
+		if NeitherShown(game, oursOn) then GameTooltip:AddLine(SurvivorUI_OT(NEITHER_SHOWN), 1, 0.45, 0.4, 1) end
 		if reload then GameTooltip:AddLine(SurvivorUI_OT("Takes hold after a reload."), 0.6, 0.6, 0.65, 1) end
 		GameTooltip:Show()
 	end)
@@ -1883,6 +1890,9 @@ local function ModuleCheck(page, x, y, item)
 		GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
 		GameTooltip:SetText(SurvivorUI_OT(label), color[1], color[2], color[3])
 		GameTooltip:AddLine(SurvivorUI_OT(tip), 1, 1, 1, 1)
+		if game and NeitherShown(game, isOn) then
+			GameTooltip:AddLine(SurvivorUI_OT(NEITHER_SHOWN), 1, 0.45, 0.4, 1)
+		end
 		if usable and not usable() then
 			GameTooltip:AddLine(SurvivorUI_OT("Not installed: it comes in the same download."), 1, 0.45, 0.4, 1)
 		elseif reload then
@@ -4890,7 +4900,8 @@ do
 		self:Begin()
 		local look = SurvivorUI_BossBarsLook
 		if DB().bossBars == false or not look then
-			BB.Note(self, "No boss bars")
+			BB.Note(self, NeitherShown(GAME.bosses, OnUnlessOff("bossBars")) and "No boss bars: SurvivorUI's are off and the game's are hidden"
+				or "No boss bars")
 			return
 		end
 		local shape = look.Shape()
