@@ -14,6 +14,7 @@ function Assert-Test($condition, $message) {
 }
 
 $wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
+$wanted += "SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics"
 $functions = $ast.FindAll({
     param($node)
     $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
@@ -23,6 +24,10 @@ foreach ($fn in $functions) {
         . ([scriptblock]::Create($fn.Extent.Text))
     }
 }
+
+$parsed = ParseDiagnostics 'SurvivorUIRebornDiagnostics={title="first\nsecond", value = -7.5e-2, order={"one","two"}, ready=true, pending=false}'
+Assert-Test ($parsed.title -eq "first`nsecond" -and $parsed.order[1] -eq "two") "fast parser retains strings, escape handling and positional fields"
+Assert-Test ($parsed.value -eq -0.075 -and $parsed.ready -and -not $parsed.pending) "fast parser retains scalar types"
 
 $payload = "x" * 12000
 $events = @()
@@ -88,7 +93,6 @@ try {
     Assert-Test ($result.Status -eq "verified") "previously verified directory should skip data downloads"
     Assert-Test ($script:remoteReads -eq 1 -and $script:remoteWrites -eq 0) "warm verification should use one directory request"
     Write-Host "Warm verification: $($warm.ElapsedMilliseconds) ms, $script:remoteReads remote list"
-    $index = $script:VerifiedIndex["truncated-fixture"]
     $script:VerifiedIndex.Remove("truncated-fixture")
     $script:remoteReads = 0
     $cold = [Diagnostics.Stopwatch]::StartNew()

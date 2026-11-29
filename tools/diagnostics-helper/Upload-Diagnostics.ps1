@@ -20,7 +20,7 @@ $script:Pos = 0
 function SkipWs {
     while ($script:Pos -lt $script:Src.Length) {
         $c = $script:Src[$script:Pos]
-        if ($c -match '\s') { $script:Pos++ }
+        if ([char]::IsWhiteSpace($c)) { $script:Pos++ }
         elseif ($c -eq '-' -and $script:Pos + 1 -lt $script:Src.Length -and $script:Src[$script:Pos+1] -eq '-') {
             while ($script:Pos -lt $script:Src.Length -and $script:Src[$script:Pos] -ne "`n") { $script:Pos++ }
         } else { break }
@@ -28,6 +28,12 @@ function SkipWs {
 }
 function ParseString {
     $quote = $script:Src[$script:Pos]; $script:Pos++
+    $next = $script:Src.IndexOfAny([char[]]@($quote, [char]92), $script:Pos)
+    if ($next -ge 0 -and $script:Src[$next] -eq $quote) {
+        $value = $script:Src.Substring($script:Pos, $next - $script:Pos)
+        $script:Pos = $next + 1
+        return $value
+    }
     $sb = New-Object System.Text.StringBuilder
     while ($script:Pos -lt $script:Src.Length) {
         $c = $script:Src[$script:Pos]
@@ -59,16 +65,16 @@ function ParseValue {
     $c = $script:Src[$script:Pos]
     if ($c -eq '{') { return ParseTable }
     if ($c -eq '"' -or $c -eq "'") { return ParseString }
-    $rest = $script:Src.Substring($script:Pos)
-    if ($rest -match '^true\b') { $script:Pos += 4; return $true }
-    if ($rest -match '^false\b') { $script:Pos += 5; return $false }
-    if ($rest -match '^nil\b') { $script:Pos += 3; return $null }
-    if ($rest -match '^-?\d+(\.\d+)?([eE][-+]?\d+)?') {
-        $numText = $Matches[0]
-        $script:Pos += $numText.Length
+    $scalar = $script:ScalarPattern.Match($script:Src, $script:Pos)
+    if ($scalar.Success) {
+        $numText = $scalar.Value
+        $script:Pos += $scalar.Length
+        if ($numText -ceq "true") { return $true }
+        if ($numText -ceq "false") { return $false }
+        if ($numText -ceq "nil") { return $null }
         $longVal = 0L
-        if ($numText -match '^-?\d+$' -and [long]::TryParse($numText, [ref]$longVal)) { return $longVal }
-        return [double]$numText
+        if ([long]::TryParse($numText, [ref]$longVal)) { return $longVal }
+        return [double]::Parse($numText, [Globalization.CultureInfo]::InvariantCulture)
     }
     Fail "Unexpected token at position $($script:Pos) in SavedVariables file."
 }
@@ -93,9 +99,9 @@ function ParseTable {
             if ($script:Src[$script:Pos] -ne '=') { Fail "Expected = after table key." }
             $script:Pos++
         } else {
-            $rest = $script:Src.Substring($script:Pos)
-            if ($rest -match '^([A-Za-z_][A-Za-z0-9_]*)\s*=') {
-                $key = $Matches[1]; $script:Pos += $Matches[0].Length
+            $field = $script:FieldPattern.Match($script:Src, $script:Pos)
+            if ($field.Success) {
+                $key = $field.Groups[1].Value; $script:Pos += $field.Length
             }
         }
         $val = ParseValue
@@ -123,6 +129,10 @@ function ParseDiagnostics($text) {
     $idx = $text.IndexOf("SurvivorUIRebornDiagnostics")
     if ($idx -lt 0) { Fail "SurvivorUIRebornDiagnostics not found in the selected file." }
     $eq = $text.IndexOf("=", $idx)
+    if ($eq -lt 0) { Fail "Expected diagnostic table assignment in SavedVariables." }
+    $script:ScalarPattern = [regex]'\G(?:true\b|false\b|nil\b|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)'
+    $script:FieldPattern = [regex]'\G([A-Za-z_][A-Za-z0-9_]*)\s*='
+    $script:Depth = 0
     $script:Src = $text; $script:Pos = $eq + 1
     return ParseValue
 }
