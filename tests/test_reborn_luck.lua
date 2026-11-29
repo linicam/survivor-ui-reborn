@@ -35,6 +35,12 @@ near("reborn odds: no luck at level 1", SurvivorUI_CardOdds(1, 0)[1], Expected(1
 scene.Update()
 check("reborn bar: odds beside the bar for spells and jewelry", scene.sides[1]:IsShown())
 check("reborn bar: no amulet odds beside the bar", not scene.sides[2]:IsShown())
+check("reborn bar: the side title fits its 90-unit side", scene.sides[1].head:GetStringWidth() <= scene.sides[1]:GetWidth(),
+	tostring(scene.sides[1].head:GetStringWidth()))
+local large = Scene({ reborn = true, bump = 2 })
+large.Update()
+check("reborn bar: the side title fits at a larger font", large.sides[1].head:GetStringWidth() <= large.sides[1]:GetWidth(),
+	tostring(large.sides[1].head:GetStringWidth()))
 
 local card = scene.card
 scene.HoverBar()

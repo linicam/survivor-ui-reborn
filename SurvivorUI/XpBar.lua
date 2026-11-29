@@ -529,11 +529,10 @@ local function FillSides(luck, level)
 	local look = Settings().xpBarOddsLook
 	local barred = look == "fill" or look == "tag"
 	local columns = Reborn() and 1 or 2
-	sides[2]:Hide()
+	if columns == 1 then sides[2]:Hide() end
 	for index = 1, columns do
 		-- The title over the bars' middle, or at the numbers' side.
 		local head, justify = sides[index].head, sides[index].justify
-		head:SetText(SurvivorUI_T(columns == 1 and COLUMNS[1].head or SIDE_HEADS[index]))
 		head:ClearAllPoints()
 		if barred then
 			head:SetJustifyH("CENTER")
