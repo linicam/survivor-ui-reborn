@@ -202,8 +202,8 @@ edge and records one `combat_window`:
 - `trigger`, `triggerSeq`, `triggers`, `run` (the window's own run), `runTime`
   of the edge, `window` (8), `format`, `status`, `reasons`, `sources` and
   `targets` (pseudonyms used), `context` (`meta`: Metamorphosis `left` in
-  `AZS_BUFFS`; `deAgo`: client seconds since the last recorded Demonic
-  Empowerment cast sample; `dk`: Demonic Knowledge rank; `summons`: rows in
+  `AZS_BUFFS`; `deAgo`: client seconds since the latest Demonic
+  Empowerment cast estimate, from a short-cooldown sample or a cooldown edge; `dk`: Demonic Knowledge rank; `summons`: rows in
   `AZS_PETS`), `loss` and `counters`.
 - `before` and `after`, each with `from` and `to` (the observed run-clock
   range, 0.01 s), `hits`, `series`, `times`, `ticks`, `other`/`otherSum` and
@@ -234,7 +234,7 @@ Reasons and their evidence:
 
 | Reason | Meaning | Evidence |
 | --- | --- | --- |
-| `gap` | The native ring dropped hits before the recorder read them | `loss.lost` (exact, from the native sequence numbers) and `loss.gaps` (`from,to,lost` relative to the edge: the run seconds of the last hit before and the first hit after) |
+| `gap` | The native ring dropped hits before the recorder read them | `loss.lost` (exact, from the native sequence numbers, summed over every gap overlapping the window) and `loss.gaps` (`from,to,lost` relative to the edge: the run seconds of the last hit before and the first hit after; the first 8, with `loss.gapCount` when there were more) |
 | `ring` | The local ring did not reach 8 s before the edge | `before.from` is the oldest hit kept |
 | `start` | Observation began after the window's start (research on, a run change or a settlement) | `before.from` |
 | `cut:stop`, `cut:run`, `cut:end`, `cut:segment`, `cut:research_off` | Recorded early at a stop or logout, a run change, the settlement (`AZSEND`), a new segment or research off | `after.to` is where observation ended |

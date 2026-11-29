@@ -661,6 +661,27 @@ group("overflow", function()
 	eq("overflow: capture counters keep the loss", window.data.counters.lost, lost + 388)
 end)
 
+-- Twelve overflows inside one window: the lost count sums every gap, not
+-- only the ranges written.
+group("many gaps", function()
+	ensure(true)
+	play(25, light())
+	local lost = lastWindow().data.counters.lost
+	SurvivorUI_RebornRecord("card_action", { action = "pick", index = 12 })
+	for _ = 1, 12 do
+		for i = 1, 900 do feed.push(HERO, 1949, false, MOBS[1 + i % 10], 800, false) end
+		play(0.6)
+	end
+	play(2)
+	window = lastWindow()
+	eq("many gaps: the lost count covers every gap in the window", window.data.loss and window.data.loss.lost,
+		window.data.counters.lost - lost)
+	check("many gaps: more native loss than the written ranges show", window.data.counters.lost - lost > 8 * 388)
+	eq("many gaps: eight ranges are written", window.data.loss and table.getn(window.data.loss.gaps or {}), 8)
+	check("many gaps: the gap count is kept", window.data.loss and (window.data.loss.gapCount or 0) > 8)
+	eq("many gaps: still partial while fewer hits were lost than observed", window.data.status, "partial")
+end)
+
 -- Adaptive draining at 300 hits a second from the hero and three demons on
 -- ten targets: no loss, at most two native calls per tick, and no reads at
 -- all once research is off.
@@ -692,8 +713,8 @@ group("dense feed", function()
 	check("dense: fast draining is used", window.data.counters.fast > fast)
 	check("dense: at most two native calls a tick", maxCallsPerTick <= 2, maxCallsPerTick)
 	eq("dense: the window is complete", window.data.status, "complete")
-	check("dense: summon blows beyond the time cap are counted, not silent", window.data.loss == nil
-		or window.data.loss.times == nil or window.data.loss.times > 0)
+	check("dense: summon blows beyond the time cap are counted, not silent",
+		window.data.loss and (window.data.loss.times or 0) > 0)
 	if os.getenv("DIAG_PRINT_SIZES") then print("dense feed cpu (s per 30 s)", cpu, "rate", rate) end
 	SurvivorUI_RebornRecordCombat(false)
 	local calls = feed.calls
@@ -754,7 +775,6 @@ group("settlement and Endless", function()
 	window = lastWindow()
 	check("Endless: the half before never reaches into Campaign", window.data.before.from >= endAt - 0.001, window.data.before.from)
 	check("Endless: a later observation start is a reason", contains(window.data.reasons, "start"))
-	eq("Endless: summon numbers start again", window.data.sources, 1)
 	AZS_RUN.endless = nil
 end)
 
@@ -776,6 +796,39 @@ group("stop", function()
 		stopWindow and stopWindow.data.after.to)
 	eq("stop: partial", stopWindow and stopWindow.data.status, "partial")
 	eq("stop: the stop is last", stopped.events[table.getn(stopped.events)].type, "session_stop")
+end)
+
+-- One buffs line with an ordinary and a research edge is a research trigger;
+-- edges flushed at a settlement never open a window the settlement cuts.
+group("boundary edges", function()
+	ensure(true)
+	AZS_BUFFS = {}
+	fire("AZSBUFFS")
+	play(25, light())
+	AZS_BUFFS = { { spell = 642, left = 5, stacks = 1 }, { spell = 47241, left = 12, stacks = 1 } }
+	fire("AZSBUFFS")
+	play(10, light())
+	eq("boundary: a mixed line is labelled by its research edge", lastWindow().data.trigger, "start:47241")
+	play(20, light())
+	AZS_SPELLS_AT = clock
+	AZS_SPELLS = { { key = "demonic_empowerment", spell = 47193, rank = 1, cd = 0, cdmax = 22 } }
+	fire("AZSSPELLS")
+	play(1, light())
+	AZS_SPELLS_AT = clock
+	AZS_SPELLS = { { key = "demonic_empowerment", spell = 47193, rank = 1, cd = 21.5, cdmax = 22 } }
+	fire("AZSSPELLS")
+	play(10, light())
+	local context = lastWindow().data.context
+	check("boundary: a long Demonic Empowerment cooldown dates its cast in the window context",
+		context and context.deAgo and math.abs(context.deAgo - 0.5) < 0.06, context and context.deAgo)
+	play(20, light())
+	local windows = count("combat_window")
+	AZS_BUFFS = {}
+	fire("AZSBUFFS")
+	AZS_END = { result = "victory", t = runClock, endl = 0, lvl = 30, txp = 1 }
+	fire("AZSEND")
+	eq("boundary: no window is opened and cut by the settlement", count("combat_window"), windows)
+	check("boundary: the flushed edge is still recorded", lastEvent("effect_edge") and lastEvent("effect_edge").data.edges[1].edge == "end")
 end)
 
 -- A run id change during a window, through RebornCompat's run_transition

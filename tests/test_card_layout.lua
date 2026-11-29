@@ -223,6 +223,19 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local insignia = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(insignia, zh and "每颗经验球经验" or "Experience per orb") and Find(insignia, "+7.12%"), locale .. ": experience per orb")
 
+		local luckOffer = SurvivorUI_RebornLuckOffer
+		SurvivorUI_RebornLuckOffer = function()
+			return { luckBefore = 115.1, luckAfter = 117.3, legendaryBefore = 12.4, legendaryAfter = 12.6,
+				skillBefore = 34.6, skillAfter = 34.8, jewelryBefore = 1.82, jewelryAfter = 1.83 }
+		end
+		scene.Show("recorded-wire")
+		SurvivorUI_RebornLuckOffer = luckOffer
+		scene.native.buttons[2].scripts.OnEnter(scene.native.buttons[2])
+		local luckTip = scene.frames.Dump(GameTooltip)
+		Check(GameTooltip:IsShown() and Find(luckTip, zh and "新法术卡稀有度低一档" or "new spells roll one rarity lower"),
+			locale .. ": the Luck hover states which cards its odds cover")
+		scene.native.buttons[2].scripts.OnLeave(scene.native.buttons[2])
+
 		scene.Show("shift-compare")
 		local compared = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(compared, zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": Shift keeps the selected offer")

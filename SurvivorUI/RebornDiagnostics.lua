@@ -65,6 +65,10 @@ local COMBAT_RING = 5120
 local COMBAT_WINDOW = 8
 local COMBAT_SPACING, RESEARCH_SPACING, COMBAT_BUDGET, COMBAT_BUDGET_SECONDS = 20, 12, 20, 300
 local COMBAT_SERIES, COMBAT_SOURCES, COMBAT_TARGETS, COMBAT_TRIGGERS, COMBAT_GAPS = 32, 15, 64, 8, 8
+-- Gaps are kept for a whole window span (one per 0.5 s drain under sustained
+-- overflow is 32 per 16 s), so a window's lost count stays exact; only the
+-- first COMBAT_GAPS ranges are written.
+local GAP_KEEP, GAP_SECONDS = 64, 2 * COMBAT_WINDOW + 1
 -- Per series and half: summon blow times (24 cover a third-of-a-second beat
 -- for 8 s), a non-critical amount sample, and the tick times of the first
 -- four targets of Drain Life, Corruption and Curse of Agony (16 cover a
@@ -396,7 +400,7 @@ end
 -- half before its edge never reaches back across it.
 local function CombatRestart()
 	combat.head, combat.count, combat.gaps, combat.opened, combat.opens = 0, 0, {}, nil, {}
-	combat.run, combat.since, combat.sinceAt = CurrentRunId(), RunClock() or 0, Now()
+	combat.run, combat.since, combat.sinceAt, combat.empowerAt = CurrentRunId(), RunClock() or 0, Now(), nil
 end
 
 local function NewHalf()
@@ -542,8 +546,7 @@ local function CombatContext()
 	for _, row in ipairs(type(AZS_SPELLS) == "table" and AZS_SPELLS or {}) do
 		if type(row) == "table" and row.key == "demonic_knowledge" then context.dk = tonumber(row.rank) end
 	end
-	local empowered = sampleState and sampleState.demonic_empowerment
-	if empowered and empowered.castAt then context.deAgo = Round2(Now() - sessionStart - empowered.castAt) end
+	if combat.empowerAt then context.deAgo = Round2(Now() - sessionStart - combat.empowerAt) end
 	return context
 end
 
@@ -557,15 +560,18 @@ local function CombatRecord(window, to, cut)
 		table.insert(reasons, "start")
 	end
 	if cut then table.insert(reasons, "cut:" .. cut) end
-	local gaps, lost = {}, 0
+	local gaps, lost, gapCount = {}, 0, 0
 	for _, gap in ipairs(combat.gaps) do
 		local gapFrom, gapTo = gap.from or combat.since, gap.to or to
-		if gapTo >= from and gapFrom <= to then
-			lost = lost + (gap.lost or 0)
-			table.insert(gaps, Csv({ Round2(gapFrom - window.at), Round2(gapTo - window.at), gap.lost or "" }))
+		if gapTo > from and gapFrom < to then
+			lost, gapCount = lost + (gap.lost or 0), gapCount + 1
+			if gapCount <= COMBAT_GAPS then
+				table.insert(gaps, Csv({ Round2(gapFrom - window.at), Round2(gapTo - window.at), gap.lost or "" }))
+			end
 		end
 	end
 	if gaps[1] then table.insert(reasons, "gap") end
+	if window.gapsDropped then lost = nil end
 	if window.behind then table.insert(reasons, "backlog") end
 	for _, field in ipairs({ "series", "sources", "targets" }) do
 		if loss[field] > 0 then table.insert(reasons, field) end
@@ -574,8 +580,9 @@ local function CombatRecord(window, to, cut)
 	if errors > 0 then table.insert(reasons, "errors") end
 	local observed = before.hits + window.after.hits
 	local status = (errors > 0 or to - window.at < COMBAT_WINDOW / 4 or window.at - from < COMBAT_WINDOW / 4
-		or lost > observed) and "unsuitable" or reasons[1] and "partial" or "complete"
-	loss.lost, loss.gaps, loss.errors = lost > 0 and lost or nil, gaps[1] and gaps or nil, errors > 0 and errors or nil
+		or (lost or math.huge) > observed) and "unsuitable" or reasons[1] and "partial" or "complete"
+	loss.lost, loss.gaps, loss.errors = lost ~= 0 and lost or nil, gaps[1] and gaps or nil, errors > 0 and errors or nil
+	loss.gapCount = gapCount > COMBAT_GAPS and gapCount or nil
 	for field, value in pairs(loss) do
 		if value == 0 then loss[field] = nil end
 	end
@@ -649,7 +656,12 @@ local function CombatDrain()
 			counters.gaps, counters.lost = counters.gaps + 1, counters.lost + (lost or 0)
 			table.insert(combat.gaps, { from = combat.lastT, to = events[1] and tonumber(events[1].runSeconds) or RunClock(),
 				lost = lost, behind = combat.behind })
-			if table.getn(combat.gaps) > COMBAT_GAPS then table.remove(combat.gaps, 1) end
+			local keepFrom = (RunClock() or 0) - GAP_SECONDS
+			while combat.gaps[1] and (combat.gaps[1].to or keepFrom) < keepFrom do table.remove(combat.gaps, 1) end
+			if table.getn(combat.gaps) > GAP_KEEP then
+				table.remove(combat.gaps, 1)
+				if combat.window then combat.window.gapsDropped = true end
+			end
 			combat.fastUntil = now + FAST_HOLD
 		end
 		combat.cursor = result.cursor or combat.cursor
@@ -681,7 +693,7 @@ local function CombatClose()
 end
 
 local function CombatEdge(trigger, seq, research)
-	if not combatEnabled or type(AZS_GetCombatTextEvents) ~= "function" then return end
+	if not combatEnabled or combat.closing or type(AZS_GetCombatTextEvents) ~= "function" then return end
 	CombatDrain()
 	CombatClose()
 	local runTime = RunClock()
@@ -735,12 +747,16 @@ local function CombatTrigger(eventType, data)
 	elseif eventType == "rank_change" then
 		return "rank:" .. tostring(data.key), data.key == "demonic_knowledge"
 	elseif (eventType == "effect_edge" or eventType == "damage_context") and type(data.edges) == "table" then
+		local first
 		for _, edge in ipairs(data.edges) do
 			if edge.edge ~= "present" then
 				local id = edge.spell or edge.key or edge.name
-				return edge.edge .. ":" .. tostring(id), RESEARCH_TRIGGER[id] == true
+				local label = edge.edge .. ":" .. tostring(id)
+				if RESEARCH_TRIGGER[id] then return label, true end
+				first = first or label
 			end
 		end
+		return first, false
 	end
 end
 
@@ -772,6 +788,7 @@ local function SampleSpells(rows)
 			if edge then
 				local counts = prior.counts[cdmax] or { cast = 0, ready = 0 }
 				prior.counts[cdmax] = counts
+				if edge == "cast" and key == "demonic_empowerment" then combat.empowerAt = at + cd - cdmax end
 				if prior.sampled and now - prior.sampled < SAMPLE_SPACING then
 					BatchDrop("spell_cd", CD_FORMAT, "spacing")
 				elseif counts[edge] >= SAMPLE_PER_CDMAX or sampleRows >= SAMPLE_RUN_ROWS then
@@ -779,7 +796,6 @@ local function SampleSpells(rows)
 				else
 					local cast = edge == "cast" and at + cd - cdmax or nil
 					counts[edge], sampleRows, prior.sampled = counts[edge] + 1, sampleRows + 1, now
-					if cast then prior.castAt = cast end
 					BatchAdd("spell_cd", CD_FORMAT, Csv({ key, edge, cd, cdmax, Round2(at), Round2(prior.at) or "", Round2(now),
 						Round2(runTime), phase or "", Round2(cast) or "" }))
 					if cast and RESEARCH_TRIGGER[key] then CombatEdge("cast:" .. spell, nil, true) end
@@ -1506,12 +1522,16 @@ end
 -- is recorded as partial over what it observed, buffered rows are written,
 -- and a run change or settlement starts the local ring over.
 function ResearchBoundary(reason)
-	FlushBuffEdges()
-	if combat and combatEnabled then
+	local active = combat and combatEnabled
+	if active then
 		if reason ~= "run" and reason ~= "segment" then CombatDrain() end
 		CombatFinalize(reason)
-		if reason == "run" or reason == "end" then CombatRestart() end
 	end
+	-- Edges flushed at a boundary must not open a window that the boundary cuts at once.
+	if combat then combat.closing = true end
+	FlushBuffEdges()
+	if combat then combat.closing = nil end
+	if active and (reason == "run" or reason == "end") then CombatRestart() end
 	BatchFlushAll()
 end
 
@@ -1623,6 +1643,7 @@ local function ObserveCooldowns(source, rows)
 						hold = phase ~= "playing" or nil, auras = spells and AURA_SPELLS[id] and TrackedAuras() or nil })
 				end
 				prior.cast = cast
+				if spells and row.key == "demonic_empowerment" and combat then combat.empowerAt = cast end
 			end
 			prior = prior or {}
 			prior.expiry = expiry
