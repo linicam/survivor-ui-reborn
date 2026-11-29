@@ -20,6 +20,23 @@ The legacy Gear Analyzer and Equipment Simulator are suspended following the
 Reborn 0.8.0 random-loot overhaul. No client loads the legacy planner through
 the addon manifest. See the [historical equipment model](docs/REBORN_GEAR.md).
 
+### Reborn 0.8.3 native contract changes
+
+Reborn 0.8.3 is release serial 1795892367. The 0.8.3 release manifest marks 175 files of the three native interface addons as changed, each with the hash of its earlier version. The update host still serves 72 of those earlier versions, and the table below compares them. Every change found matches the 0.8.3 changelog. The other 103 files, including every `AzerothSurvivorsAPI` file, could not be compared. The documented addon API is the reference for them. [Private release evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/cebdeab1c4363456370bcfe1ff6e0acf37ac1838/research/PR-011-083) · [PR #11 review](docs/reviews/PR-011.md)
+
+| Native change | SurvivorUI consequence |
+| --- | --- |
+| `Run.lua` counts the Endless boss down to `AZS_RUN.nbat` on the run clock. Whole-second `nb` stepped back up between lines. | Tracker, Dial and the Reborn next-boss reader use `nbat - AZS_GetRunTime()` when `nbat` is present and `nb` otherwise. SurvivorUI never extrapolated `nb`, so nothing is corrected twice. |
+| `Cards.lua`: cards are 238×328 (were 248×342), the crystal glow is 100×104 (was 104×108), and rarity edges are more opaque. The rarity palette is unchanged. | The Classic card skin sizes itself from the native button at runtime. Regressions now use the 0.8.3 size. |
+| `Units.lua` appends `ilvl`, `kind`, `implicit`, `affixes`, `setTier`, `setCount`, `setTwo` and `setFour` to `AZSARMOR` rows. `AZSLOOT` carries item details, and `AZSENDITEM` adds each end-screen drop's tooltip. | Equipment observations copy every scalar row field. No addon feature reads the new fields. |
+| `RunStats.lua` reads `AZS_RUNSTATS` instead of `AZS_STATS`, without `%d` truncation. | The damage forecast already reads `AZS_RUNSTATS` as numbers. Whether the server now sends fractional values is unverified. |
+| `Tracker.lua` frames the Torghast and Random Dungeon keys like auras. `LootBags.lua` rims ground sacks in their rarity color when `AZS_RUN.sackglow` is 1. `Inspect.lua` and `Spoils.lua` show item level, affixes, set counts and class eligibility. `Spells.lua` describes racial buffs. | Presentation only. SurvivorUI does not replace these native parts. |
+| The hero menu's Run History and zone list show each class's highest cleared difficulty. | No 0.8.3 in-world interface file implements them, and the documented addon API has no field for them. SurvivorUI cannot read them. |
+
+Diagnostic sessions now carry the server handshake build (`AZSHELLO`). The upload helper separately reads `<game root>\.azs\installed.json` as the installation at upload time. It attributes that serial to a session only when the manifest has not changed since the session began. See [Diagnostics](DIAGNOSTICS.md).
+
+The Reborn Luck odds use the 0.8.3 card weights. The [0.8.3 loot and Luck research](docs/research/reborn-loot-and-luck.md) covers drop sources, set chances, Campaign Hunt rewards, Torghast floors, class bags and salvage.
+
 ### Current jewelry and history contract
 
 Reborn's worn panel and history use scoped native `AZSGEAR` observations.
