@@ -1,7 +1,7 @@
 # SurvivorUI Reborn
 
 - Communicate with the user in Simplified Chinese, including task progress, analysis and conclusions, delivery summaries, problem reports, and in-game acceptance checklists.
-- Use English for code comments, developer documentation, commit messages, pull request titles, and pull request descriptions. Game localization text and multilingual test data needed for locale coverage may use the relevant languages.
+- Use English for code comments, developer documentation, commit messages, pull request titles, and pull request descriptions. Game localization text and multilingual test data needed for locale coverage may use the relevant languages. Never translate the game name Azeroth Survivors Reborn or its short form Reborn; keep it in English in every locale.
 - Follow [Code Review Guidelines](docs/CODE_REVIEW_GUIDELINES.md) for independent code reviews.
 
 ## Project isolation and cross-device collaboration
