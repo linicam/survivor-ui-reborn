@@ -611,14 +611,15 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
         if ($session.gameBuildChanged) { $meta.gameBuildChanged = $true }
     }
     if ($null -ne $session.interfaceProto) { $meta.interfaceProto = $session.interfaceProto }
-    $installation = Get-InstallationEvidence $session $script:Installation
-    if ($installation) { $meta.installation = $installation }
     if ($session.captureId) {
         $meta.captureId = $session.captureId
         $meta.segment = $session.segment
         $meta.seqBase = $session.seqBase
         $meta.previousSegment = $session.previous
     }
+    $sessionMeta = $meta | ConvertTo-Json -Depth 10 -Compress
+    $installation = Get-InstallationEvidence $session $script:Installation
+    if ($installation) { $meta.installation = $installation }
     $files["metadata.json"] = $meta | ConvertTo-Json -Depth 10 -Compress
     $chunks = New-EventChunks $events 524288
     for ($i = 0; $i -lt $chunks.Count; $i++) {
@@ -632,7 +633,9 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
         $manifest.files[$name] = Sha256Hex $files[$name]
     }
     $files["manifest.json"] = $manifest | ConvertTo-Json -Depth 10 -Compress
-    $fingerprint = Sha256Hex $files["manifest.json"]
+    # The session's own content, without the upload-time installation: a
+    # game update must not send every verified session back to a full check.
+    $fingerprint = Sha256Hex ($sessionMeta + "`n" + ($chunks -join "`n"))
 
     $base = "$BaseDir/$sessionId"
     $result = [pscustomobject]@{

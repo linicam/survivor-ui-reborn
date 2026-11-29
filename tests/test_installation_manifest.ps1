@@ -81,9 +81,12 @@ try {
     $Repo = "example/private-fixture"
     $script:VerifiedIndex = @{}
     $script:remoteFiles = @{}
-    function GetRemoteText($path) { return $script:remoteFiles[$path] }
-    function PutFile($path, $content, $message) { $script:remoteFiles[$path] = $content }
+    $script:remoteReads = 0
+    $script:remoteWrites = 0
+    function GetRemoteText($path) { $script:remoteReads++; return $script:remoteFiles[$path] }
+    function PutFile($path, $content, $message) { $script:remoteWrites++; $script:remoteFiles[$path] = $content }
     function GhApi($method, $path) {
+        $script:remoteReads++
         $base = $path.Substring(("repos/$Repo/contents/").Length)
         foreach ($file in $script:remoteFiles.Keys) {
             if ($file.StartsWith("$base/")) {
@@ -108,11 +111,17 @@ try {
     Assert-Test (-not $old.PSObject.Properties["gameBuild"] -and $old.installation.association -eq "unverified") "a historical session is not attributed to the current installation"
 
     $uploaded = $script:remoteFiles["test/build-fixture/metadata.json"]
-    $script:VerifiedIndex = @{}
+    $script:remoteReads = 0
+    $script:remoteWrites = 0
     $script:Installation = [ordered]@{ status = "read"; version = "0.8.4"; serial = 1796000000; modifiedAt = 1796000000 }
     $result = Process-DiagnosticSession "build-fixture" $false
-    Assert-Test ($result.Status -eq "verified") "an update after upload does not turn the uploaded session into a collision"
+    Assert-Test ($result.Status -eq "verified" -and $script:remoteReads -eq 1 -and $script:remoteWrites -eq 0) "a game update keeps a verified session on the one-listing path"
+    $script:VerifiedIndex = @{}
+    $result = Process-DiagnosticSession "build-fixture" $false
+    Assert-Test ($result.Status -eq "verified" -and $script:remoteWrites -eq 0) "without the index an update still verifies by events and uploads nothing"
     Assert-Test ($script:remoteFiles["test/build-fixture/metadata.json"] -eq $uploaded) "the uploaded metadata is never rewritten"
+    $old = $script:remoteFiles["test/historical-fixture/metadata.json"] | ConvertFrom-Json
+    Assert-Test ($old.installation.association -eq "unverified" -and $old.installation.version -eq "0.8.3") "the historical session keeps the attribution it was uploaded with"
     Write-Host "PASS: installation manifest and game build provenance"
 } finally {
     if (Test-Path -LiteralPath $work) {
