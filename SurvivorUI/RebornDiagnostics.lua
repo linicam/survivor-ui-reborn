@@ -452,7 +452,7 @@ local function CombatTrigger(eventType, data)
 		return "rank:" .. tostring(data.key)
 	elseif eventType == "effect_edge" and type(data.edges) == "table" then
 		for _, edge in ipairs(data.edges) do
-			if edge.edge ~= "present" then return edge.edge .. ":" .. tostring(edge.spell or edge.key) end
+			if edge.edge ~= "present" then return edge.edge .. ":" .. tostring(edge.spell or edge.key or edge.name) end
 		end
 	end
 end

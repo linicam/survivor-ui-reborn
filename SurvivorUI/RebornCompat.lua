@@ -900,8 +900,9 @@ end
 -- Classification order is deliberate: `passive` first (the boolean
 -- signal, cross-checked by cd == 0), then `kind`. Never hit == 0:
 -- Demonic Empowerment and Metamorphosis deal no direct hit yet are
--- active (cd 30 / 35). A passive never counts against the 6 active
--- slots; that is enforced by callers rendering passives separately.
+-- active (cd 30 / 35). A class passive takes one of the six class slots
+-- (every recorded full build is five actives and the passive); racial and
+-- account abilities take none.
 -- For a re-homed racial, "has a cooldown" is judged by cdmax (the
 -- cooldown the ability has), not cd (the cooldown remaining).
 function SurvivorUI_RebornAbilities()
@@ -2782,7 +2783,7 @@ function SurvivorUI_RebornSlash(argument)
 		if on and not available then
 			Say(T("Reborn diagnostics: combat damage summaries are on, but this client has no combat text feed."))
 		else
-			Say(T(on and "Reborn diagnostics: combat damage summaries on. Recordings keep bounded damage totals around level-up picks, rank changes and buff edges."
+			Say(T(on and "Reborn diagnostics: combat damage summaries on. Recordings keep bounded damage totals around card picks, rank changes, buff edges and long cooldowns."
 				or "Reborn diagnostics: combat damage summaries off."))
 		end
 		return
@@ -2811,7 +2812,7 @@ function SurvivorUI_RebornSlash(argument)
 		Say("Survivor UI (Reborn): curses supported=" .. tostring(curses.supported) .. ". " .. curses.reason)
 		return
 	end
-	Say(T("Reborn diagnostics: /sui reborn probe | record status | record auto on/off"))
+	Say(T("Reborn diagnostics: /sui reborn probe | record status | record auto on/off | record combat on/off"))
 	Say(T("Manual checks: boss | abilities | jewelry raw | upgrades | curses | tooltip <key-or-slot>"))
 	Say("Survivor UI (Reborn): active=" .. tostring(SurvivorUI_RebornActive()) .. " runId=" .. tostring(SurvivorUI_RebornRunId()))
 end

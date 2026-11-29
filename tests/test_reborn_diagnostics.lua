@@ -406,6 +406,17 @@ group("combat", function()
 	tick(2)
 	eq("combat: a run change abandons the open window", count("combat_window"), 3)
 	eq("combat: the abandoned window is counted", lastEvent("combat_window").data.counters.abandoned, 1)
+	local windows = count("combat_window")
+	runClock = runClock + 60
+	AZS_TIMERS = { { name = "demonic_pact", icon = "i", kind = "talent", ready = runClock + 5, wait = 12 } }
+	fire("AZSTIMERS")
+	runClock = runClock + 10
+	AZS_TIMERS[1].ready = runClock + 12
+	fire("AZSTIMERS")
+	runClock = runClock + 9
+	tick(2)
+	eq("combat: a talent clock opens a window", count("combat_window"), windows + 1)
+	eq("combat: a talent clock window names its clock", lastEvent("combat_window").data.trigger, "cooldown:demonic_pact")
 	SurvivorUI_RebornRecordCombat(false)
 	eq("combat: opt-out persists", SurvivorUIDB.rebornRecordCombat, false)
 end)
