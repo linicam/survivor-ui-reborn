@@ -99,7 +99,8 @@ do
 	assert(not wanted({ kind = "rift", hp = 12270960 }, shape))
 end
 local function Frame()
-	local self = { points = {}, shown = true, width = 248, height = 342, scripts = {}, registrations = {}, spacing = 3 }
+	-- Reborn 0.8.3 native Cards.lua: CARD_W, CARD_H = 238, 328 (0.8.2: 248, 342).
+	local self = { points = {}, shown = true, width = 238, height = 328, scripts = {}, registrations = {}, spacing = 3 }
 	function self:SetScript(event, fn) self.scripts[event] = fn end
 	function self:HookScript(event, after)
 		local before = self.scripts[event]
@@ -236,7 +237,8 @@ assert(VisibleCardText(card, "0% → 65%") and VisibleCardText(card, "0 → 2"))
 assert(VisibleCardText(card, "+65% damage"):GetJustifyH() == "LEFT"
 	and VisibleCardText(card, "0% → 65%"):GetJustifyH() == "RIGHT")
 assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
-assert(not AZSCard4:IsShown() and card:GetWidth() == 248 and card:GetHeight() == 342)
+assert(not AZSCard4:IsShown() and card:GetWidth() == 238 and card:GetHeight() == 328)
+assert(card.banish:GetWidth() == 238 - 56, "the Classic layout follows the native 0.8.3 card width")
 card.Fit()
 assert(card.label:GetText() == spellLabel and #card.texts[12] == 15, "repeated Fit must reuse the same rows")
 SurvivorUI_ToggleClassicCards()
