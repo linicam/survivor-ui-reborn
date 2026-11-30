@@ -946,7 +946,13 @@ local lasting = damage.Preview(AZS_CARDS, lastingRank)
 assert(lasting.unit == "duration" and lasting.code == "u" and lasting.before == 12 and lasting.after == 16.8
 	and lasting.extras[1].unit == "cooldown" and lasting.extras[1].before == 7 and lasting.extras[1].after == 7
 	and lasting.extras[2].unit == "coverage" and lasting.extras[2].before == 1 and lasting.extras[2].after == 1
-	and not lasting.extras[3], "Session 038 seq 1181: a duration pick at full coverage shows its schedule unchanged")
+	and not lasting.extras[3], "Session 038 from seq 1751: a duration pick at full coverage shows its schedule unchanged")
+Tip("metamorphosis", string.format(metaText, "27.7"))
+Offer("spell", lastingRank)
+Emit("AZSCARDTIP", "i=1;text=使你造成的所有伤害提高35%，持续16.8秒。每27.7秒施放一次。")
+local partial = damage.Preview(AZS_CARDS, lastingRank)
+assert(partial.before == 12 and partial.after == 16.8 and math.abs(partial.extras[2].before - 12 / 27.7) < 1e-9
+	and math.abs(partial.extras[2].after - 16.8 / 27.7) < 1e-9, "Session 038 seq 1184 (image 2): coverage 43% to 61%")
 Tip("metamorphosis", string.format(metaText, "24.9"))
 local empowerNew = Skill("demonic_empowerment", 47193, 1, 1, "c7:0:7", 1)
 Offer("spell", empowerNew)
@@ -1033,6 +1039,35 @@ Sheet(1000000, 25, 1000000)
 local tiny = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Tiny damage trinket",
 	effect = "伤害+0.01%", note = "占用一个饰品栏位 · 1 2" })
 assert(tiny and tiny.gain > 0 and tiny.gain < 0.005 and not tiny.verifiedZero, "a tiny positive gain is not a zero")
+
+-- Session 038 s02 seq 391-444: Endless continues the same hero, and the native
+-- resends no unchanged description, gear or sheet at the transition.
+Start("azs:r00000013", 600, 40)
+AZS_CAPS = { cdr = 80, crit = 100 }
+Emit("AZSCAPS")
+Gear(Row(ring, { 599, "伤害+598.6%", 4 }))
+Learned({ { key = "metamorphosis", spell = 47241, rank = 2, cdmax = 7 } }, true)
+Stats(691, 20, 80)
+local endlessText = "使你造成的所有伤害提高35%%，持续%s秒。每7秒施放一次。"
+Tip("metamorphosis", string.format(endlessText, "13.8"))
+local endlessMeta = Skill("metamorphosis", 47241, 3, 3, "u40:15:61")
+local endlessRing = Jewel(ring, "grow", "伤害+9%", "伤害=598.6%=607.6%=+", 2)
+Offer("spell", endlessMeta)
+Emit("AZSCARDTIP", "i=1;text="..string.format(endlessText, "19.3"))
+assert(damage.Preview(AZS_CARDS, endlessMeta).unit == "duration" and damage.Preview(jewelHand, endlessRing),
+	"the Campaign forecasts before the victory")
+AZS_RUN.ph = "victory"
+Emit("AZSRUN")
+AZS_RUN.ph, AZS_RUN.endless = "playing", 1
+Emit("AZSRUN")
+Offer("spell", endlessMeta)
+Emit("AZSCARDTIP", "i=1;text="..string.format(endlessText, "19.3"))
+local endlessSchedule = damage.Preview(AZS_CARDS, endlessMeta)
+assert(endlessSchedule and endlessSchedule.unit == "duration" and endlessSchedule.before == 13.8
+	and endlessSchedule.after == 19.3, "an Endless upgrade still has the Campaign's current description")
+assert(damage.Preview(jewelHand, endlessRing), "the first Endless ring keeps the worn jewelry and the sheet")
+Start("azs:r00000014", 0, 1)
+assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without them")
 
 AZS_RequestAbilities = nil
 Start("original", 0, 1)

@@ -537,6 +537,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			local cap = (key == "crit" or key == "cdr") and SurvivorUI_RebornAnalysisModel.Number(caps[key]) or nil
 			local raw = before + spec.delta
 			notes[target] = notes[target] or {}
+			if cap and spec.delta < 0 and before >= cap then
+				-- A capped sheet hides how far the total exceeds the cap, so a loss there has no known result.
+				table.insert(notes[target], { label = SurvivorUI_T(sheetLabels[key]),
+					value = SurvivorUI_TF("At cap {1}%, result unknown", Number(cap)) })
+				return
+			end
 			table.insert(notes[target], HeroLine(SurvivorUI_T(sheetLabels[key]), before, cap and math.min(raw, cap) or raw))
 			if cap and spec.delta > 0 then
 				local text
@@ -576,6 +582,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			elseif extra.unit == "coverage" and extra.after then
 				value = (extra.before and extra.before ~= extra.after and Percent(100 * extra.before).." → " or "")
 					.."|cff85e8a8"..Percent(100 * extra.after).."|r"
+			elseif extra.unit == "frequency" and extra.cap and extra.cap.effectiveBefore == extra.cap.value then
+				-- At the cap the waste line says it; a rounded sheet leaves no sound upper bound here.
+				value = nil
 			elseif extra.gain == 0 then
 				value = Percent(0)
 			elseif extra.gain then
@@ -741,7 +750,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		if rows then return ClassicLayout(button, true, hand, card, nil, true) end
 		return ClassicLayout(button, false, hand, card)
 	end
-	if bare or comparison then forecast = nil end
+	if bare then forecast = nil end
 	skin.luckDetail = luckDetail
 	local previous = skin.forecast
 	local expanded = fullTotals[1] and table.concat(fullTotals, "\n") or nil

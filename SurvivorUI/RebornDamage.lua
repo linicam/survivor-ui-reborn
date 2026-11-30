@@ -115,17 +115,17 @@ local function Context()
 	end
 	local level, endless = Model.Number(AZS_RUN.lvl), tonumber(AZS_RUN.endless) == 1
 	local active = AZS_RUN.ph == "playing" or AZS_RUN.ph == "choosing" or AZS_RUN.ph == "paused"
-	if not scope or scope.run ~= run or scope.endless ~= endless then
-		-- Caps describe the same hero build across Campaign and Endless.
-		-- The native stream separately announces changes to these limits.
-		local same = scope and scope.run == run
+	if not scope or scope.run ~= run then
 		scope = { run = run, endless = endless, level = level, active = active, tips = {}, ranks = {},
-			pendingSkills = {}, pendingJewelry = {}, critCap = same and scope.critCap or nil,
-			cdrCap = same and scope.cdrCap or nil }
+			pendingSkills = {}, pendingJewelry = {} }
 		Invalidate()
-	elseif scope.active ~= active then
-		scope.level, scope.active = level, active
-		InvalidateStats(scope)
+	elseif scope.endless ~= endless or scope.active ~= active then
+		-- Endless continues the same hero, and a victory or death screen
+		-- changes no value. The native resends descriptions, gear and the
+		-- sheet only when they change: in Session 038 none of Metamorphosis'
+		-- 19 Endless upgrades would otherwise have had a description.
+		scope.endless, scope.level, scope.active = endless, level, active
+		Invalidate()
 	elseif scope.level ~= level then
 		-- Level can change the effective spell description. The native
 		-- character sheet's additive percentages come from the build.
@@ -231,7 +231,7 @@ function Damage.Equipment(kind, rows)
 			if not hadPending and current.gearBaselineMatched then
 				current.gearBaseline, current.gearBaselineMatched = nil, nil
 			end
-			current.bonuses, current.jewelryItems = bonuses, items
+			current.bonuses, current.jewelryItems, current.jewelryRows = bonuses, items, rows
 		end
 		InvalidateStats(current)
 		current[kind] = signature
@@ -557,9 +557,20 @@ local function JewelryGain(current, card)
 	if (card.slot ~= "ring" and card.slot ~= "trinket")
 		or (card.mode ~= "grow" and card.mode ~= "new") then return end
 	local gear = SurvivorUI_RebornJewelry()
-	if not gear.complete then return end
+	local rows = gear.complete and gear.items or nil
+	-- The Run History isolates Endless gear until Endless's first AZSGEAR line,
+	-- while the hero keeps it (Session 038 s02 seq 393-451): the rows last
+	-- received in this run stand for it until then.
+	if not rows and current.endless and current.jewelryRows then
+		rows = {}
+		for _, row in ipairs(current.jewelryRows) do
+			if not row then return end
+			table.insert(rows, { slotRaw = row.slot, name = row.name, icon = row.icon, effect = row.text })
+		end
+	end
+	if not rows then return end
 	local worn, count = nil, 0
-	for _, row in ipairs(gear.items) do
+	for _, row in ipairs(rows) do
 		if row.slotRaw == card.slot then
 			count = count + 1
 			if row.name == card.name then

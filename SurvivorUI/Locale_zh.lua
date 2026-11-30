@@ -62,6 +62,7 @@ SurvivorUI_WORDS.zh = {
 	["At cap {1}%: {2}% wasted"] = "已达上限 {1}%：浪费 {2}%",
 	["Reaches cap {1}% after this pick"] = "选择后达到上限 {1}%",
 	["Exceeds cap {1}%: {2}% wasted"] = "超出上限 {1}%：浪费 {2}%",
+	["At cap {1}%, result unknown"] = "已达上限 {1}%，替换后未知",
 	["Effective cooldown"] = "有效冷却",
 	["Duration"] = "持续时间",
 	["Coverage in continuous play"] = "连续战斗覆盖率",

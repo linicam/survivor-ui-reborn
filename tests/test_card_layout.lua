@@ -212,6 +212,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local quickCap = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(quickCap, "80% → 80%") and Find(quickCap, zh and "已达上限 80%：浪费 8.3%" or "At cap 80%: 8.3% wasted"),
 			locale .. ": images 9 and 10, a cooldown pick at the 80% cap is wasted")
+		Check(not Find(quickCap, zh and "施放频率最多提升" or "Cast rate, up to"), locale .. ": no rate bound from a capped, rounded sheet")
 		local veknilash = scene.frames.Dump(scene.native.buttons[3])
 		local luckDrop = Find(veknilash, "169% → ")
 		Check(luckDrop and string.find(luckDrop.text, "|cfff56b5c108.4%|r", 1, true), locale .. ": image 7, a Luck loss is red")
@@ -220,6 +221,15 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			locale .. ": legendary odds share one precision")
 		Check(Find(veknilash, "148") == nil and Find(veknilash, zh and "人物伤害加成" or "Hero damage bonus")
 			and Find(veknilash, "264% → 269%"), locale .. ": the replacing amulet's damage reads on the hero")
+
+		scene.Show("capped-loss")
+		local cappedLoss = scene.frames.Dump(scene.native.buttons[3])
+		-- At +2 the English card drops its optional lines to fit.
+		Check((Find(cappedLoss, zh and "已达上限 80%，替换后未知" or "At cap 80%, result unknown")
+			or not Find(cappedLoss, zh and "人物冷却缩减" or "Hero cooldown reduction")) and not Find(cappedLoss, "80% → 68%"),
+			locale .. " +" .. bump .. ": a loss under a capped sheet claims no result")
+		Check(bump == 2 and not zh or Find(cappedLoss, zh and "已达上限 80%，替换后未知" or "At cap 80%, result unknown"),
+			locale .. " +" .. bump .. ": the capped loss is stated where it fits")
 
 		scene.Show("scheduling")
 		local meta = scene.frames.Dump(scene.native.buttons[1])

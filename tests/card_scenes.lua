@@ -299,7 +299,7 @@ return function(locale)
 		forecasts = {
 			{ unit = "direct", gain = 5.69, stat = "dmg", statBefore = 264, statAfter = 284.7 },
 			{ unit = "frequency", gain = 0, verifiedZero = true, stat = "cdr", statBefore = 80, statAfter = 80,
-				label = cooldown, cap = { state = "item_growth_no_gain", value = 80, scope = "character" } },
+				label = cooldown, cap = { state = "item_growth_no_gain", value = 80, scope = "character", effectiveBefore = 80, effectiveAfter = 80 } },
 		},
 		luck = { [3] = { label = T("Luck", "幸运"), luckBefore = 169, luckAfter = 108.4, legendaryBefore = 17.9, legendaryAfter = 10.81 } },
 		sheet = { dmg = 264, crit = 20, critd = 80, cdr = 80, xp = 57 },
@@ -307,6 +307,10 @@ return function(locale)
 	Scene({
 		name = "shift-compare", label = T("Shift comparison with hover", "按住 Shift 比较并悬停"), base = "jewelry-upgrades",
 		shift = true, hover = 2, closeups = {},
+	})
+	Scene({
+		name = "capped-loss", label = T("Losing cooldown at the cap", "上限处失去冷却"), base = "jewelry-upgrades", closeups = {},
+		sheet = { dmg = 251, crit = 30, critd = 80, cdr = 80, xp = 18 },
 	})
 	Scene({
 		name = "forecast-hover", label = T("Forecast hover", "预测悬停"), base = "jewelry-upgrades", hover = 1, closeups = {},
@@ -317,7 +321,8 @@ return function(locale)
 	for _, scene in ipairs(scenes) do
 		local base = scene.base and byName[scene.base]
 		if base then
-			scene.hand, scene.gear, scene.forecasts, scene.sheet = base.hand, base.gear, base.forecasts, base.sheet
+			scene.hand, scene.gear, scene.forecasts = base.hand, base.gear, base.forecasts
+			scene.sheet = scene.sheet or base.sheet
 		end
 	end
 	return scenes, byName

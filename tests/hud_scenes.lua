@@ -86,7 +86,7 @@ return function(locale)
 	Scene({ name = "endless-late", label = T("Long Endless run", "长时间无尽"), phase = "playing", time = 4012,
 		before = scenes[table.getn(scenes)],
 		run = Copy(run, { endl = 1, endless = 1, won = 1, bs = 4, bk = 27, ek = 23, en = 23, nbs = "unknown", nbm = "time", nb = 47,
-			nbat = 4058, nbn = "", left = 0, lvl = 112, kills = 48211, dealt = 987654321098, gold = 1843920, ge = 2210400, taken = 4421093,
+			nbat = 4058, nbn = "", left = 0, lvl = 112, kills = 48211, gk = 57, dealt = 987654321098, gold = 1843920, ge = 2210400, taken = 4421093,
 			hp = 21840, hpm = 25500 }),
 		zone = zone, schedule = victorySchedule, lairs = lairs, stats = { luck = 3.8, dmg = 8423, crit = 100, critd = 912 },
 		build = endlessBuild,
