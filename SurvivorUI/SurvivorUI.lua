@@ -4205,8 +4205,9 @@ function storm.Rest(line)
 		periodic, key = true, "dealt~"
 	end
 	amount = tonumber(amount)
-	-- Reborn 0.8.4 writes "for 0" for every hit (Session 038): nothing to show.
+	-- A native line without its amount reads "for 0" (Session 038, late in the run): nothing to show.
 	if amount == 0 then
+		if SurvivorUI_RebornZeroHit then SurvivorUI_RebornZeroHit(line) end
 		return false
 	end
 	if crit and amount > SurvivorUI_CritFloor() then
@@ -4247,7 +4248,8 @@ damageEvents:SetScript("OnEvent", function()
 		return
 	end
 	local target, amount, crit, periodic, source = ParseDamage(arg1 or "")
-	-- A zero amount is the native line without its number (Reborn 0.8.4, Session 038), not a hit to show.
+	-- A zero amount is a native line without its number (Session 038), not a hit to show.
+	if target and tonumber(amount) == 0 and SurvivorUI_RebornZeroHit then SurvivorUI_RebornZeroHit(arg1) end
 	if target and tonumber(amount) ~= 0 then
 		-- A crit that beats its ability's best, or the run's biggest, as
 		-- chosen: its moment, held still.

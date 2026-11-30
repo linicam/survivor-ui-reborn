@@ -1077,6 +1077,7 @@ group("frame pacing", function()
 	for _ = 1, 100 do tick(0.02) end
 	tick(0.4)
 	tick(2.5)
+	for _ = 1, 5 do SurvivorUI_RebornZeroHit("Imp's Firebolt hits Kobold for 0 Fire damage.") end
 	for _ = 1, 3000 do tick(0.02) end
 	local pace = lastEvent("frame_pacing")
 	check("pacing: a sample once a minute", pace ~= nil)
@@ -1084,6 +1085,9 @@ group("frame pacing", function()
 	eq("pacing: frames of a quarter second or more", pace and pace.data.hitches, 2)
 	eq("pacing: frames of a second or more", pace and pace.data.stalls, 1)
 	eq("pacing: Lua memory in whole KB", pace and pace.data.memoryKb, 20480)
+	eq("pacing: lines without an amount are counted per minute", pace and pace.data.zeroHits, 5)
+	eq("pacing: the first three such lines are kept", count("zero_hit"), 3)
+	eq("pacing: a kept line is whole", lastEvent("zero_hit").data.line, "Imp's Firebolt hits Kobold for 0 Fire damage.")
 	local samples = count("frame_pacing")
 	for _ = 1, 100 do tick(0.02) end
 	eq("pacing: the next sample waits for its minute", count("frame_pacing"), samples)

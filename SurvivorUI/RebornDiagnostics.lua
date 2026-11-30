@@ -1373,9 +1373,24 @@ end
 local PACING_SECONDS, HITCH, STALL = 60, 0.25, 1
 local pacing
 
+-- Combat lines that arrive without their amount ("for 0"), counted per pacing
+-- minute with the first three kept whole. In Session 038 numbers showed early
+-- and turned to 0 while the demon damage bonus grew to 195,219,968%; the
+-- counts date the change and the lines name the source.
+local ZERO_SAMPLES = 3
+function SurvivorUI_RebornZeroHit(line)
+	if not (recording and pacing and pacing.session == session) then return end
+	pacing.zeroHits = pacing.zeroHits + 1
+	if pacing.zeroSamples < ZERO_SAMPLES then
+		pacing.zeroSamples = pacing.zeroSamples + 1
+		SurvivorUI_RebornRecord("zero_hit", { line = line, runTime = RunClock() and Round(RunClock()) })
+	end
+end
+
 local function ObservePacing(now)
 	if not pacing or pacing.session ~= session then
-		pacing = { session = session, last = now, since = now, frames = 0, worst = 0, hitches = 0, stalls = 0 }
+		pacing = { session = session, last = now, since = now, frames = 0, worst = 0, hitches = 0, stalls = 0,
+			zeroHits = 0, zeroSamples = 0 }
 		return
 	end
 	local gap = now - pacing.last
@@ -1387,8 +1402,9 @@ local function ObservePacing(now)
 	local runTime, phase = RunClock()
 	SurvivorUI_RebornRecord("frame_pacing", { seconds = Round(now - pacing.since), frames = pacing.frames,
 		worstMs = math.floor(1000 * pacing.worst + 0.5), hitches = pacing.hitches, stalls = pacing.stalls,
-		memoryKb = gcinfo and math.floor(gcinfo()) or nil, runTime = runTime and Round(runTime), phase = phase })
-	pacing.since, pacing.frames, pacing.worst, pacing.hitches, pacing.stalls = now, 0, 0, 0, 0
+		memoryKb = gcinfo and math.floor(gcinfo()) or nil, runTime = runTime and Round(runTime), phase = phase,
+		zeroHits = pacing.zeroHits > 0 and pacing.zeroHits or nil })
+	pacing.since, pacing.frames, pacing.worst, pacing.hitches, pacing.stalls, pacing.zeroHits = now, 0, 0, 0, 0, 0
 end
 
 local timer = CreateFrame and CreateFrame("Frame") or nil
@@ -1747,8 +1763,8 @@ end
 
 -- The argument layout of a few of the hero's damage events from the ninth
 -- argument on (past the GUIDs and names): each one's type, and its value when
--- a number. Session 038's native feed saw no hit at all, and its 1.12 chat
--- lines read "for 0", as they do when the amount argument is not a number.
+-- a number. Session 038's native feed saw no hit at all, and later in the run
+-- its 1.12 chat lines read "for 0", as they do when the amount is missing.
 local DAMAGE_SHAPES = { SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true }
 local function Shape(subevent, ...)
 	local parts = { subevent, "n=" .. select("#", ...) }
