@@ -838,12 +838,11 @@ local function FillLuck(level)
 		card:Hide()
 		return
 	end
-	-- The hero's luck and the level's, summed: what the cards roll with. Reborn
-	-- shows the character sheet's Luck alone, the level's part on the card,
-	-- and beside it a card's Legendary chance.
-	local odds = Odds(1 + luck + LevelBonus(level))
-	local text = "|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%",
-		(Reborn() and luck or luck + LevelBonus(level)) * 100)).."|r"
+	-- The hero's luck and the level's, summed: what the cards roll with. The
+	-- Reborn character sheet leaves the level's part out; the card names both.
+	local rolled = luck + LevelBonus(level)
+	local odds = Odds(1 + rolled)
+	local text = "|cff59e68c"..SurvivorUI_TF("Luck {1}", string.format("%+.0f%%", rolled * 100)).."|r"
 	-- The side odds already show the Legendary chance; the center repeats it only without them.
 	if Reborn() and not SidesOn() then
 		local legendary = "|cffff8000"..SurvivorUI_TF("Legendary {1}", Percent(odds[5])).."|r"

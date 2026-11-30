@@ -94,8 +94,8 @@ local function Texts(frames, root)
 end
 
 local REBORN_NOTE = "Reborn 0.8.3: upgrade, ring and trinket cards; new spells roll one rarity lower. Amulets have fixed rarities; a hoard's bonus is excluded. Luck's effect on gear drops is not established."
-check("reborn bar: the side odds carry the Legendary chance, so the center shows the character's Luck alone",
-	scene.panel.luck:GetText() == "|cff59e68cLuck +109%|r", scene.panel.luck:GetText())
+check("reborn bar: the sheet's Luck and the level's part summed, as the cards roll",
+	scene.panel.luck:GetText() == "|cff59e68cLuck +139%|r", scene.panel.luck:GetText())
 
 check("reborn card: the level's part named apart", card.title:GetText() == "Luck 109% + level 30% (Lv. 30)", card.title:GetText())
 check("reborn card: the shared scope note", card.reborn:GetText() == REBORN_NOTE)
