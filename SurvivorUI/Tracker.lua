@@ -1497,7 +1497,8 @@ local function Draw(game, phase)
 				head.curseLines[i] = line
 			end
 			local item = curseItems[i]
-			line.time:SetText(item.left and string.format("%ds", math.ceil(item.left)) or "")
+			-- A curse with no duration (the instant horde) says so instead of a blank time.
+			line.time:SetText(item.left and string.format("%ds", math.ceil(item.left)) or item.event and SurvivorUI_T("Instant") or "")
 			line.time:SetTextColor(1, 0.45, 0.45)
 			-- The effect keeps clear of the time: the "Curse" prefix goes first,
 			-- then a long unrecognized server text ends in an ellipsis.

@@ -580,8 +580,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 					and SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
 					or SurvivorUI_TF("{1} s", Number(extra.after))
 			elseif extra.unit == "coverage" and extra.after then
-				value = (extra.before and extra.before ~= extra.after and Percent(100 * extra.before).." → " or "")
-					.."|cff85e8a8"..Percent(100 * extra.after).."|r"
+				value = (extra.before and extra.before ~= extra.after and Number(100 * extra.before, false, 1).."% → " or "")
+					.."|cff85e8a8"..Number(100 * extra.after, false, 1).."%|r"
 			elseif extra.unit == "frequency" and extra.cap and extra.cap.effectiveBefore == extra.cap.value then
 				-- At the cap the waste line says it; a rounded sheet leaves no sound upper bound here.
 				value = nil
@@ -593,8 +593,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 				if extra.unit == "frequency" and shown == "0%" then shown = "<1%" end
 				value = extra.gain > 0 and "|cff85e8a8+"..shown.."|r" or "−"..shown
 			end
-			-- A character-wide reduction stops at each spell's own floor: at most this much.
-			local labelKey = extra.unit == "frequency" and forecast.stat == "cdr" and "Cast rate, up to" or extraLabels[extra.unit]
+			-- A character-wide reduction stops at each spell's own floor: the rate of the spells above it.
+			local labelKey = extra.unit == "frequency" and forecast.stat == "cdr" and "Cast rate of spells above their floor"
+				or extraLabels[extra.unit]
 			if value and labelKey then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
 			end
@@ -620,7 +621,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			luckDetail = luck
 		end
 	end
-	local noteSize, noteGap = compact and 11 or 12, compact and 1 or 3
+	local noteSize, noteGap = compact and 11 or 12, compact and 2 or 6
 	local noteCount, signature = 0, ""
 	local function RenderNotes(list)
 		for _, note in ipairs(list or {}) do
@@ -670,8 +671,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 				if row.total:GetStringWidth() > inner then Abbreviate(true) end
 				table.insert(fullTotals, spec.name.."  "..spec.total)
 			end
-			Place(row.total, "TOPLEFT", MARGIN, bodyY + 1, inner)
-			bodyY = bodyY + 1 + Height(row.total)
+			Place(row.total, "TOPLEFT", MARGIN, bodyY + noteGap, inner)
+			bodyY = bodyY + noteGap + Height(row.total)
 		end
 		if spec.full then table.insert(fullTotals, spec.full) end
 		RenderNotes(notes[index])
@@ -694,7 +695,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	if effectText then
 		skin.effects:SetText(effectText)
 		Font(skin.effects, rows and rows[1] and body or body + 1, "LEFT", PAPER)
-		skin.effects:SetSpacing(2)
+		skin.effects:SetSpacing(compact and 2 or 4)
 		Place(skin.effects, "TOPLEFT", MARGIN, bodyY, inner)
 		bodyY = bodyY + Height(skin.effects) + gap
 	end

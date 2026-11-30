@@ -958,8 +958,22 @@ local empowerNew = Skill("demonic_empowerment", 47193, 1, 1, "c7:0:7", 1)
 Offer("spell", empowerNew)
 Emit("AZSCARDTIP", "i=1;text=你的恶魔造成的伤害提高20%，攻击速度提高30%，持续11秒。当有一个在你身边作战时施放。需要天赋「恶魔仆从」。每22秒施放一次。")
 local empower = damage.Preview(AZS_CARDS, empowerNew)
-assert(empower.unit == "cooldown" and empower.before == nil and empower.after == 22 and not empower.extras,
-	"Session 037 seq 65-76: the offered acquisition interval equals the learned one")
+assert(empower.unit == "duration" and empower.before == nil and empower.after == 11
+	and empower.extras[1].unit == "cooldown" and empower.extras[1].after == 22
+	and empower.extras[2].unit == "coverage" and empower.extras[2].after == 0.5,
+	"Session 037 seq 65-76: an acquisition shows the offered duration, interval and coverage")
+local empowerText = "你的恶魔造成的伤害提高20%%，攻击速度提高30%%，持续%s秒。当有一个在你身边作战时施放。需要天赋「恶魔仆从」。每22秒施放一次。"
+local learnedBefore = AZS_SPELLS
+Learned({ { key = "demonic_empowerment", spell = 47193, rank = 1 } }, true)
+Tip("demonic_empowerment", string.format(empowerText, "11"))
+local empowerRank = Skill("demonic_empowerment", 47193, 2, 2, "u30:0:30")
+Offer("spell", empowerRank)
+Emit("AZSCARDTIP", "i=1;text="..string.format(empowerText, "14.3"))
+local lastingEmpower = damage.Preview(AZS_CARDS, empowerRank)
+assert(lastingEmpower and lastingEmpower.unit == "duration" and lastingEmpower.before == 11 and lastingEmpower.after == 14.3
+	and lastingEmpower.extras[2].unit == "coverage" and math.abs(lastingEmpower.extras[2].after - 14.3 / 22) < 1e-9,
+	"Session 039 image 1: a Demonic Empowerment duration pick shows duration, interval and coverage")
+Learned(learnedBefore, true)
 local painText = "向26码范围内的随机敌人发射1枚飞弹，每枚造成%d点火焰伤害。每%s秒施放一次。"
 Tip("searing_pain", string.format(painText, 300, "1.2"))
 local painRank = Skill("searing_pain", 5676, 5, 4, "c23:10:31 d65:234:451")
@@ -1039,6 +1053,30 @@ Sheet(1000000, 25, 1000000)
 local tiny = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Tiny damage trinket",
 	effect = "伤害+0.01%", note = "占用一个饰品栏位 · 1 2" })
 assert(tiny and tiny.gain > 0 and tiny.gain < 0.005 and not tiny.verifiedZero, "a tiny positive gain is not a zero")
+
+-- Session 039 images 6 and 10: a two-stat ring, and a new piece that states its stat's jewelry total.
+Start("azs:r00000015", 300, 20)
+AZS_CAPS = { cdr = 80, crit = 100 }
+Emit("AZSCAPS")
+local ashen = { slot = "ring", bonus = "ashen", name = "灰烬强效毁灭指环", icon = "INV_Jewelry_Ring_Ashen" }
+local earth = { slot = "trinket", bonus = "earthstrike", name = "大地打击", icon = "Spell_Nature_AbolishMagic" }
+Gear(Row(ashen, { 15, "伤害+15% · 暴击几率+14%", 2 }))
+Stats(115, 34, 80)
+local twoStat = damage.Preview(jewelHand, Jewel(ashen, "grow", "伤害+20%, 暴击几率+5%", "伤害=15%=35%=+^暴击几率=14%=19%=+", 2))
+local expected = 100 * ((235 / 215) * (1 + 0.39 * 0.8) / (1 + 0.34 * 0.8) - 1)
+assert(twoStat and twoStat.unit == "expected" and math.abs(twoStat.gain - expected) < 1e-6,
+	"a two-stat ring combines its direct and critical gains")
+assert(damage.Preview(jewelHand, Jewel(ashen, "grow", "伤害+20%, 暴击几率+5%", "伤害=15%=35%=+^暴击几率=14%=20%=+", 2)) == nil,
+	"each stated total must match its effect")
+assert(damage.Preview(jewelHand, Jewel(ashen, "grow", "伤害+20%, 所有法术目标+1", "伤害=15%=35%=+", 2)) == nil,
+	"an effect that is not a sheet stat keeps the forecast out")
+local earthCard = Jewel(earth, "new", "伤害+46.8%", "伤害=15%=61.8%=+", 3)
+earthCard.note = "占用一个饰品栏位 · 0 2"
+local acquired = damage.Preview(jewelHand, earthCard)
+assert(acquired and acquired.unit == "direct" and math.abs(acquired.gain - 100 * (261.8 / 215 - 1)) < 1e-6
+	and acquired.statBefore == 115, "Session 039 seq 1031: a new piece with its stat's total is forecast")
+earthCard.detail = "伤害=20%=66.8%=+"
+assert(damage.Preview(jewelHand, earthCard) == nil, "a total that does not start at the worn jewelry is rejected")
 
 -- Session 038 s02 seq 391-444: Endless continues the same hero, and the native
 -- resends no unchanged description, gear or sheet at the transition.

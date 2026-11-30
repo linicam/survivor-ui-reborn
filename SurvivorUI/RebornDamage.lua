@@ -348,7 +348,10 @@ end
 -- interval at a 0.1 s resolution, as AZSSPELLS cdmax does. English is unrecorded.
 local intervalPatterns = { "每([%d.]+)秒施放一次。?%s*$", "[Ee]very ([%d.]+) sec" }
 -- Self buffs whose description states one duration before the interval.
-local sustained = { metamorphosis = { "持续([%d.]+)秒", "for ([%d.]+) sec" } }
+-- Demonic Empowerment's "持续11秒" is Session 037 seq 65-76's text; it recasts
+-- when ready while a demon fights beside the hero.
+local sustained = { metamorphosis = { "持续([%d.]+)秒", "for ([%d.]+) sec" },
+	demonic_empowerment = { "持续([%d.]+)秒", "for ([%d.]+) sec" } }
 
 local function Describe(key, text, spell)
 	local skill = semantics[key]
@@ -553,6 +556,21 @@ local function Spell(current, card, queued)
 	return primary
 end
 
+-- Every effect of a jewelry line ("伤害+20%, 暴击几率+5%", worn as
+-- "伤害+115% · 暴击几率+34%") as a sheet stat, or nil when any is not one.
+local function Effects(text)
+	local found = {}
+	for part in string.gmatch(string.gsub(text or "", " \194\183 ", ", ")..", ", "(.-),%s+") do
+		local stat, value, label = PositiveEffect(part)
+		if not stat then return end
+		table.insert(found, { stat = stat, gain = value, label = label })
+	end
+	if found[1] then return found end
+end
+
+-- The stat gains a ring or trinket offer adds, each confirmed against the
+-- worn jewelry where the card states a total: a growth, and since Session
+-- 039 a new piece too ("伤害=57.6%=104.4%=+" beside "伤害+46.8%").
 local function JewelryGain(current, card)
 	if (card.slot ~= "ring" and card.slot ~= "trinket")
 		or (card.mode ~= "grow" and card.mode ~= "new") then return end
@@ -579,24 +597,37 @@ local function JewelryGain(current, card)
 			end
 		end
 	end
+	local effects = Effects(card.effect)
+	if not effects then return end
+	local stated = card.detail and card.detail ~= ""
 	if card.mode == "new" then
 		local used, capacity = string.match(card.note or "", " · (%d+)[ /]+(%d+)$")
-		if worn or (card.detail and card.detail ~= "") or tonumber(used) ~= count or tonumber(capacity) ~= 2 or count >= 2 then return end
-		return PositiveEffect(card.effect)
+		if worn or tonumber(used) ~= count or tonumber(capacity) ~= 2 or count >= 2 then return end
+		if not stated then return effects end
+	else
+		local icon = worn and string.match(worn.icon or "", "([^\\]+)$")
+		local old = worn and Effects(worn.effect)
+		if not icon or icon ~= card.icon or not old or table.getn(old) ~= table.getn(effects) or not stated then return end
+		for index, effect in ipairs(effects) do
+			if old[index].stat ~= effect.stat then return end
+		end
 	end
+	-- The preview totals are for the whole stat, so each change must start
+	-- at the worn total and add what the card says it adds.
 	local changes = Model.JewelryChanges(card.detail)
-	local change = changes and changes[1]
-	local icon = worn and string.match(worn.icon or "", "([^\\]+)$")
-	local old = worn and PositiveEffect(worn.effect)
-	local stat, gain = PositiveEffect(card.effect)
-	if not icon or icon ~= card.icon or not stat or old ~= stat or not change or changes[2] or change.way ~= "+"
-		or JewelryStat(change.label) ~= stat then return end
-	local before = Model.Number(string.match(change.before, "^([%d.]+)%%$"))
-	local after = Model.Number(string.match(change.after, "^([%d.]+)%%$"))
-	-- The preview totals are for the whole stat, so verify the delta
-	-- against the single positive effect the card says it adds.
-	if before and after and math.abs(before - current.bonuses[stat]) <= 0.21
-		and math.abs((after - before) - gain) <= 0.21 then return stat, after - before, change.label end
+	if not changes or table.getn(changes) ~= table.getn(effects) then return end
+	local gains = {}
+	for index, change in ipairs(changes) do
+		local effect = effects[index]
+		local before = Model.Number(string.match(change.before, "^([%d.]+)%%$"))
+		local after = Model.Number(string.match(change.after, "^([%d.]+)%%$"))
+		if change.way ~= "+" or JewelryStat(change.label) ~= effect.stat or not (before and after)
+			or math.abs(before - current.bonuses[effect.stat]) > 0.21 or math.abs((after - before) - effect.gain) > 0.21 then
+			return
+		end
+		gains[index] = { stat = effect.stat, gain = after - before, label = change.label }
+	end
+	return gains
 end
 
 -- A growth stat on the native sheet: character cooldown reduction or
@@ -633,14 +664,42 @@ local function GrowthGain(current, card, stat, gain, label)
 	return forecast
 end
 
+-- Several damage and critical stats on one piece (image 6 of Session 039's
+-- feedback: "伤害+20%, 暴击几率+5%"): one expected gain per hit that can crit.
+local function Combined(current, card, gains)
+	local stats = current.stats
+	if current.critAwaitingStats then return nil, "critical_sheet" end
+	local chance, bonus = stats.crit, stats.critd
+	if not (chance and chance >= 0 and chance <= 100 and bonus and bonus >= 0) then return nil, "critical_sheet" end
+	local direct, afterChance, afterBonus = 1, chance, bonus
+	for _, gain in ipairs(gains) do
+		if gain.stat == "dmg" then
+			direct = Model.DamageRatio(stats.dmg, stats.dmg + gain.gain)
+			if not direct then return nil, "no_gain" end
+		elseif gain.stat == "crit" then
+			if not current.critCap or chance > current.critCap then return nil, "critical_cap" end
+			afterChance = CharacterCapState(chance, gain.gain, current.critCap, card.mode == "grow").effectiveAfter
+		elseif gain.stat == "critd" then
+			afterBonus = bonus + gain.gain
+		else
+			return nil, "jewelry_mixed"
+		end
+	end
+	local relative = 100 * (Model.ExpectedHitRatio(direct, chance, bonus, afterChance, afterBonus) - 1)
+	if relative <= 0 then return nil, "no_gain" end
+	return { unit = "expected", gain = relative, label = gains[1].label }
+end
+
 local function Jewelry(current, card)
 	if card.slot ~= "ring" and card.slot ~= "trinket" then return nil, "jewelry_scope" end
 	if not EffectiveContext(current) then return nil, "pending_choice" end
 	if not current.jewelry then return nil, "worn_jewelry" end
-	local stat, gain, label = JewelryGain(current, card)
-	if not stat then return nil, "jewelry_delta" end
+	local gains = JewelryGain(current, card)
+	if not gains then return nil, "jewelry_delta" end
 	if not current.stats then return nil, "character_sheet" end
 	local stats = current.stats
+	if gains[2] then return Combined(current, card, gains) end
+	local stat, gain, label = gains[1].stat, gains[1].gain, gains[1].label
 	if stat == "cdr" or stat == "xp" then return GrowthGain(current, card, stat, gain, label) end
 	if stat == "dmg" then
 		local ratio = Model.DamageRatio(stats.dmg, stats.dmg + gain)

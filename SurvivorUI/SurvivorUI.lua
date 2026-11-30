@@ -1026,6 +1026,22 @@ do
 local extraButtonsReady = false
 local lastExtraButtonState = nil
 local passiveIcon
+-- The account passive takes the bar's seventh cell, Reborn's account-active
+-- button 7, while that button holds nothing; otherwise it sits under the bar.
+local function PlacePassive()
+	local inCell = not (HasAction and HasAction(7))
+	if passiveIcon.inCell == inCell then return end
+	passiveIcon.inCell = inCell
+	local size = inCell and BUTTON_SIZE or math.floor(BUTTON_SIZE * 0.72)
+	passiveIcon:ClearAllPoints()
+	if inCell then
+		passiveIcon:SetPoint("LEFT", row, "LEFT", 6 * (BUTTON_SIZE + BUTTON_GAP), 0)
+	else
+		passiveIcon:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 0, -4)
+	end
+	passiveIcon:SetWidth(size)
+	passiveIcon:SetHeight(size)
+end
 function SurvivorUI_SetRacialPassive(ability)
 	if not (ability and ability.icon) then
 		if passiveIcon then passiveIcon:Hide() end
@@ -1033,10 +1049,10 @@ function SurvivorUI_SetRacialPassive(ability)
 	end
 	if not passiveIcon then
 		passiveIcon = CreateFrame("Frame", nil, row)
-		passiveIcon:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 0, -4)
-		passiveIcon:SetWidth(math.floor(BUTTON_SIZE * 0.72))
-		passiveIcon:SetHeight(math.floor(BUTTON_SIZE * 0.72))
+		passiveIcon:SetFrameLevel(row:GetFrameLevel() + 6)
 		passiveIcon:EnableMouse(true)
+		passiveIcon:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+		passiveIcon:SetScript("OnEvent", PlacePassive)
 		passiveIcon.icon = passiveIcon:CreateTexture(nil, "ARTWORK")
 		passiveIcon.icon:SetAllPoints(passiveIcon)
 		passiveIcon:SetScript("OnEnter", function()
@@ -1053,6 +1069,7 @@ function SurvivorUI_SetRacialPassive(ability)
 	end
 	passiveIcon.ability = ability
 	passiveIcon.icon:SetTexture(ability.icon)
+	PlacePassive()
 	passiveIcon:Show()
 end
 

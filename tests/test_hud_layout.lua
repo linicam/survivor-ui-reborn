@@ -143,7 +143,10 @@ local function CheckBuild(name, scene, spec, texts)
 	end
 	local passiveBox = passive and Box(scene, passive)
 	Check(passive and passive:IsVisible() and passive.icon:GetTexture() == build.abilities[7].icon and passiveBox
-		and passiveBox.left >= 0 and passiveBox.bottom >= 0, name .. ": The Human Spirit's icon shows under the bar")
+		and passiveBox.left >= 0 and passiveBox.bottom >= 0, name .. ": The Human Spirit's icon shows")
+	local cell = SurvivorUIRow.slots and SurvivorUIRow.slots[7] and Box(scene, SurvivorUIRow.slots[7])
+	Check(passiveBox and cell and math.abs(passiveBox.left - cell.left) < 0.5 and math.abs(passiveBox.top - cell.top) < 0.5,
+		name .. ": with button 7 empty, the account passive fills the bar's seventh cell")
 	if passive then
 		Check(Hover(passive)[1] == build.abilities[7].name, name .. ": The Human Spirit's icon tooltip")
 		for _, text in ipairs(texts) do

@@ -212,7 +212,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local quickCap = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(quickCap, "80% → 80%") and Find(quickCap, zh and "已达上限 80%：浪费 8.3%" or "At cap 80%: 8.3% wasted"),
 			locale .. ": images 9 and 10, a cooldown pick at the 80% cap is wasted")
-		Check(not Find(quickCap, zh and "施放频率最多提升" or "Cast rate, up to"), locale .. ": no rate bound from a capped, rounded sheet")
+		Check(not Find(quickCap, zh and "冷却未到下限的技能施放频率" or "Cast rate of spells above their floor"), locale .. ": no rate bound from a capped, rounded sheet")
 		local veknilash = scene.frames.Dump(scene.native.buttons[3])
 		local luckDrop = Find(veknilash, "169% → ")
 		Check(luckDrop and string.find(luckDrop.text, "|cfff56b5c108.4%|r", 1, true), locale .. ": image 7, a Luck loss is red")
@@ -247,7 +247,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("growth-jewelry")
 		local quick = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(quick, zh and "人物冷却缩减" or "Hero cooldown reduction") and Find(quick, "40% → 48.3%")
-			and Find(quick, "+16%") and Find(quick, zh and "施放频率最多提升" or "Cast rate, up to"),
+			and Find(quick, "+16%") and Find(quick, zh and "冷却未到下限的技能施放频率" or "Cast rate of spells above their floor"),
 			locale .. ": cooldown jewelry shows the hero's reduction and an upper-bound cast rate")
 		Check(not Find(quick, zh and "理论施放频率" or "Theoretical cast rate"), locale .. ": a character-wide rate is not presented as every spell's")
 		local insignia = scene.frames.Dump(scene.native.buttons[2])

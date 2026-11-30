@@ -2470,7 +2470,16 @@ local function DrawGear()
 			end
 			local name = item.name or item.slot
 			local summary = SurvivorUI_RunJewelrySummary(item)
-			FitName(line, name, math.floor(WIDTH * 0.48) + (item.icon and GEAR_ROW or 0) + (line.countSpace or 0))
+			-- The stats come before the name, which the icon and the hover also
+			-- tell: a two-stat ring's line is cut only below a short name.
+			local step = SurvivorUI_PieceTextStep and SurvivorUI_PieceTextStep("Jewelry worn") or 0
+			line.tags:SetFont(line.label:GetFont() or SurvivorUI_FONT, math.max(6, 8 + FONT_BUMP + step), "OUTLINE")
+			line.tags:SetText(summary)
+			local beside = (item.icon and GEAR_ROW or 0) + (line.countSpace or 0)
+			-- 44 units keep three or four characters of the name.
+			local tagRoom = math.min(WIDTH - 8 - 44 - beside, math.max(math.floor(WIDTH * 0.48), math.ceil(line.tags:GetStringWidth()) + 10))
+			line.tagText = nil
+			FitName(line, name, tagRoom + beside)
 			FitTags(line, summary)
 			if paint.plain then
 				PaintGear(line, PLAIN[1], PLAIN[2], PLAIN[3], paint.fill, paint.edge)

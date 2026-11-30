@@ -143,49 +143,76 @@ function P.Label(frame)
 	return name or "("..(frame.GetObjectType and frame:GetObjectType() or "Frame")..")", owner or "?"
 end
 
+local function Begin()
+	local outerMs, outerKb = P.childMs, P.childKb
+	P.childMs, P.childKb = 0, 0
+	return outerMs, outerKb, gcinfo(), Clock()
+end
+
+local function Finish(entry, outerMs, outerKb, m0, t0)
+	local ms = Clock() - t0
+	local kb = gcinfo() - m0
+	if ms < 0 then ms = 0 end
+	if kb < 0 then kb = 0 end
+	local own, ownKb = ms - P.childMs, kb - P.childKb
+	P.childMs, P.childKb = outerMs + ms, outerKb + kb
+	if own < 0 then own = 0 end
+	if ownKb < 0 then ownKb = 0 end
+	entry.calls = entry.calls + 1
+	entry.ms = entry.ms + own
+	entry.kb = entry.kb + ownKb
+	if own > entry.max then
+		entry.max = own
+	end
+	P.frameMs = P.frameMs + own
+	if own > P.frameTopMs then
+		P.frameTopMs, P.frameTop = own, entry
+	end
+	if entry.script == "OnEvent" then
+		local name = event or "?"
+		local ev = P.events[name]
+		if not ev then
+			ev = { label = name, owner = "", calls = 0, ms = 0, max = 0, kb = 0 }
+			P.events[name] = ev
+		end
+		ev.calls = ev.calls + 1
+		ev.ms = ev.ms + own
+		ev.kb = ev.kb + ownKb
+		if own > ev.max then
+			ev.max = own
+		end
+	end
+end
+
+-- A wrapped script must receive every argument it would receive unwrapped:
+-- a combat log event carries its amount as the twelfth, and a nine-argument
+-- wrapper emptied Reborn's combat text and turned its lines into "for 0"
+-- while the monitor ran (Sessions 038 and 039). Lua 5.0, in the 1.12 client,
+-- cannot pass "..." on, so it keeps the nine arguments its scripts use.
+local compile = loadstring or load
+local Forwarding = compile and compile([[
+	local P, Begin, Finish = ...
+	return function(entry, orig)
+		return function(...)
+			if not P.on then return orig(...) end
+			local outerMs, outerKb, m0, t0 = Begin()
+			orig(...)
+			Finish(entry, outerMs, outerKb, m0, t0)
+		end
+	end
+]])
+local WrapAll = Forwarding and Forwarding(P, Begin, Finish)
+
 function P.Wrap(entry, orig)
+	if WrapAll then return WrapAll(entry, orig) end
 	return function(a1, a2, a3, a4, a5, a6, a7, a8, a9)
 		if not P.on then
 			orig(a1, a2, a3, a4, a5, a6, a7, a8, a9)
 			return
 		end
-		local outerMs, outerKb = P.childMs, P.childKb
-		P.childMs, P.childKb = 0, 0
-		local m0 = gcinfo()
-		local t0 = Clock()
+		local outerMs, outerKb, m0, t0 = Begin()
 		orig(a1, a2, a3, a4, a5, a6, a7, a8, a9)
-		local ms = Clock() - t0
-		local kb = gcinfo() - m0
-		if ms < 0 then ms = 0 end
-		if kb < 0 then kb = 0 end
-		local own, ownKb = ms - P.childMs, kb - P.childKb
-		P.childMs, P.childKb = outerMs + ms, outerKb + kb
-		if own < 0 then own = 0 end
-		if ownKb < 0 then ownKb = 0 end
-		entry.calls = entry.calls + 1
-		entry.ms = entry.ms + own
-		entry.kb = entry.kb + ownKb
-		if own > entry.max then
-			entry.max = own
-		end
-		P.frameMs = P.frameMs + own
-		if own > P.frameTopMs then
-			P.frameTopMs, P.frameTop = own, entry
-		end
-		if entry.script == "OnEvent" then
-			local name = event or "?"
-			local ev = P.events[name]
-			if not ev then
-				ev = { label = name, owner = "", calls = 0, ms = 0, max = 0, kb = 0 }
-				P.events[name] = ev
-			end
-			ev.calls = ev.calls + 1
-			ev.ms = ev.ms + own
-			ev.kb = ev.kb + ownKb
-			if own > ev.max then
-				ev.max = own
-			end
-		end
+		Finish(entry, outerMs, outerKb, m0, t0)
 	end
 end
 
