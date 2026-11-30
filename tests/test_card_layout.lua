@@ -73,7 +73,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("spell-upgrades")
 		local card = scene.frames.Dump(scene.native.buttons[1])
 		local primary = Find(card, zh and "伤害 +34%" or "Damage +34%")
-		local total = Find(card, zh and "累计 86% → 149%" or "Total 86% → 149%")
+		local total = Find(card, zh and "最终效果 86% → 149%" or "Skill total 86% → 149%")
 		local metricValue = Find(card, "815")
 		local rarity = Find(card, zh and "史诗" or "EPIC")
 		local title = Find(card, zh and "灼热之痛" or "Searing Pain")
@@ -93,7 +93,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			locale .. ": the projectile forecast sits with the damage change, before the cooldown change")
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
-		Check(Find(knowledge, zh and "累计 13% → 22%" or "Total 13% → 22%"), locale .. ": the raw native preview total is kept")
+		Check(Find(knowledge, zh and "最终效果 13% → 22%" or "Skill total 13% → 22%"), locale .. ": the raw native preview total is the skill's final value")
 		local capLines = 0
 		for _, region in ipairs(knowledge) do
 			if region.kind == "FontString" and string.find(Plain(region.text), "20%", 1, true)
@@ -106,11 +106,13 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("jewelry-upgrades")
 		local ring = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(ring, zh and "伤害 +10.3%" or "Damage +10.3%"), locale .. ": ring growth shows the selected delta")
-		Check(Find(ring, zh and "首饰累计 184.3% → 194.6%" or "Jewelry total 184.3% → 194.6%"), locale .. ": growth total is the worn-jewelry total")
+		Check(not Find(ring, zh and "首饰累计" or "Jewelry total") and Find(ring, zh and "人物伤害加成" or "Hero damage bonus"),
+			locale .. ": the hero's damage bonus replaces the worn-jewelry total")
 		Check(Find(ring, "251% → 261.3%") and Find(ring, "+2.93%"), locale .. ": character sheet and relative gain")
 		Check(Find(ring, zh and "强化你佩戴的戒指" or "Improves your worn ring"), locale .. ": growth note as subtitle")
 		local trinket = scene.frames.Dump(scene.native.buttons[2])
-		Check(Find(trinket, zh and "首饰累计 42.3% → 57%" or "Jewelry total 42.3% → 57%"), locale .. ": acquisition total is the jewelry aggregate")
+		Check(Find(trinket, zh and "人物冷却缩减" or "Hero cooldown reduction") and Find(trinket, "40% → 54.7%"),
+			locale .. ": an acquisition shows the hero's resulting cooldown reduction")
 		Check(Find(trinket, "1/2") and not Find(trinket, "1 2"), locale .. ": occupancy uses a slash")
 		Check(not Find(trinket, zh and "冷却时间" or "Cooldown -14.7%"), locale .. ": duplicate native line removed")
 
@@ -125,7 +127,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(remake and remake.size <= 13 + bump, locale .. ": replacing amulet lines are effects, not selected deltas")
 		local empower = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(empower, zh and "冷却缩减 +6%" or "Cooldown reduction +6%"), locale .. ": empower shows the delta, not the next-rank total")
-		Check(Find(empower, zh and "首饰累计 12% → 18%" or "Jewelry total 12% → 18%"), locale .. ": empower total is the worn-jewelry total")
+		Check(Find(empower, "40% → 46%"), locale .. ": empower shows the hero's resulting stat")
 
 		scene.Show("jewelry-upgrades")
 		local replacing = scene.frames.Dump(scene.native.buttons[3])
@@ -137,10 +139,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("recorded-wire")
 		local kelp = scene.frames.Dump(scene.native.buttons[1])
 		Check(Find(kelp, zh and "等级 1 → 2" or "Rank 1 → 2") and not Find(kelp, zh and "首饰累计 1 → 2" or "Jewelry total 1 → 2"), locale .. ": empower rank is identity, not a row")
-		Check(Find(kelp, zh and "幸运 +18%" or "Luck +18%") and Find(kelp, zh and "首饰累计 78.1% → 96.1%" or "Jewelry total 78.1% → 96.1%"), locale .. ": empower delta and worn total")
-		Check(Find(kelp, zh and "强化你佩戴的护符" or "Empowers your worn amulet"), locale .. ": empower note stays at the foot")
+		Check(Find(kelp, zh and "幸运 +18%" or "Luck +18%") and not Find(kelp, zh and "首饰累计" or "Jewelry total"), locale .. ": empower delta without the worn total")
+		Check(Find(kelp, zh and "等级 1 → 2  ·  强化你佩戴的护符" or "Rank 1 → 2  ·  Empowers your worn amulet"),
+			locale .. ": an empower's note joins its rank in the subtitle, where a growing ring's note sits")
 		local mark = scene.frames.Dump(scene.native.buttons[2])
-		Check(Find(mark, zh and "幸运 +2.2%" or "Luck +2.2%") and Find(mark, "115.1% → 117.3%"), locale .. ": aggregate growth")
+		Check(Find(mark, zh and "幸运 +2.2%" or "Luck +2.2%") and not Find(mark, "115.1% → 117.3%"), locale .. ": the worn Luck total moves to the hover")
 		local storm = scene.frames.Dump(scene.native.buttons[3])
 		local remake = Find(storm, zh and "重塑：灼热之痛, 目标+4, 伤害+20%, 30%几率再次攻击" or "Remakes: Searing Pain, Targets +4, Damage +20%, 30% chance to strike again")
 		Check(remake and remake.size <= 13 + bump, locale .. ": a remade spell's lines stay one effect in native order")
@@ -165,6 +168,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local hakkar = scene.frames.Dump(scene.native.buttons[1])
 		local crit = Find(hakkar, zh and "暴击几率 +4.8%" or "Critical chance +4.8%")
 		Check(crit and crit.size >= 18 and Find(hakkar, zh and "暴击在4秒内" or "Critical strikes burn"), locale .. ": an unscoped special clause leaves the stat a selected change")
+		Check(Find(hakkar, "40% → 44.8%"), locale .. ": an acquisition without a jewelry total still shows the hero's stat")
 
 		scene.Show("jewelry-critical")
 		local capped = scene.frames.Dump(scene.native.buttons[2])
@@ -181,7 +185,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local bolt = scene.frames.Dump(scene.native.buttons[1])
 		local hit = Find(bolt, zh and "预计每次命中" or "Est. per hit")
 		local boltDamage = Find(bolt, zh and "伤害 +34%" or "Damage +34%")
-		local boltTotal = Find(bolt, zh and "累计 86% → 149%" or "Total 86% → 149%")
+		local boltTotal = Find(bolt, zh and "最终效果 86% → 149%" or "Skill total 86% → 149%")
 		Check(hit and Find(bolt, "1032 → 1381") == hit, locale .. ": per-hit forecast on one line with both values")
 		Check(hit and boltDamage and boltTotal and hit.y > boltTotal.y and hit.size < boltDamage.size,
 			locale .. ": the forecast follows its damage change and total, smaller than the change")
@@ -196,10 +200,26 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 
 		scene.Show("cap-states")
 		local zero = scene.frames.Dump(scene.native.buttons[1])
-		Check(Find(zero, zh and "人物已达上限 100%：仅首饰成长" or "Hero at cap 100%: jewelry growth only"), locale .. ": item growth without character gain")
+		Check(Find(zero, zh and "已达上限 100%：浪费 4%" or "At cap 100%: 4% wasted") and Find(zero, "100% → 100%"),
+			locale .. ": a pick at the hero's cap says how much it wastes")
 		Check(Find(zero, zh and "伤害期望提升  0%" or "Expected damage gain  0%") and not Find(zero, "+0%"), locale .. ": a verified zero gain is shown as 0%, not hidden")
 		local reaching = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(reaching, zh and "选择后达到上限 100%" or "Reaches cap 100% after this pick") and Find(reaching, "97% → 100%"), locale .. ": reaching the cap")
+
+		scene.Show("recorded-caps")
+		local accuria = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(accuria, "264% → 284.7%") and Find(accuria, "+5.69%"), locale .. ": Session 038 seq 1600 damage ring shows the hero and the gain")
+		local quickCap = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(quickCap, "80% → 80%") and Find(quickCap, zh and "已达上限 80%：浪费 8.3%" or "At cap 80%: 8.3% wasted"),
+			locale .. ": images 9 and 10, a cooldown pick at the 80% cap is wasted")
+		local veknilash = scene.frames.Dump(scene.native.buttons[3])
+		local luckDrop = Find(veknilash, "169% → ")
+		Check(luckDrop and string.find(luckDrop.text, "|cfff56b5c108.4%|r", 1, true), locale .. ": image 7, a Luck loss is red")
+		local legendaryDrop = Find(veknilash, "17.9% → ")
+		Check(legendaryDrop and string.find(legendaryDrop.text, "10.8%", 1, true) and not string.find(legendaryDrop.text, "10.81", 1, true),
+			locale .. ": legendary odds share one precision")
+		Check(Find(veknilash, "148") == nil and Find(veknilash, zh and "人物伤害加成" or "Hero damage bonus")
+			and Find(veknilash, "264% → 269%"), locale .. ": the replacing amulet's damage reads on the hero")
 
 		scene.Show("scheduling")
 		local meta = scene.frames.Dump(scene.native.buttons[1])
@@ -237,6 +257,8 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.native.buttons[2].scripts.OnLeave(scene.native.buttons[2])
 
 		scene.Show("shift-compare")
+		Check(Find(scene.frames.Dump(scene.native.buttons[1]), "251% → 261.3%") and Find(scene.frames.Dump(scene.native.buttons[1]), "+2.93%"),
+			locale .. ": images 7 and 8, Shift keeps the hero lines and forecast")
 		local compared = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(compared, zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": Shift keeps the selected offer")
 		Check(GameTooltip:IsShown() and GameTooltip.owner == scene.native.buttons[2], locale .. ": Shift opens worn details on the hovered card")

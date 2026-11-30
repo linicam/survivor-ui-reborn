@@ -71,6 +71,12 @@ local function JewelryStat(label)
 	return jewelryStats[Trim(label)]
 end
 
+
+-- The character sheet field a jewelry line names ("伤害", "冷却缩减", "冷却时间").
+function Damage.SheetStat(label)
+	return JewelryStat(label) or reducingStats[Trim(label)]
+end
+
 local function PositiveEffect(line)
 	line = line or ""
 	local label, sign, number = string.match(line, "^(.-)%s*([%+%-])([%d.]+)%%%s*$")
@@ -263,9 +269,10 @@ function Damage.Abilities(rows, observed, complete)
 			settled = true
 		end
 	end
+	-- Session 038: no skill pick changed the character sheet; the server resends AZSSTATS when it does.
 	if changed or current.rankCount ~= count then
 		current.ranks, current.rankCount = ranks, count
-		InvalidateStats(current)
+		Invalidate()
 		Research("abilities")
 		RefreshCards()
 	elseif settled then
@@ -289,6 +296,7 @@ function Damage.CardPick(hand, card)
 		end
 		current.gearBaselineMatched = nil
 		current.pendingJewelry[key] = { offer = offer, before = before, gear = current.jewelry, hand = signature }
+		current.stats = nil
 	elseif hand.kind == "spell" and type(card.key) == "string" and card.key ~= "" and not string.find(card.key, "^dash_") then
 		local rank, before = Model.Number(card.rank), current.ranks[card.key]
 		local picked = current.pendingSkills[card.key]
@@ -300,7 +308,6 @@ function Damage.CardPick(hand, card)
 	else
 		return
 	end
-	current.stats = nil
 	Invalidate()
 	Research("pick")
 	RefreshCards()
@@ -361,7 +368,7 @@ function Damage.SpellTip(key, rank, text)
 	-- This is already an effective native description. It needs the current
 	-- rank and context, not a separate quiet-buff sheet.
 	local eligible = EffectiveContext(current) and described and rank and current.ranks[key] == rank
-	if eligible and previous and previous.revision == revision and previous.rank == rank and previous.text == text then return end
+	if eligible and previous and previous.rank == rank and previous.text == text then return end
 	if eligible or previous then
 		if eligible then described.revision, described.rank, described.text = revision, rank, text end
 		current.tips[key] = eligible and described or nil
@@ -412,7 +419,7 @@ local function SpellDamage(current, card, queued)
 	local skill = semantics[card.key]
 	if not (skill and Model.Number(card.spell) == skill.spell) then return nil, "skill_scope" end
 	local wireTip = current.offerTips and current.offerTips[card]
-	local offered = wireTip and wireTip.revision == revision and wireTip.amount
+	local offered = wireTip and wireTip.amount
 	local new = Model.Number(card.new)
 	local rank = Model.Number(card.rank)
 	local observedRank = current.ranks[card.key]
@@ -432,8 +439,7 @@ local function SpellDamage(current, card, queued)
 	if queued then return nil, "run_scope" end
 	local tip = current.tips[card.key]
 	if not EffectiveContext(current) then return nil, "pending_choice" end
-	if not (tip and tip.amount) or tip.revision ~= revision or tip.rank + 1 ~= rank
-		or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then
+	if not (tip and tip.amount) or tip.rank + 1 ~= rank or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then
 		if offered then return { unit = skill.unit, after = offered } end
 		return nil, "effective_tip"
 	end
@@ -453,12 +459,11 @@ end
 
 -- A character sheet arrives already held to its cap and rounded to a whole
 -- percent (66.8 shows as 67), so a sheet at the cap hides how far the raw
--- total exceeds it and may even sit half a point below. Only a worn jewelry
--- contribution at the cap (floor) proves a zero gain; otherwise nil.
-local function CharacterCapState(before, gain, cap, growth, floor)
+-- total exceeds it and may sit half a point below. Such a pick is treated as
+-- no gain: at most half a point of it can still apply.
+local function CharacterCapState(before, gain, cap, growth)
 	local after = before + gain
-	if before >= cap and not (floor and floor >= cap) then return nil end
-	local state = before >= cap and (growth and "item_growth_no_gain" or "unknown_excess")
+	local state = before >= cap and (growth and "item_growth_no_gain" or "at_cap")
 		or after < cap - 1e-9 and "effective" or after <= cap + 1e-9 and "reaches_cap" or "overflow"
 	return { state = state, value = cap, scope = "character",
 		effectiveBefore = math.min(before, cap), effectiveAfter = math.min(after, cap) }
@@ -497,34 +502,40 @@ end
 
 -- Recast interval, frequency and buff coverage from the rank-aligned current
 -- description and the offered description, both native effective values.
+-- The current description counts while it is the native's latest text for
+-- the observed rank: the native resends a description whenever it changes.
 local function Schedule(current, card, queued)
 	local cooldown, lasting = Boost(card, "c"), sustained[card.key] and Boost(card, "u")
 	local kind = SkillRank(current, card)
 	local offered = current.offerTips and current.offerTips[card]
-	if not ((cooldown or lasting) and kind) or queued or not (offered and offered.revision == revision and offered.seconds) then
+	if not ((cooldown or sustained[card.key]) and kind) or queued or not (offered and offered.seconds) then
 		return
 	end
 	local tip
 	if kind == "rank" then
 		tip = current.tips[card.key]
-		if not EffectiveContext(current) or not (tip and tip.seconds) or tip.revision ~= revision
+		if not EffectiveContext(current) or not (tip and tip.seconds)
 			or tip.rank + 1 ~= Model.Number(card.rank) or not AZS_SPELLTIPS or AZS_SPELLTIPS[card.key] ~= tip.text then
 			return
 		end
 	end
 	local before, after, results = tip and tip.seconds, offered.seconds, {}
-	if cooldown then
-		table.insert(results, { unit = "cooldown", code = "c", before = before, after = after })
-		-- Both intervals are rounded to 0.1 s. Show a ratio only when that
-		-- rounding can move it by two percent at most.
-		if before and 0.05 / before + 0.05 / after <= 0.02 then
-			table.insert(results, { unit = "frequency", code = "c", gain = 100 * (before / after - 1) })
-		end
+	-- A self buff's duration, recast interval and coverage read together under its change.
+	local code = lasting and "u" or cooldown and "c" or nil
+	local lasts = sustained[card.key] and offered.duration and (not tip or tip.duration)
+	if lasts then
+		table.insert(results, { unit = "duration", code = code, before = tip and tip.duration, after = offered.duration })
+	end
+	table.insert(results, { unit = "cooldown", code = code, before = before, after = after })
+	-- Both intervals are rounded to 0.1 s. Show a ratio only when that
+	-- rounding can move it by two percent at most.
+	if cooldown and before and 0.05 / before + 0.05 / after <= 0.02 then
+		table.insert(results, { unit = "frequency", code = "c", gain = 100 * (before / after - 1) })
 	end
 	-- Valid while the buff recasts as soon as it is ready and a recast resets
 	-- it to its full duration, as observed in Sessions 036 and 037.
-	if sustained[card.key] and offered.duration and (not tip or tip.duration) then
-		table.insert(results, { unit = "coverage", code = cooldown and "c" or "u",
+	if lasts then
+		table.insert(results, { unit = "coverage", code = code,
 			before = tip and math.min(1, tip.duration / before), after = math.min(1, offered.duration / after) })
 	end
 	if results[1] then return results end
@@ -591,22 +602,23 @@ local function GrowthGain(current, card, stat, gain, label)
 	end
 	local cap = current.cdrCap
 	if current.cdrAwaitingStats or not cap or before > cap or cap >= 100 then return nil, "cooldown_cap" end
-	forecast.cap = CharacterCapState(before, gain, cap, card.mode == "grow", current.bonuses.cdr)
-	if not forecast.cap then return nil, "cap_rounding" end
+	forecast.cap = CharacterCapState(before, gain, cap, card.mode == "grow")
 	forecast.unit, forecast.statAfter = "frequency", forecast.cap.effectiveAfter
+	if before >= cap then
+		forecast.gain, forecast.verifiedZero = 0, true
+		return forecast
+	end
 	-- The theoretical change of every cooldown still above its 20% floor.
 	local function Frequency(base)
 		return 100 * ((100 - base) / (100 - math.min(base + gain, cap)) - 1)
 	end
-	forecast.gain = Frequency(before)
 	-- The sheet's whole-percent rounding moves the ratio. Show it, as a whole
-	-- percent, only while that spread stays within two points or a tenth of it.
+	-- percent, only while that spread stays within two points or a tenth of it;
+	-- otherwise the hero's reduction and its cap state still show.
+	local rate = Frequency(before)
 	local low = math.max(0, before - 0.5, math.min(current.bonuses.cdr, cap))
 	local spread = math.abs(Frequency(math.min(low, before)) - Frequency(math.min(cap, before + 0.5)))
-	if spread > math.max(2, 0.1 * forecast.gain) then
-		return nil, "cooldown_rounding"
-	end
-	if forecast.gain == 0 then forecast.verifiedZero = true end
+	if spread <= math.max(2, 0.1 * rate) then forecast.gain = rate end
 	return forecast
 end
 
@@ -638,8 +650,7 @@ local function Jewelry(current, card)
 	local afterChance, afterBonus, cap = chance, bonus, nil
 	if stat == "crit" then
 		if not current.critCap or chance > current.critCap then return nil, "critical_cap" end
-		cap = CharacterCapState(chance, gain, current.critCap, card.mode == "grow", current.bonuses.crit)
-		if not cap then return nil, "cap_rounding" end
+		cap = CharacterCapState(chance, gain, current.critCap, card.mode == "grow")
 		afterChance = cap.effectiveAfter
 	else
 		afterBonus = bonus + gain
@@ -692,9 +703,10 @@ local function MatchingSheet(current, stats, legacy, fields)
 			end
 			if math.abs(after - expected) > 1 then
 				-- A paired legacy sheet can attest the same whole-percent
-				-- damage and the exact new worn contribution if another
-				-- source changed the remainder of the aggregate.
-				local paired = stat == "dmg" and change ~= 0 and math.abs(after - before) > 1
+				-- damage and the exact worn contribution if another source
+				-- changed the remainder of the aggregate: in Session 038 each
+				-- of 17 guardian kills added 5 points with the jewelry unchanged.
+				local paired = stat == "dmg" and math.abs(after - before) > 1
 					and legacy and legacy.dmg and legacy.gdmg
 					and math.abs((legacy.dmg - 1) * 100 - after) <= 0.51
 					and math.abs(legacy.gdmg * 100 - current.bonuses.dmg) <= 0.21
@@ -771,24 +783,16 @@ local function ObserveBuffs(field, rows, id)
 		if SurvivorUI_RebornActive() and AZS_ZONE and tonumber(AZS_ZONE.hub) ~= 1 then earlyBuffs[field] = rows end
 		return
 	end
-	local parts, sheetParts = {}, {}
-	for _, row in ipairs(rows) do
-		local part = Pack(row, { id, "stacks" })
-		table.insert(parts, part)
-		-- Divine Shield changes incoming damage only.
-		if field == "buffs" and tonumber(row.spell) ~= 642 then table.insert(sheetParts, part) end
-	end
+	local parts = {}
+	for _, row in ipairs(rows) do table.insert(parts, Pack(row, { id, "stacks" })) end
 	table.sort(parts)
 	local signature = table.concat(parts, "|")
+	-- Buff edges keep the sheet and tips: Session 038's 292 edges left the
+	-- character sheet unchanged, and the server resends AZSSTATS and
+	-- AZSSPELLTIPS whenever their values change.
 	if current[field] ~= signature then
 		current[field] = signature
-		table.sort(sheetParts)
-		local statSignature = table.concat(sheetParts, "|")
-		local prior = current.statBuffs
-		if field == "buffs" then current.statBuffs = statSignature end
-		if field == "playerBuffs" or (prior or "") ~= statSignature then InvalidateStats(current) end
 		Research(field)
-		RefreshCards()
 	elseif SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() and not current[field.."Repeat"] then
 		current[field.."Repeat"] = true
 		Research(field.."_repeat")

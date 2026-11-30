@@ -4,7 +4,8 @@
 -- tests/render_cards.lua. Run from the repository root.
 -- Simulated: native Cards.lua (tests/support/native_cards.lua), GameTooltip,
 -- glyph metrics (shipped Noto fonts), SurvivorUI_RebornCardCapLines (passes
--- text through) and the forecast provider (scene values).
+-- text through), the forecast provider's Preview (scene values) and the
+-- native character sheet and caps (scene values; Reborn 0.8.4 caps by default).
 table.getn = table.getn or function(t) return #t end
 unpack = unpack or table.unpack
 math.mod = math.mod or math.fmod
@@ -44,17 +45,24 @@ return function(options)
 
 	local native = dofile("tests/support/native_cards.lua")(Frames, locale)
 	GameTooltip = dofile("tests/support/tooltip.lua")()
-	local forecasts, hints = {}, {}
+	local forecasts, hints, luck = {}, {}, {}
+	SurvivorUI_RebornLuckOffer = function(hand, offer)
+		for slot, card in ipairs(hand.cards) do
+			if card == offer then return luck[slot] end
+		end
+	end
 	SurvivorUI_RebornAnalysis = {
 		WantsCardHints = function() return next(hints) ~= nil end,
 		CardText = function(slot) return hints[slot] end,
 	}
-	SurvivorUI_RebornDamage = { Preview = function(hand, offer)
+	dofile("SurvivorUI/RebornAnalysisModel.lua")
+	SurvivorUI_RebornRegisterReset = function() end
+	dofile("SurvivorUI/RebornDamage.lua")
+	SurvivorUI_RebornDamage.Preview = function(hand, offer)
 		for slot, card in ipairs(hand.cards) do
 			if card == offer then return forecasts[slot] end
 		end
-	end }
-	dofile("SurvivorUI/RebornAnalysisModel.lua")
+	end
 	dofile("SurvivorUI/CardsNotice.lua")
 
 	local scenes, byName = dofile("tests/card_scenes.lua")(locale)
@@ -67,7 +75,8 @@ return function(options)
 		GameTooltip:Hide()
 		GameTooltip.owner = nil
 		AZS_GEAR = spec.gear or {}
-		forecasts, hints = spec.forecasts or {}, spec.hints or {}
+		AZS_RUNSTATS, AZS_CAPS = spec.sheet or {}, spec.caps or { crit = 100, cdr = 80 }
+		forecasts, hints, luck = spec.forecasts or {}, spec.hints or {}, spec.luck or {}
 		native.Fill(spec.hand)
 		if spec.shift then native.ShowCompare(true) end
 		if spec.hover then

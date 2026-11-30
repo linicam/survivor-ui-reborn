@@ -28,6 +28,8 @@ Reborn 0.8.4 is release serial 1795979932 (2026-11-29 19:18:52 UTC). The update 
 | --- | --- |
 | All seven `AzerothSurvivorsAPI` files, `!AzerothSurvivorsCompat` and `AzerothSurvivorsUI/Core/Conflicts.lua` change comments only. | None. Packet parsing, the combat text feed, HUD switches, anchors and the meter API are code-identical to 0.8.3. |
 | `Cards.lua`, `Run.lua`, `Lairs.lua`, `Meter.lua`, `Revive.lua` and `Spoils.lua` change comments only. | Card size, controls, run and Endless timers are unchanged. |
+| Observed at runtime in Session 038, not in the Lua: the combat log's damage amount is no longer a number. The native combat text feed returned no event in 4,897 reads, and the native 1.12 chat lines written by `Shims.lua` read "for 0", which its `Whole(amount or 0)` produces for a missing amount. | Combat text drops zero amounts instead of showing "0 xN". The census of a research-mode run now records the argument layout of four of the hero's damage events (types, and numbers only) to locate the amount. Per-hit numbers stay unavailable until then; the meter is unaffected. |
+| Observed at runtime in Session 038: `AZS_RUN.hunt` is absent in Endless, while `gk` keeps counting. `gk` equalled the Hunt count at all 19 Campaign observations in the retained sessions. | The Campaign Hunt stays as its final value; the Endless kill line adds the minibosses slain since Endless began. |
 | `Spells.lua` and `Inspect.lua` show a friend's spell tooltip in the inspect window from the new `AZSPEERTIP` line. `Bag.lua` counts used places from the server's `n=`. `Chests.lua`, `LootBags.lua`, `ProvingBuild.lua` and `Generated/Content.lua` change presentation and cosmetics. | None. SurvivorUI reads none of these. `AZS_GEN.cardLines`, `rarityColor`, races and the account tree are unchanged. |
 | Content: an equipment cooldown cap of 40, halved shoulder and off-hand implicit cooldown, doubled cooldown affixes, set chances × 1.5 on four sources, an amulet empowering threshold, rolling set damage over time on three set bonuses and Pyroblast 315. | Documentation only. See the [0.8.4 sections](docs/research/combat-scheduling.md#reborn-084-cooldown-changes) of the research notes. |
 | The launcher's install record (`.azs\installed.json`) keeps its `version` and `serial` fields. | The upload helper's installation evidence is unchanged. |
@@ -231,6 +233,14 @@ about it is hardcoded.
   effects show as a plain curse, with the raw banner captured by
   `/sui reborn probe`. Banners are not retold after a reload, so
   curses taken before a reload cannot be reconstructed.
+  Since Session 038 the Tracker counts each curse down from its native
+  hex (`AZS_HEXES`: `key`, `until` on the run clock, `secs`, `pct`;
+  keys `frenzy`, `surge`, `frailty`, `wither`), which also restores a
+  running curse after a reload. A curse with no duration and no hex,
+  such as "诅咒降临：怪潮蜂拥而至！", is a ten-second notice. The Russian
+  raid-warning text is translated before `RaidNotice_AddMessage` shows
+  it; rewriting the shown slot lost to the native slot shuffle when the
+  next banner arrived.
 
 ## Static data corrections (2026-11-25, from azreborn.com/data/v1)
 
@@ -457,7 +467,8 @@ unchanged in substance); the full audit is in the research notes
   stable row correspondence are verified across reload and replacement.
 - **Other native observations.** `AzerothSurvivors/Spells.lua` stores
   current tooltip text by spell key, `Cards.lua` handles `AZSCARDTIP`,
-  and `Units.lua` builds `AZS_HEXES` from `AZSHEX`. Establish the
+  and `Units.lua` builds `AZS_HEXES` from `AZSHEX` (now read for curse
+  countdowns, see Curses above). Establish the
   lifecycle and identity of each feed before incorporating it into
   tooltips or history. Static spell and amulet values describe base
   data. [Reborn Data files](https://azreborn.com/guides/data-api)

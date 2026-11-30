@@ -40,6 +40,20 @@ Two critical-only windows contain repeated identical effective descriptions at m
 
 ## Observation freshness
 
+### Session 038 gate revision (Reborn 0.8.4)
+
+Session 038 (addon `d3cbbdc`, game 0.8.4, 4,753 events in two segments) showed the forecast appearing on some offers and not on others of the same kind. Three gates caused it. Each now follows the native resend policy that the capture establishes. [Pinned sessions](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/0cd04a9/sessions)
+
+| Gate | Session 038 evidence | Rule now |
+| --- | --- | --- |
+| Buff edges and skill picks discarded the accepted sheet | 292 buff edges and every skill pick left the sheet unchanged. Each of the 98 `AZSSTATS` observations follows a jewelry change or a guardian kill. The server sends `AZSSTATS` when a value changes, so a discarded sheet did not come back until the next jewelry change. This removed the forecast from the offers in feedback images 4 and 9 | Buff edges and skill picks keep the sheet. A jewelry pick still discards it |
+| A five-point damage step without a jewelry change was rejected | Every unexplained step is +5 and coincides with a guardian kill: 9 in the Campaign (Hunt 0→9) and 8 in Endless (`gk` 9→17), 17 of 17. The legacy `AZS` pair at the same moment attests the unchanged worn share (`AZS.gdmg`). The rejected sheet blocked forecasts until the next jewelry change | The paired legacy sheet settles a damage step with an unchanged worn share, as it already did with a changed one. An unpaired step stays rejected |
+| Current descriptions had to match the damage-context revision | Every buff edge advances the revision, while the native resends a description only when its text changes. The Metamorphosis description from seq 167 (revision 22) was the native's latest until seq 1576, so none of the 59 Metamorphosis upgrade offers showed cooldown or coverage (image 2) | A current description counts while it equals the native's latest text (`AZS_SPELLTIPS`) for the observed rank. A hand's card descriptions belong to that hand. Queued hands of an earlier level stay excluded |
+
+A sheet at the character cap is whole-percent rounded, so a pick there can still add at most half a point. The card now treats it as no gain and states the waste ("At cap 80%: 8.3% wasted", images 9 and 10) instead of omitting the forecast. The earlier rule kept the zero unverified.
+
+Metamorphosis upgrades now return duration, cooldown and coverage before and after the pick together. Session 038 seq 1181 (`u40`) is the image 2 shape: 12 → 16.8 s duration at a 7 s recast is already 100% coverage before the pick.
+
 ### Native acceptance correction
 
 Sessions 036 and 037 retain 21 and 115 `AZSSTATS` observations. The old shared gate rejected all of them because neither session retained an authored `AZSPLAYERBUFFS` packet. Native Lua initializes that table empty and resets it on run changes. Initialization is not a received snapshot. The public API scopes this feed to authored buffs. The captures establish absence in these runs, and leave its server emission policy and unchanged-feed cadence unverified.

@@ -85,6 +85,7 @@ return function(locale)
 				note = T("Replaces Amulet of the Moon for good", "永久替换：暗月护符") },
 		} },
 		forecasts = { { unit = "direct", gain = 2.93, stat = "dmg", statBefore = 251, statAfter = 261.3 } },
+		sheet = { dmg = 251, crit = 30, critd = 80, cdr = 40, xp = 18 },
 	})
 	Scene({
 		name = "jewelry-special", label = T("Special effects and replacement", "特殊效果与替换"), closeups = { 1, 2, 3 },
@@ -105,6 +106,7 @@ return function(locale)
 				detail = cooldown .. "=12%=18%=+^" .. T("Movement speed", "移动速度") .. "=8%=12%=+",
 				note = T("Empowers your amulet", "强化你的护符") },
 		} },
+		sheet = { dmg = 251, cdr = 40 },
 	})
 	Scene({
 		name = "jewelry-critical", label = T("Critical, capped and missing forecasts", "暴击、上限与无预测"), closeups = { 1, 2, 3 },
@@ -125,6 +127,7 @@ return function(locale)
 				note = T("Improves your worn ring", "强化你佩戴的戒指") },
 		} },
 		forecasts = { { unit = "expected", gain = 1.84, stat = "crit", statBefore = 40, statAfter = 44 } },
+		sheet = { dmg = 120, crit = 40, critd = 100 },
 	})
 	Scene({
 		name = "cap-states", label = T("Critical chance cap states", "暴击几率上限状态"), closeups = { 1, 2 },
@@ -137,7 +140,7 @@ return function(locale)
 				effect = T("Critical chance +4%", "暴击几率+4%"), detail = T("Critical chance", "暴击几率") .. "=18.9%=22.9%=+",
 				note = T("Improves your worn ring", "强化你佩戴的戒指") },
 			{ mode = "grow", slot = "trinket", rarity = 1, name = T("Hand of Justice", "正义之手"), icon = "INV_Jewelry_Talisman_01",
-				effect = T("Critical chance +5%", "暴击几率+5%"), detail = T("Critical chance", "暴击几率") .. "=6%=11%=+",
+				effect = T("Critical chance +3%", "暴击几率+3%"), detail = T("Critical chance", "暴击几率") .. "=6%=9%=+",
 				note = T("Improves your worn trinket", "强化你佩戴的饰品") },
 		} },
 		forecasts = {
@@ -146,6 +149,7 @@ return function(locale)
 			{ unit = "expected", gain = 1.27, stat = "crit", statBefore = 97, statAfter = 100,
 				cap = { state = "reaches_cap", value = 100, scope = "character" } },
 		},
+		sheet = { crit = 100, critd = 80 },
 	})
 	-- Payload shapes of the forecast provider's regressions (RebornDamage.lua).
 	Scene({
@@ -182,6 +186,7 @@ return function(locale)
 				cap = { state = "effective", value = 80, scope = "character", effectiveBefore = 40, effectiveAfter = 48.3 } },
 			{ unit = "xp", stat = "xp", statBefore = 18, statAfter = 26.4, gain = 7.12, label = T("Experience", "经验值") },
 		},
+		sheet = { cdr = 40, xp = 18 },
 	})
 	Scene({
 		name = "multi-affix", label = T("Multi-affix and long names", "多词条与长名称"), closeups = { 1, 2 },
@@ -272,6 +277,32 @@ return function(locale)
 					"暴击几率+4.8%, 暴击在4秒内额外造成80%的燃烧伤害"),
 				note = T("You can only wear one amulet", "你一次只能佩戴一个护符") },
 		} },
+		sheet = { crit = 40 },
+	})
+	-- Session 038 seq 1600 and 1346 (images 7 to 10 of the 2026-11-30 feedback): a damage ring,
+	-- a cooldown ring with the hero already at the 80% cap, and an amulet replacement losing Luck.
+	Scene({
+		name = "recorded-caps", label = T("Recorded cap waste and losses", "录制的上限浪费与损失"), closeups = { 1, 2, 3 },
+		gear = { kelp },
+		hand = { kind = "jewel", bn = 0, cards = {
+			{ mode = "grow", slot = "ring", rarity = 2, name = T("Band of Accuria", "埃库利亚指环"), icon = "INV_Jewelry_Ring_15",
+				effect = T("Damage +20.7%", "伤害+20.7%"), detail = damage .. "=196.5%=217.2%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+			{ mode = "grow", slot = "ring", rarity = 0, name = T("Quick Strike Ring", "迅击之戒"), icon = "INV_Jewelry_Ring_07",
+				effect = T("Cooldown -8.3%", "冷却时间-8.3%"), detail = cooldown .. "=32.4%=40.7%=+",
+				note = T("Improves your worn ring", "强化你佩戴的戒指") },
+			{ mode = "amulet", slot = "amulet", rarity = 3, name = T("Vek'nilash's Talisman", "维克尼拉斯的护符"),
+				icon = "INV_Jewelry_Necklace_AhnQiraj_01", effect = T("All spell targets +1, Damage +5%", "所有法术目标+1, 伤害+5%"),
+				detail = damage .. "=86.1%=91.1%=+^" .. T("Gold", "金币") .. "=50.5%=0%=-^" .. T("Luck", "幸运") .. "=128.6%=68%=-",
+				note = replaces },
+		} },
+		forecasts = {
+			{ unit = "direct", gain = 5.69, stat = "dmg", statBefore = 264, statAfter = 284.7 },
+			{ unit = "frequency", gain = 0, verifiedZero = true, stat = "cdr", statBefore = 80, statAfter = 80,
+				label = cooldown, cap = { state = "item_growth_no_gain", value = 80, scope = "character" } },
+		},
+		luck = { [3] = { label = T("Luck", "幸运"), luckBefore = 169, luckAfter = 108.4, legendaryBefore = 17.9, legendaryAfter = 10.81 } },
+		sheet = { dmg = 264, crit = 20, critd = 80, cdr = 80, xp = 57 },
 	})
 	Scene({
 		name = "shift-compare", label = T("Shift comparison with hover", "按住 Shift 比较并悬停"), base = "jewelry-upgrades",
@@ -286,7 +317,7 @@ return function(locale)
 	for _, scene in ipairs(scenes) do
 		local base = scene.base and byName[scene.base]
 		if base then
-			scene.hand, scene.gear, scene.forecasts = base.hand, base.gear, base.forecasts
+			scene.hand, scene.gear, scene.forecasts, scene.sheet = base.hand, base.gear, base.forecasts, base.sheet
 		end
 	end
 	return scenes, byName

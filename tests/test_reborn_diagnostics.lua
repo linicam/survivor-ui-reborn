@@ -1067,6 +1067,34 @@ group("boss debuffs", function()
 	eq("debuffs: the copy count", edge and edge.data.edges[1].copies, 2)
 end)
 
+group("frame pacing", function()
+	ensure(true)
+	SurvivorUI_RebornRecordStop()
+	runId = "azs:r0000000d"
+	SurvivorUI_RebornRecordStart()
+	gcinfo = function() return 20480.6 end
+	tick(0.02)
+	for _ = 1, 100 do tick(0.02) end
+	tick(0.4)
+	tick(2.5)
+	for _ = 1, 3000 do tick(0.02) end
+	local pace = lastEvent("frame_pacing")
+	check("pacing: a sample once a minute", pace ~= nil)
+	eq("pacing: the longest frame", pace and pace.data.worstMs, 2500)
+	eq("pacing: frames of a quarter second or more", pace and pace.data.hitches, 2)
+	eq("pacing: frames of a second or more", pace and pace.data.stalls, 1)
+	eq("pacing: Lua memory in whole KB", pace and pace.data.memoryKb, 20480)
+	local samples = count("frame_pacing")
+	for _ = 1, 100 do tick(0.02) end
+	eq("pacing: the next sample waits for its minute", count("frame_pacing"), samples)
+	gcinfo = nil
+	SurvivorUI_Perf = { on = true, Report = function() SurvivorUIDB.perf = { fps = 41, worst = 2512, spikes = { { at = 12, ms = 2512 } } } end }
+	SurvivorUI_RebornRecordStop()
+	local report = lastEvent("perf_report")
+	eq("perf: a running monitor's report rides with the session", report and report.data.worst, 2512)
+	SurvivorUI_Perf = nil
+end)
+
 group("census", function()
 	ensure(true)
 	local frames = table.getn(tickers)
@@ -1079,14 +1107,21 @@ group("census", function()
 	eq("census: listens to the combat log", census.events.COMBAT_LOG_EVENT_UNFILTERED, true)
 	census.census = true
 	for _ = 1, 3 do census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_DAMAGE", "Player-0001", "Hero", 0x511) end
+	census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_DAMAGE", "Player-0001", "Hero", 0x511,
+		"Creature-0-2", "Kobold", 0xa48, 686, "Shadow Bolt", 32, 1234, 0, 32, nil, nil, nil, true)
 	census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_AURA_APPLIED", "Player-0001", "Hero", 0x511)
 	census.OnEvent(census, "COMBAT_LOG_EVENT_UNFILTERED", 1, "SPELL_DAMAGE", "Creature-0-1", "Enemy", 0xa48)
 	clock = clock + 61
 	fire("AZSRUN")
 	local result = lastEvent("combat_log_census")
-	eq("census: closes after a minute", result and result.data.counts.SPELL_DAMAGE, 3)
+	eq("census: closes after a minute", result and result.data.counts.SPELL_DAMAGE, 4)
 	eq("census: aura subevents are counted", result and result.data.counts.SPELL_AURA_APPLIED, 1)
-	eq("census: other sources are ignored", result and result.data.total, 4)
+	eq("census: other sources are ignored", result and result.data.total, 5)
+	local shapes = result and result.data.shapes or {}
+	eq("census: the hero's damage events record their argument shape", table.getn(shapes), 4)
+	eq("census: a shape keeps types and numbers, never GUIDs or names",
+		shapes[4], "SPELL_DAMAGE n=18 9:686 10:string 11:32 12:1234 13:0 14:32 15:nil 16:nil 17:nil 18:true")
+	check("census: a shape without the amount says so", shapes[1] == "SPELL_DAMAGE n=5")
 	eq("census: stops listening", census.events.COMBAT_LOG_EVENT_UNFILTERED, nil)
 	fire("AZSRUN")
 	eq("census: once per run", count("combat_log_census"), 1)

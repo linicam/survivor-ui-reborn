@@ -75,9 +75,14 @@ return function(locale)
 	local victory = scenes[table.getn(scenes)]
 	Scene({ name = "endless-start", label = T("Campaign to Endless", "战役转入无尽"), phase = "playing", time = 1206, before = victory,
 		run = Copy(run, { endl = 1, endless = 1, won = 1, bs = 4, bk = 4, nbs = "unknown", nbm = "time", nb = 54, nbat = 1260,
-			nbn = "", left = 0, lvl = 34, kills = 2702, ek = 0, en = 0 }),
+			nbn = "", left = 0, lvl = 34, kills = 2702, ek = 0, en = 0, gk = 6 }),
 		zone = zone, schedule = victorySchedule, lairs = lairs, stats = stats, build = lateBuild, units = { elites[2] },
-		rift = { got = 0, need = 4, st = "wait", m = "" } })
+		rift = { got = 0, need = 4, st = "wait", m = "" },
+		-- Session 038's curse texts: the server's Russian acquisition, its hex, and an instant horde.
+		banners = { { id = 192, kind = "curse", boss = false, name = "",
+			text = "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!", time = 50 },
+			{ id = 165, kind = "curse", boss = false, name = "", text = "诅咒降临：怪潮蜂拥而至！", time = 51 } },
+		hexes = { { key = "frailty", ["until"] = 1224, secs = 20, pct = 40 } } })
 	Scene({ name = "endless-late", label = T("Long Endless run", "长时间无尽"), phase = "playing", time = 4012,
 		before = scenes[table.getn(scenes)],
 		run = Copy(run, { endl = 1, endless = 1, won = 1, bs = 4, bk = 27, ek = 23, en = 23, nbs = "unknown", nbm = "time", nb = 47,

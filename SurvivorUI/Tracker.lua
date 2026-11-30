@@ -654,19 +654,25 @@ end
 -- Endless mode's bosses slain: the run's (the game's bk) less those slain as
 -- it began, as seen then. The original client's victory requires the
 -- scheduled bosses. In Reborn an Endless-only reload has no baseline.
+-- Reborn's minibosses likewise: the campaign Hunt stops at the victory
+-- (AZS_RUN.hunt is absent in Endless), while the run's guardian kills (gk)
+-- go on. Session 038 matched hunt to gk at all 19 campaign observations.
 local endlessFrom                 -- the bosses slain as endless mode began
+local endlessMinisFrom            -- the minibosses slain as endless mode began
 local runSeen                     -- the run seen before endless mode
 local campaignBosses, campaignFrozen = {}, nil
 local function EndlessSlain(game)
 	if Num(game.endl) ~= 1 then
-		endlessFrom, runSeen = nil, true
+		endlessFrom, endlessMinisFrom, runSeen = nil, nil, true
 		return nil
 	end
 	if not endlessFrom then
 		if not runSeen and SurvivorUI_RebornActive and SurvivorUI_RebornActive() then return nil end
 		endlessFrom = runSeen and Num(game.bk) or Num(game.bt)
+		endlessMinisFrom = runSeen and game.gk ~= nil and Num(game.gk) or nil
 	end
-	return math.max(0, Num(game.bk) - endlessFrom)
+	return math.max(0, Num(game.bk) - endlessFrom),
+		endlessMinisFrom and game.gk ~= nil and math.max(0, Num(game.gk) - endlessMinisFrom) or nil
 end
 
 -- Grey until it falls, then in its own color. Alive, its health shows by the
@@ -1136,7 +1142,7 @@ local function Draw(game, phase)
 	if lastSeconds and seconds + 3 < lastSeconds then
 		bossSeenUp, bossKilled = {}, {}
 		campaignBosses, campaignFrozen = {}, nil
-		endlessFrom, runSeen = nil, nil
+		endlessFrom, endlessMinisFrom, runSeen = nil, nil, nil
 	end
 	-- Reborn: a new run id means a new run even when the clock does not
 	-- rewind cleanly. The reset watcher fires once per transition
@@ -1145,7 +1151,7 @@ local function Draw(game, phase)
 		resetRegistered = true
 		SurvivorUI_RebornRegisterReset(function()
 			bossSeenUp, bossKilled = {}, {}
-			endlessFrom, runSeen = nil, nil
+			endlessFrom, endlessMinisFrom, runSeen = nil, nil, nil
 			campaignBosses, campaignFrozen = {}, nil
 		end)
 	end
@@ -1417,12 +1423,12 @@ local function Draw(game, phase)
 			y = y - 13
 		end
 	end
-	local slain = EndlessSlain(game)
+	local slain, minis = EndlessSlain(game)
 	if slain then
 		local slainLine = head.endlessSlain
-		slainLine.name:SetText(SurvivorUI_T("Endless bosses slain"))
+		slainLine.name:SetText(SurvivorUI_T(minis and "Endless slain" or "Endless bosses slain"))
 		slainLine.name:SetTextColor(0.82, 0.50, 1.00)
-		slainLine.time:SetText(slain)
+		slainLine.time:SetText(minis and SurvivorUI_TF("Bosses {1} · minibosses {2}", slain, minis) or slain)
 		slainLine.time:SetTextColor(1, 1, 1)
 		y = Put(slainLine, y, 13)
 	else
@@ -1478,28 +1484,38 @@ local function Draw(game, phase)
 			head.riftBossLines[i]:Hide()
 		end
 	end
-	-- An active curse (Reborn), under the boss lines.
+	-- The active curses (Reborn), under the boss lines: one line each, its
+	-- seconds left where the boss lines keep their times.
 	if SurvivorUI_RebornCurses then
 		local curseItems = SurvivorUI_RebornCurses().items
-		if table.getn(curseItems) > 0 then
-			if not head.curseLine then
-				head.curseLine = BossLine(table.getn(head.bosses) + 1)
+		head.curseLines = head.curseLines or {}
+		for i = 1, table.getn(curseItems) do
+			local line = head.curseLines[i]
+			if not line then
+				line = BossLine(table.getn(head.bosses) + 1)
 				head.bosses[table.getn(head.bosses)] = nil
+				head.curseLines[i] = line
 			end
-			local parts = {}
-			for i = 1, table.getn(curseItems) do
-				if curseItems[i].left then
-					table.insert(parts, curseItems[i].text .. " " .. string.format("%ds", math.ceil(curseItems[i].left)))
-				else
-					table.insert(parts, curseItems[i].text)
-				end
+			local item = curseItems[i]
+			line.time:SetText(item.left and string.format("%ds", math.ceil(item.left)) or "")
+			line.time:SetTextColor(1, 0.45, 0.45)
+			-- The effect keeps clear of the time: the "Curse" prefix goes first,
+			-- then a long unrecognized server text ends in an ellipsis.
+			local room = WIDTH - line.time:GetStringWidth() - 6
+			local effect = string.gsub(item.text, "%s+$", "")
+			local zh = SurvivorUI_Language and SurvivorUI_Language() == "zh"
+			line.name:SetWidth(0)
+			line.name:SetText(SurvivorUI_T("Curse") .. (zh and "：" or ": ") .. effect)
+			if line.name:GetStringWidth() > room then line.name:SetText(effect) end
+			if line.name:GetStringWidth() > room then
+				line.name:SetWidth(room)
+				line.name:SetHeight(13)
 			end
-			head.curseLine.name:SetText(SurvivorUI_T("Curse") .. "：" .. table.concat(parts, " · "))
-			head.curseLine.name:SetTextColor(1, 0.45, 0.45)
-			head.curseLine.time:SetText("")
-			y = Put(head.curseLine, y, 13)
-		elseif head.curseLine then
-			head.curseLine:Hide()
+			line.name:SetTextColor(1, 0.45, 0.45)
+			y = Put(line, y, 13)
+		end
+		for i = table.getn(curseItems) + 1, table.getn(head.curseLines) do
+			head.curseLines[i]:Hide()
 		end
 	end
 	-- Rift crystals (Reborn): AZS_RIFT carries the count only
@@ -1604,7 +1620,7 @@ function SurvivorUI_TrackerSnapshot()
 	if shot.endless and (tonumber(game.nb) or -1) >= 0 then
 		shot.nextBoss = { name = "Next boss", left = tonumber(game.nb) }
 	end
-	shot.endlessSlain = EndlessSlain(game)
+	shot.endlessSlain, shot.endlessMinis = EndlessSlain(game)
 	-- The run's affixes (Affixes.lua), as their tags had them.
 	shot.affixes = SurvivorUI_RunAffixes and SurvivorUI_RunAffixes() or nil
 	shot.guardians = SurvivorUI_GuardianSnapshot and SurvivorUI_GuardianSnapshot() or nil
@@ -1658,6 +1674,9 @@ local function HideLines()
 		line:Hide()
 	end
 	for _, line in pairs(head.riftBossLines or {}) do
+		line:Hide()
+	end
+	for _, line in pairs(head.curseLines or {}) do
 		line:Hide()
 	end
 	if head.nextBoss then

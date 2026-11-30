@@ -53,15 +53,8 @@ local forecastLabels = {
 }
 local sheetLabels = { dmg = "Hero damage bonus", crit = "Hero critical chance", critd = "Hero critical damage",
 	cdr = "Hero cooldown reduction", xp = "Hero experience bonus" }
-local capLabels = {
-	at_cap = "At cap {1}%: no effective gain",
-	reaches_cap = "Reaches cap {1}% after this pick",
-	overflow = "Exceeds cap {1}%: the excess is lost",
-	unknown_excess = "At cap {1}%: raw excess unknown",
-	item_growth_no_gain = "Hero at cap {1}%: jewelry growth only",
-}
 local extraLabels = { cooldown = "Effective cooldown", coverage = "Coverage in continuous play", frequency = "Theoretical cast rate",
-	xp = "Experience per orb" }
+	xp = "Experience per orb", duration = "Duration" }
 local WARN = { 0.93, 0.72, 0.35 }
 local forecastHelp = {
 	projectile = "Estimated non-critical damage for one projectile.",
@@ -92,6 +85,14 @@ end
 
 local function Transition(before, after, suffix, compact, decimals)
 	return Number(before, compact, decimals)..suffix.." → "..Number(after, compact, decimals)..suffix
+end
+
+-- A hero percentage before and after the pick, one precision for both, a drop in the loss color.
+local function HeroLine(label, before, after)
+	local decimals = math.max(math.abs(before), math.abs(after)) < 1 and 2 or 1
+	local shown = Number(after, false, decimals).."%"
+	if after < before - 1e-9 then shown = "|cfff56b5c"..shown.."|r" end
+	return { label = label, value = Number(before, false, decimals).."% → "..shown }
 end
 
 local function ForecastValue(forecast, shorten, coarse)
@@ -150,7 +151,7 @@ local function ModifierRows(hand, card, label, detail)
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
 			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
-				total = SurvivorUI_TF("Total {1}", boost.before..unit.." → "..boost.after..unit)
+				total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
 			end
 			-- Native previews are the skill's raw compounded total; only the skill's own share is capped.
 			local cap = model.SkillCap(card.key, boost.code)
@@ -161,7 +162,7 @@ local function ModifierRows(hand, card, label, detail)
 					capNote = SurvivorUI_TF("Own cap {1}%: {2}% → {3}% applies", cap, boost.before, cap)
 				end
 			end
-			rows[index] = { name = name, total = total, prefix = "Total {1}", before = boost.before, after = boost.after,
+			rows[index] = { name = name, total = total, prefix = "Skill total {1}", before = boost.before, after = boost.after,
 				unit = unit, improved = true, code = boost.code, capNote = capNote }
 		end
 		return rows, {}, nil, false
@@ -172,34 +173,34 @@ local function ModifierRows(hand, card, label, detail)
 	-- The native card skips malformed entries that this parser rejects; keep its text then.
 	if not changes and card.detail and card.detail ~= "" then return end
 	-- Each change totals that stat over all worn jewelry (Session 033: a trinket's
-	-- growth starts from 115.1% Luck, its own 67.1% plus the amulet's 48%).
+	-- growth starts from 115.1% Luck, its own 67.1% plus the amulet's 48%). The
+	-- card leads with the hero's resulting stat; the jewelry totals stay on hover.
 	local rows, losses, rank = {}, {}, nil
 	for index, change in ipairs(changes or {}) do
 		local before = model.Number(string.match(change.before, "^([%d.]+)%%$"))
 		local after = model.Number(string.match(change.after, "^([%d.]+)%%$"))
 		local delta = before and after and after - before
-		local total = SurvivorUI_TF("Jewelry total {1}", change.before.." → "..change.after)
+		local full = change.label.."  "..SurvivorUI_TF("Jewelry total {1}", change.before.." → "..change.after)
 		if card.mode == "empower" and not rank and index == 1 and not delta
 			and model.Number(change.before) and model.Number(change.after) then
 			-- An empower's first entry is the amulet's rank ("等级=1=2=+"), which belongs with its identity.
 			rank = SurvivorUI_TF("Rank {1} → {2}", change.before, change.after)
 		elseif change.way == "-" and delta then
 			-- A replacement's losses are its consequence, summarized on one line with full totals on hover.
-			table.insert(losses, { name = change.label.." −"..Percent(math.abs(delta)), full = change.label.."  "..total })
+			table.insert(losses, { name = change.label.." −"..Percent(math.abs(delta)), full = full,
+				label = change.label, delta = delta })
 		else
-			local name = change.label
-			if change.way == "=" then
-				total = SurvivorUI_TF("Jewelry total {1}", change.before).."  ·  "..SurvivorUI_T("At cap")
-			elseif delta then
+			local name, capNote = change.label, nil
+			if change.way == "=" or descriptions[index]
+				and string.find(Plain(descriptions[index]), "("..SurvivorUI_T("At cap")..")", 1, true) then
+				capNote = SurvivorUI_T("At cap")
+			end
+			if delta and change.way ~= "=" then
 				name = name.." "..(delta >= 0 and "+" or "−")..Percent(math.abs(delta))
 			end
-			if change.way ~= "=" and descriptions[index]
-				and string.find(Plain(descriptions[index]), "("..SurvivorUI_T("At cap")..")", 1, true) then
-				total = total.."  ·  "..SurvivorUI_T("At cap")
-			end
-			table.insert(rows, { name = name, total = total, prefix = "Jewelry total {1}", before = before, after = after,
-				unit = before and after and "%" or nil, delta = delta, label = change.label,
-				improved = change.way == "+", capped = change.way == "=" })
+			table.insert(rows, { name = name, full = full, before = before, after = after,
+				delta = change.way ~= "=" and delta or nil, label = change.label,
+				improved = change.way == "+", capped = change.way == "=", capNote = capNote })
 		end
 	end
 	local lines, parsed = Lines(label), {}
@@ -250,7 +251,7 @@ local function ModifierRows(hand, card, label, detail)
 			-- The native wording, so a provider naming the effect's own label can find this row.
 			local native = string.match(plain, "^%s*(.-)%s*[%+%-]") or ""
 			if native == "" then native = string.match(plain, "[%d.]+%%?%s+(.-)%s*$") or words end
-			table.insert(rows, { name = words.." "..amount, improved = true, label = native })
+			table.insert(rows, { name = words.." "..amount, improved = true, label = native, delta = parsed[index].value })
 		else
 			Flush()
 			table.insert(effects, words.." "..amount)
@@ -440,13 +441,14 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	end
 	Place(button.title, "TOPLEFT", TEXT_X, titleY, width - TEXT_X - MARGIN)
 	local rank = spell and card and tonumber(card.new) == 0 and tonumber(card.rank)
-	local ownNote = not amuletRank and hand and hand.kind == "jewel" and card and (card.mode == "grow" or card.mode == "empower")
+	local ownNote = hand and hand.kind == "jewel" and card and (card.mode == "grow" or card.mode == "empower")
 		and noteText and noteText ~= "" and Plain(noteText)
 	local subtitleRegion = (rank and rank > 1 or ownNote or amuletRank) and skin.rank or button.sub
 	if rank and rank > 1 then
 		skin.rank:SetText(SurvivorUI_TF("Rank {1} → {2}", rank - 1, rank))
 	elseif amuletRank then
-		skin.rank:SetText(amuletRank)
+		-- The rank and the native note share the subtitle, as a growing ring's note does.
+		skin.rank:SetText(ownNote and amuletRank.."  ·  "..ownNote or amuletRank)
 	elseif ownNote then
 		skin.rank:SetText(ownNote)
 	end
@@ -474,7 +476,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local noteHeight = note and Height(displayNote) or 0
 	local available = height - footer - (noteHeight > 0 and noteHeight + 6 or 0)
 
-	local primary, secondary, body, gap = compact and 16 or 19, compact and 10 or 11, compact and 11 or 12, compact and 3 or 6
+	local primary, secondary, body, gap = compact and 16 or 19, compact and 10 or 11, compact and 11 or 12, compact and 4 or 10
 	local rarityColor = card and tonumber(card.rarity) == 0 and PAPER or { r, g, b }
 	local fullTotals = {}
 	-- All selected changes share one size, stepped down a little so the longest stays on one line.
@@ -520,19 +522,45 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			table.insert(notes[index], { text = spec.capNote, color = WARN })
 		end
 	end
-	if forecast and not bare and not comparison then
+	-- The hero's resulting stat under each jewelry change, from the live native
+	-- sheet and caps; a replacement's losses read after all changes.
+	local capNotes = {}
+	if not bare and card and hand and hand.kind == "jewel" and SurvivorUI_RebornDamage and type(AZS_RUNSTATS) == "table" then
+		local caps, seen = type(AZS_CAPS) == "table" and AZS_CAPS or {}, {}
+		local function Hero(spec, target)
+			local key = spec.delta and spec.label and SurvivorUI_RebornDamage.SheetStat(spec.label)
+			local validated = forecast and forecast.stat == key and forecast.statBefore
+			local before = key and sheetLabels[key] and not seen[key]
+				and (validated or SurvivorUI_RebornAnalysisModel.Number(AZS_RUNSTATS[key]))
+			if not before then return end
+			seen[key] = true
+			local cap = (key == "crit" or key == "cdr") and SurvivorUI_RebornAnalysisModel.Number(caps[key]) or nil
+			local raw = before + spec.delta
+			notes[target] = notes[target] or {}
+			table.insert(notes[target], HeroLine(SurvivorUI_T(sheetLabels[key]), before, cap and math.min(raw, cap) or raw))
+			if cap and spec.delta > 0 then
+				local text
+				-- A sheet at the cap is whole-percent rounded: at most half a point of the pick could still apply.
+				if before >= cap then
+					text = SurvivorUI_TF("At cap {1}%: {2}% wasted", Number(cap), Number(spec.delta, false, 1))
+				elseif raw > cap + 1e-9 then
+					text = SurvivorUI_TF("Exceeds cap {1}%: {2}% wasted", Number(cap), Number(raw - cap, false, 1))
+				elseif raw >= cap - 1e-9 then
+					text = SurvivorUI_TF("Reaches cap {1}% after this pick", Number(cap))
+				end
+				if text then table.insert(capNotes, { target = target, text = text }) end
+			end
+		end
+		for index, spec in ipairs(rows or {}) do Hero(spec, index) end
+		for _, loss in ipairs(losses or {}) do Hero(loss, "loss") end
+	end
+	if forecast and not bare then
 		local code, label = forecast.code, forecast.label
 		local owner = rows and rows[Owner(code, label)]
-		if forecast.stat and sheetLabels[forecast.stat] then
-			Attach(code, label, Line(SurvivorUI_T(sheetLabels[forecast.stat]), Transition(forecast.statBefore, forecast.statAfter, "%", true)))
-		end
 		-- The demon bonus is the card's own cumulative total; show it only where the change has none.
 		if forecastLabels[forecast.unit] and (forecast.after or forecast.gain) and not (forecast.unit == "demon" and owner and owner.total) then
 			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]),
 				ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000)))
-		end
-		if forecast.cap and forecast.cap.scope ~= "skill" and capLabels[forecast.cap.state] and forecast.cap.value then
-			Attach(code, label, SurvivorUI_TF(capLabels[forecast.cap.state], Number(forecast.cap.value)), WARN)
 		end
 		-- A scheduling or growth result can lead the payload or follow a damage result.
 		local results = {}
@@ -540,12 +568,14 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		for _, extra in ipairs(forecast.extras or {}) do table.insert(results, extra) end
 		for _, extra in ipairs(results) do
 			local value
-			-- An acquisition has only the offered value.
-			if extra.unit == "cooldown" and extra.after then
-				value = extra.before and SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
+			-- An acquisition has only the offered value; an unchanged one reads once.
+			if (extra.unit == "cooldown" or extra.unit == "duration") and extra.after then
+				value = extra.before and extra.before ~= extra.after
+					and SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
 					or SurvivorUI_TF("{1} s", Number(extra.after))
 			elseif extra.unit == "coverage" and extra.after then
-				value = (extra.before and Percent(100 * extra.before).." → " or "").."|cff85e8a8"..Percent(100 * extra.after).."|r"
+				value = (extra.before and extra.before ~= extra.after and Percent(100 * extra.before).." → " or "")
+					.."|cff85e8a8"..Percent(100 * extra.after).."|r"
 			elseif extra.gain == 0 then
 				value = Percent(0)
 			elseif extra.gain then
@@ -559,22 +589,29 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			if value and labelKey then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
 			end
-			if extra ~= forecast and extra.cap and extra.cap.scope ~= "skill" and capLabels[extra.cap.state] and extra.cap.value then
-				Attach(extra.code or code, extra.label or label, SurvivorUI_TF(capLabels[extra.cap.state], Number(extra.cap.value)), WARN)
-			end
 		end
 	end
-	if not bare and not comparison and hand and hand.kind == "jewel" and SurvivorUI_RebornLuckOffer then
+	for _, note in ipairs(capNotes) do
+		notes[note.target] = notes[note.target] or {}
+		table.insert(notes[note.target], { text = note.text, color = WARN })
+	end
+	if not bare and hand and hand.kind == "jewel" and SurvivorUI_RebornLuckOffer then
 		local ok, luck = pcall(SurvivorUI_RebornLuckOffer, hand, card)
 		if ok and type(luck) == "table" and luck.luckBefore and luck.luckAfter then
-			Attach(nil, luck.label, Line(SurvivorUI_T("Hero Luck"), Transition(luck.luckBefore, luck.luckAfter, "%")))
+			-- A Luck the pick takes away reads with the replacement's losses.
+			local target = luck.luckAfter < luck.luckBefore and losses and losses[1] and "loss" or 0
+			for index, spec in ipairs(rows or {}) do
+				if spec.label == luck.label then target = index end
+			end
+			notes[target] = notes[target] or {}
+			table.insert(notes[target], HeroLine(SurvivorUI_T("Hero Luck"), luck.luckBefore, luck.luckAfter))
 			if luck.legendaryBefore and luck.legendaryAfter then
-				Attach(nil, luck.label, Line(SurvivorUI_T("Legendary per card"), Transition(luck.legendaryBefore, luck.legendaryAfter, "%")))
+				table.insert(notes[target], HeroLine(SurvivorUI_T("Legendary per card"), luck.legendaryBefore, luck.legendaryAfter))
 			end
 			luckDetail = luck
 		end
 	end
-	local noteSize = compact and 11 or 12
+	local noteSize, noteGap = compact and 11 or 12, compact and 1 or 3
 	local noteCount, signature = 0, ""
 	local function RenderNotes(list)
 		for _, note in ipairs(list or {}) do
@@ -594,9 +631,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			else
 				region:SetText(note.text)
 			end
-			Place(region, "TOPLEFT", MARGIN, bodyY + 1, inner)
+			Place(region, "TOPLEFT", MARGIN, bodyY + noteGap, inner)
 			region:Show()
-			bodyY = bodyY + 1 + Height(region)
+			bodyY = bodyY + noteGap + Height(region)
 		end
 	end
 	for index, spec in ipairs(rows or {}) do
@@ -627,11 +664,11 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Place(row.total, "TOPLEFT", MARGIN, bodyY + 1, inner)
 			bodyY = bodyY + 1 + Height(row.total)
 		end
+		if spec.full then table.insert(fullTotals, spec.full) end
 		RenderNotes(notes[index])
 		bodyY = bodyY + gap
 	end
 	RenderNotes(notes[0])
-	for index = noteCount + 1, table.getn(skin.notes) do skin.notes[index]:Hide() end
 	for index = table.getn(rows or {}) + 1, table.getn(skin.rows) do
 		skin.rows[index].label:Hide()
 		skin.rows[index].total:Hide()
@@ -662,8 +699,11 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		skin.losses:SetText(SurvivorUI_TF("After replacing: {1}", table.concat(lossNames, ", ")))
 		Font(skin.losses, body - 1, "LEFT", LOSS)
 		Place(skin.losses, "TOPLEFT", MARGIN, bodyY, inner)
-		bodyY = bodyY + Height(skin.losses) + gap
+		bodyY = bodyY + Height(skin.losses)
+		RenderNotes(notes.loss)
+		bodyY = bodyY + gap
 	end
+	for index = noteCount + 1, table.getn(skin.notes) do skin.notes[index]:Hide() end
 	-- The optional card value hint (RebornAnalysis.CardText) rides on the native detail text.
 	local hint = replaces and detailText and string.match(detailText, "|cff92dce5(.-)|r%s*$")
 	On(skin.hint, hint)

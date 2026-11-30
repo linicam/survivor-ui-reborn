@@ -183,5 +183,19 @@ Endless(3011, { nbs = "up", nbin = -1, nbat = 3010 })
 Draw()
 eq("zhCN: boss up is localized", Shown(head.bossProgress), "首领已出现")
 
+-- Session 038: Reborn's Hunt stops at the victory, while the run's guardian kills (gk) go on in Endless.
+SurvivorUIDB.trackerLook = nil
+Line({ ph = "playing", t = 5, endl = 0, endless = 0, nbs = "known", nbm = "time", nbin = 895, nbc = 2, nbn = "Last",
+	nbat = 900, bk = 1, bt = 2, gk = 9, hunt = "9,15" })
+Draw()
+check("minibosses: no Endless count in the Campaign", not Has(head, "无尽模式击杀"), Shown(head))
+Endless(4000, { nbin = 60, nbat = 4060, bk = 6, gk = 9 })
+Draw()
+check("minibosses: Endless starts from the Campaign's guardian kills", Has(head, "无尽模式击杀")
+	and Has(head, "首领 0 · 小首领 0"), Shown(head))
+Endless(4010, { nbin = 50, nbat = 4060, bk = 7, gk = 11 })
+Draw()
+check("minibosses: Endless guardian kills count beside the bosses", Has(head, "首领 1 · 小首领 2"), Shown(head))
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

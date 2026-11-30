@@ -24,7 +24,7 @@ local CRITICAL = {
 	progression_choice = true,
 	damage_context = true, native_spell_tip = true, native_gear = true, native_armor = true,
 	native_revive = true, native_end = true, native_hello = true,
-	native_stats = true, card_caps = true, level_up = true, native_card_tip = true,
+	native_stats = true, card_caps = true, level_up = true, native_card_tip = true, perf_report = true,
 }
 -- Frequent observations that no calibration depends on. In the last segment
 -- they stop at 80% of the budget so selections, sheets, descriptions,
@@ -1233,6 +1233,12 @@ function SurvivorUI_RebornRecordStop()
 	end
 	ResearchBoundary("stop")
 	CensusClose()
+	-- With the performance monitor running, its report rides with the session.
+	local perf = SurvivorUI_Perf
+	if perf and perf.on and perf.Report and pcall(perf.Report, false) and type(SurvivorUIDB) == "table"
+		and type(SurvivorUIDB.perf) == "table" then
+		SurvivorUI_RebornRecord("perf_report", SurvivorUIDB.perf)
+	end
 	SurvivorUI_RebornRecord("session_stop", {})
 	pendingTooltips = {}
 	pendingBuffs = {}
@@ -1360,6 +1366,31 @@ local function InitializeDiagnostics()
 	end
 end
 
+-- Frame pacing while recording, once a minute: the longest frame, frames of
+-- a quarter second and of a whole second or more, and Lua memory. Session
+-- 038's stutter and multi-second freezes left no timing evidence. GetTime
+-- steps once a frame, so a gap between two updates is one frame's length.
+local PACING_SECONDS, HITCH, STALL = 60, 0.25, 1
+local pacing
+
+local function ObservePacing(now)
+	if not pacing or pacing.session ~= session then
+		pacing = { session = session, last = now, since = now, frames = 0, worst = 0, hitches = 0, stalls = 0 }
+		return
+	end
+	local gap = now - pacing.last
+	pacing.last, pacing.frames = now, pacing.frames + 1
+	if gap > pacing.worst then pacing.worst = gap end
+	if gap >= HITCH then pacing.hitches = pacing.hitches + 1 end
+	if gap >= STALL then pacing.stalls = pacing.stalls + 1 end
+	if now - pacing.since < PACING_SECONDS then return end
+	local runTime, phase = RunClock()
+	SurvivorUI_RebornRecord("frame_pacing", { seconds = Round(now - pacing.since), frames = pacing.frames,
+		worstMs = math.floor(1000 * pacing.worst + 0.5), hitches = pacing.hitches, stalls = pacing.stalls,
+		memoryKb = gcinfo and math.floor(gcinfo()) or nil, runTime = runTime and Round(runTime), phase = phase })
+	pacing.since, pacing.frames, pacing.worst, pacing.hitches, pacing.stalls = now, 0, 0, 0, 0
+end
+
 local timer = CreateFrame and CreateFrame("Frame") or nil
 if timer then
 	local observeAt = 0
@@ -1383,6 +1414,7 @@ if timer then
 		if not recording or not session then
 			return
 		end
+		ObservePacing(now)
 		FlushBuffEdges(now)
 		if combatEnabled and now >= combat.nextDrain then
 			CombatDrain()
@@ -1708,19 +1740,37 @@ function CensusClose()
 	if censusFrame then censusFrame:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
 	if recording then
 		SurvivorUI_RebornRecord("combat_log_census", { seconds = Round(GetTime() - census.started), total = census.total,
-			counts = census.counts, other = census.other })
+			counts = census.counts, other = census.other, shapes = census.shapes[1] and census.shapes or nil })
 	end
 	census = nil
 end
 
+-- The argument layout of a few of the hero's damage events from the ninth
+-- argument on (past the GUIDs and names): each one's type, and its value when
+-- a number. Session 038's native feed saw no hit at all, and its 1.12 chat
+-- lines read "for 0", as they do when the amount argument is not a number.
+local DAMAGE_SHAPES = { SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true }
+local function Shape(subevent, ...)
+	local parts = { subevent, "n=" .. select("#", ...) }
+	for index = 9, math.min(select("#", ...), 20) do
+		local value = select(index, ...)
+		local kind = type(value)
+		table.insert(parts, index .. ":" .. (kind == "number" and tostring(value) or kind == "boolean" and tostring(value)
+			or kind == "nil" and "nil" or kind))
+	end
+	return table.concat(parts, " ")
+end
+
 -- 3.3.5a OnEvent arguments: frame, event, then the combat log's timestamp,
 -- subevent, source GUID, source name and source flags.
-local function CensusEvent(_, _, _, subevent, sourceGuid, _, sourceFlags)
+local function CensusEvent(_, _, ...)
 	if not census then return end
 	if GetTime() - census.started >= CENSUS_SECONDS then return CensusClose() end
+	local _, subevent, sourceGuid, _, sourceFlags = ...
 	local mine = sourceGuid == census.hero or (bit and bit.band and tonumber(sourceFlags)
 		and bit.band(tonumber(sourceFlags), 1) == 1)
 	if not mine or type(subevent) ~= "string" then return end
+	if DAMAGE_SHAPES[subevent] and table.getn(census.shapes) < 4 then table.insert(census.shapes, Shape(subevent, ...)) end
 	census.total = census.total + 1
 	if census.counts[subevent] then
 		census.counts[subevent] = census.counts[subevent] + 1
@@ -1744,7 +1794,7 @@ local function CensusTick()
 	censusFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 	censusRun = run
 	census = { run = run, started = GetTime(), hero = UnitGUID and UnitGUID("player") or nil, counts = {}, names = 0,
-		total = 0, other = 0 }
+		total = 0, other = 0, shapes = {} }
 end
 
 -- Totems, and summon groups only where AZSPETS rows are not available: with

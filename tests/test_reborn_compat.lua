@@ -70,13 +70,11 @@ end
 local scriptDir = arg and arg[0] or "tests/test_reborn_compat.lua"
 local repoRoot = string.gsub(scriptDir, "tests/test_reborn_compat%.lua$", "")
 if repoRoot == "" then repoRoot = "." end
-local raidNoticeHook
 local compatHandlers = {}
 AZS = { On = function(prefix, callback) compatHandlers[prefix] = callback end }
-RaidNotice_AddMessage = function() end
-hooksecurefunc = function(name, callback)
-	if name == "RaidNotice_AddMessage" then raidNoticeHook = callback end
-end
+-- The stock notice writes the text it is given into the first slot.
+RaidNotice_AddMessage = function(frame, text) if frame and frame.slot1 then frame.slot1:SetText(text) end end
+hooksecurefunc = function() end
 local chunk = assert(loadfile(repoRoot .. "/SurvivorUI/RebornCompat.lua"))
 chunk()
 
@@ -670,6 +668,47 @@ AZS_BANNERS = { { 57, "curse", nil, "", "诅咒降临：精英正在伏击你！
 local ambush = SurvivorUI_RebornCurses()
 eq("curse: elite ambush recognized", ambush.items[table.getn(ambush.items)].effectId, "elite_ambush")
 eq("curse: elite ambush has no invented countdown", ambush.items[table.getn(ambush.items)].left, nil)
+-- Session 038 seq 558: an instant horde with no duration, then a hex-backed curse.
+AZS_RUN = { id = "run-hex-test" }
+SurvivorUI_RebornCheckRun()
+AZS_GetRunTime = function() return 500 end
+AZS_BANNERS = { { 165, "curse", nil, "", "诅咒降临：怪潮蜂拥而至！", 2060 } }
+local rush = SurvivorUI_RebornCurses().items
+eq("curse: an instant horde is one notice", table.getn(rush), 1)
+eq("curse: the notice has no countdown", rush[1].left, nil)
+eq("curse: the notice drops the banner prefix", rush[1].text, "Horde rush")
+AZS_GetRunTime = function() return 511 end
+eq("curse: the notice leaves after ten seconds instead of staying for minutes", table.getn(SurvivorUI_RebornCurses().items), 0)
+AZS_BANNERS = { { 166, "curse", nil, "", "诅咒降临：某种新的诅咒！", 2070 } }
+local unknownNotice = SurvivorUI_RebornCurses().items
+eq("curse: an unknown curse without a duration is a notice", unknownNotice[1] and unknownNotice[1].event, true)
+eq("curse: its notice reads without the prefix", unknownNotice[1] and unknownNotice[1].text, "某种新的诅咒")
+AZS_BANNERS = { { 192, "curse", nil, "", "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!", 2269.95 } }
+AZS_HEXES = { { key = "frailty", ["until"] = 529, secs = 20, pct = 40 } }
+AZS_GetRunTime = function() return 513 end
+local frailty
+for _, item in ipairs(SurvivorUI_RebornCurses().items) do
+	if item.effectId == "damage_taken" then frailty = item end
+end
+eq("curse: the native hex sets the countdown", frailty and frailty.left, 16)
+AZS_HEXES = nil
+AZS_BANNERS = { { 197, "curse", nil, "", "你的脆弱消退了。", 2290 } }
+local function Lasting()
+	local found = {}
+	for _, item in ipairs(SurvivorUI_RebornCurses().items) do
+		if not item.event then table.insert(found, item) end
+	end
+	return found
+end
+eq("curse: the ending banner clears the hex-backed curse", table.getn(Lasting()), 0)
+AZS_HEXES = { { key = "wither", ["until"] = 530, secs = 25, pct = 60 } }
+local reloaded = Lasting()
+eq("curse: a hex alone shows its curse after a reload", reloaded[1] and reloaded[1].effectId, "healing_reduced")
+eq("curse: the hex-only curse keeps its percentage", reloaded[1] and reloaded[1].text, "Healing reduced 60%")
+eq("curse: the hex-only curse counts down", reloaded[1] and reloaded[1].left, 17)
+AZS_HEXES = { { key = "surge", ["until"] = 510, secs = 20, pct = 0 } }
+eq("curse: an ended hex is gone", table.getn(Lasting()), 0)
+AZS_HEXES = nil
 -- Racial cooldown interpolates from the Reborn cd sample.
 AZS_GetRunTime = function() return 100 end
 AZS_ABILITIES = { { key = "war_stomp", spell = 20549, rank = 1, passive = false, kind = "racial", cd = 10, cdmax = 15, name = "War Stomp", icon = "i", text = "t" } }
@@ -940,12 +979,12 @@ RaidWarningFrame = {
 	slot1 = { GetText = function() return warningText end, SetText = function(_, value) warningText = value end },
 	slot2 = { GetText = function() return bossText end, SetText = function(_, value) bossText = value end },
 }
-raidNoticeHook(RaidWarningFrame, warningText)
+RaidNotice_AddMessage(RaidWarningFrame, warningText)
 eq("curse: native raid warning in Chinese", warningText, "诅咒降临：敌人移动速度提高50%（20秒）！")
 eq("curse: adjacent warning stays intact", bossText, "Rift boss appeared")
 locale, localeTime = "en", 1008
 warningText = AZS_BANNERS[1].text
-raidNoticeHook(RaidWarningFrame, warningText)
+RaidNotice_AddMessage(RaidWarningFrame, warningText)
 eq("curse: native raid warning in English", warningText, "Curse: Enemy speed increased 50% (20 sec)!")
 curseClock = 320
 eq("curse: enemy movement expires", EnemySpeedCurse(), nil)
@@ -954,31 +993,41 @@ do
 	local damage = "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!"
 	local unknown = "Проклятие тяготеет над тобой: орда уходит (20 с)!"
 	warningText = horde
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: native horde warning translated", warningText, "Curse: Horde surges (20 sec)!")
 	warningText = damage
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: native damage warning translated", warningText, "Curse: Damage taken increased 40% (20 sec)!")
 	warningText = unknown
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: unknown Russian warning stays visible", warningText, unknown)
 	SurvivorUIDB.rebornCurseWarnings = false
 	warningText = horde
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: native warning mode reads original text", warningText, horde)
 	SurvivorUIDB.rebornCurseWarnings = nil
 	locale, localeTime = "zh", 1010
 	warningText = horde
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	check("curse: Chinese horde warning keeps duration", warningText ~= horde and warningText:find("20秒", 1, true))
 	warningText = damage
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	check("curse: Chinese damage warning keeps percentage and duration",
 		warningText ~= damage and warningText:find("40%", 1, true) and warningText:find("20秒", 1, true))
 	warningText = "Проклятие тяготеет над тобой: исцеление снижено на 60% (25 с)!"
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	check("curse: screenshot healing warning is translated", warningText:find("60%", 1, true)
 		and warningText:find("25秒", 1, true))
+	warningText = "Проклятие тяготеет над тобой: твоё исцеление снижено на 60% (25 с)!"
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("curse: Session 038 healing warning with the possessive is translated", warningText, "诅咒降临：受到的治疗降低60%（25秒）！")
+	local passed
+	local stock = RaidNotice_AddMessage
+	RaidWarningFrame.slot1.SetText = function(_, value) passed = value end
+	stock(RaidWarningFrame, horde)
+	check("curse: the native call receives the translated text, so a later slot shuffle keeps it",
+		passed ~= horde and passed:find("20秒", 1, true))
+	RaidWarningFrame.slot1.SetText = function(_, value) warningText = value end
 	locale, localeTime, curseClock = "en", 1012, 360
 	local first = { id = 71, kind = "curse", text = AZS_BANNERS[1].text, time = localeTime }
 	AZS_BANNERS = { first }

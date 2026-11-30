@@ -2749,9 +2749,10 @@ local function DrawTracker(shot, result)
 	if shot.endlessSlain then
 		used = used + 1
 		local line = BossLine(used)
-		line.name:SetText(SurvivorUI_T("Endless bosses slain"))
+		line.name:SetText(SurvivorUI_T(shot.endlessMinis and "Endless slain" or "Endless bosses slain"))
 		line.name:SetTextColor(0.82, 0.50, 1.00)
-		line.time:SetText(shot.endlessSlain)
+		line.time:SetText(shot.endlessMinis and SurvivorUI_TF("Bosses {1} · minibosses {2}", shot.endlessSlain, shot.endlessMinis)
+			or shot.endlessSlain)
 		line.time:SetTextColor(1, 1, 1)
 		line.name:SetWidth(INNER - line.time:GetStringWidth() - 8)
 		At(line, tracker, x, y)

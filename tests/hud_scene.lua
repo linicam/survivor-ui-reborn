@@ -143,6 +143,7 @@ return function(options)
 		AZS_RUN, AZS_ZONE, AZS_SCHEDULE = state.run or AZS_RUN, state.zone or AZS_ZONE, state.schedule or AZS_SCHEDULE
 		AZS_UNITS, AZS_LAIRS = state.units or AZS_UNITS, state.lairs or AZS_LAIRS
 		AZS_RIFT, AZS_STATS = state.rift or AZS_RIFT, state.stats or AZS_STATS
+		AZS_HEXES, AZS_BANNERS = state.hexes or AZS_HEXES, state.banners or AZS_BANNERS
 		AZS_LAIRS_UPDATED = (AZS_LAIRS_UPDATED or 0) + 1
 		AZS_UNITS_UPDATED = (AZS_UNITS_UPDATED or 0) + 1
 		if state.run then state.run.t = runTime end

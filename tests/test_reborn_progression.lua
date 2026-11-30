@@ -500,29 +500,25 @@ function SurvivorUI_ClassicCardsOn() return true end
 AZSCardsFrame = { IsShown = function() return true end }
 Emit("AZSBUFFS")
 Emit("AZSBUFFS")
-assert(refreshed == 1)
-assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard) == nil)
-Tip("searing_pain", actualTip)
-assert(Preview(spellHand, card) == "projectile 608 → 815", "a tip observed during the current buff state is eligible")
-AZS_BUFFS = {}
-Emit("AZSBUFFS")
-language = "zh"
-Stats(84)
-assert(Preview(spellHand, card) == nil, "returning to the same buff state cannot revive a stale tip")
-local beforeTip = refreshed
-Tip("searing_pain", "Launch two missiles. Each deals 608 Fire damage.")
-assert(refreshed == beforeTip + 1, "equal text in a new context refreshes the displayed cards")
-assert(Preview(spellHand, card) == "projectile 608 → 815")
+assert(refreshed == 0, "a buff edge changes no forecast input")
+assert(Preview(spellHand, card) == "projectile 608 → 815" and Preview({ kind = "jewel" }, jewelCard) == "direct 15.4",
+	"Session 038: 292 buff edges left the sheet unchanged, so an edge keeps the sheet and the latest tip")
 AZS_PLAYER_BUFFS = { { key = "temporary_damage", stacks = 1 } }
 Emit("AZSPLAYERBUFFS")
-assert(Preview(spellHand, card) == nil)
-AZS_PLAYER_BUFFS = {}
+assert(Preview(spellHand, card) == "projectile 608 → 815")
+AZS_BUFFS, AZS_PLAYER_BUFFS = {}, {}
+Emit("AZSBUFFS")
 Emit("AZSPLAYERBUFFS")
-Stats(84)
+AZS_SPELLTIPS.searing_pain = "向26码范围内的随机敌人发射2枚飞弹，每枚造成640点火焰伤害。每1.2秒施放一次。"
+assert(Preview(spellHand, card) == nil, "a description the native has since replaced is stale until observed")
+language = "zh"
+local beforeTip = refreshed
 Tip("searing_pain", actualTip)
+assert(refreshed == beforeTip + 1, "a newly observed description refreshes the displayed cards")
+assert(Preview(spellHand, card) == "projectile 608 → 815")
 Advance(17)
 assert(Preview(spellHand, card) == nil and Preview({ kind = "jewel" }, jewelCard),
-	"level changes require a new effective tip but preserve an observed aggregate percentage sheet")
+	"a hand of an earlier level cannot use the current tip; the aggregate percentage sheet stays")
 Stats(84)
 assert(Preview({ kind = "jewel" }, jewelCard) and not SurvivorUI_RebornRecording())
 
@@ -624,12 +620,12 @@ local overflowing = damage.Preview(jewelHand, lateChance)
 assert(overflowing.cap.state == "overflow" and overflowing.cap.scope == "character" and overflowing.cap.value == 100
 	and overflowing.statAfter == 100 and overflowing.label == "暴击几率" and not overflowing.verifiedZero)
 Stats(200, 100, 130)
-local capped, cappedReason = damage.Preview(jewelHand, lateChance)
-assert(capped == nil and cappedReason == "cap_rounding",
-	"a whole-percent sheet at the cap may round up from below it, so its zero gain is not verified")
-local cappedNew, cappedNewReason = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare crit trinket",
+local capped = damage.Preview(jewelHand, lateChance)
+assert(capped and capped.cap.state == "item_growth_no_gain" and capped.gain == 0 and capped.verifiedZero,
+	"a whole-percent sheet at the cap counts as no gain: at most half a point could still apply")
+local cappedNew = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare crit trinket",
 	effect = "暴击几率+5%", note = "占用一个饰品栏位 · 1 2" })
-assert(cappedNew == nil and cappedNewReason == "cap_rounding")
+assert(cappedNew and cappedNew.cap.state == "at_cap" and cappedNew.gain == 0)
 Stats(200, 90, 130)
 assert(damage.Preview(jewelHand, Jewel(critRing, "grow", "暴击几率+10%", "暴击几率=31%=41%=+", 2)).cap.state
 	== "reaches_cap")
@@ -771,7 +767,7 @@ assert(math.abs(observedGain.gain - 2.9344729) < 0.0001 and observedGain.statBef
 assert(math.abs(observedGain.statAfter - 261.3) < 0.0001)
 AZS_BUFFS = {}
 Emit("AZSBUFFS")
-assert(not damage.Preview(jewelHand, observedRing), "a known damage-buff edge invalidates the sheet")
+assert(damage.Preview(jewelHand, observedRing), "Session 038: a buff edge keeps the accepted sheet")
 Stats(251, 20, 80)
 Offer("jewel", observedRing)
 Pick()
@@ -806,6 +802,13 @@ Pick()
 Gear(Row(ring, { 195, "伤害+194.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }))
 Stats(274, 20, 80)
 assert(damage.Preview(jewelHand, pairedRing), "Session 037 seq 1478-1483: a non-damage pick keeps the sheet current")
+Stats(279, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "an unpaired five-point step stays unexplained")
+AZS_STATS = { dmg = 3.79, gdmg = 1.946 }
+Emit("AZS")
+Stats(279, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing).statBefore == 279,
+	"Session 038: a guardian kill's +5 points arrive with a legacy sheet attesting the unchanged worn share")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")
@@ -917,18 +920,34 @@ Offer("spell", metaRank)
 assert(not damage.Preview(AZS_CARDS, metaRank), "the offered interval needs its own native description")
 Emit("AZSCARDTIP", "i=1;text="..string.format(metaText, "21.6"))
 local meta = damage.Preview(AZS_CARDS, metaRank)
-assert(meta.unit == "cooldown" and meta.code == "c" and meta.before == 24.9 and meta.after == 21.6)
-assert(meta.extras[1].unit == "frequency" and math.abs(meta.extras[1].gain - 100 * (24.9 / 21.6 - 1)) < 1e-9)
-assert(meta.extras[2].unit == "coverage" and math.abs(meta.extras[2].before - 12 / 24.9) < 1e-9
-	and math.abs(meta.extras[2].after - 12 / 21.6) < 1e-9, "Sessions 036-037: recast every cdmax, 12 s each")
+assert(meta.unit == "duration" and meta.code == "c" and meta.before == 12 and meta.after == 12,
+	"a self buff's duration leads its schedule")
+assert(meta.extras[1].unit == "cooldown" and meta.extras[1].code == "c" and meta.extras[1].before == 24.9
+	and meta.extras[1].after == 21.6)
+assert(meta.extras[2].unit == "frequency" and math.abs(meta.extras[2].gain - 100 * (24.9 / 21.6 - 1)) < 1e-9)
+assert(meta.extras[3].unit == "coverage" and math.abs(meta.extras[3].before - 12 / 24.9) < 1e-9
+	and math.abs(meta.extras[3].after - 12 / 21.6) < 1e-9, "Sessions 036-037: recast every cdmax, 12 s each")
 assert(damage.Preview({ kind = "spell", lvl = 19 }, metaRank) == nil, "a queued hand needs level-aligned descriptions")
 AZS_BUFFS = { { spell = 47241, stacks = 1 } }
 Emit("AZSBUFFS")
 Offer("spell", metaRank)
 Emit("AZSCARDTIP", "i=1;text="..string.format(metaText, "21.6"))
-assert(damage.Preview(AZS_CARDS, metaRank) == nil, "a current description from before a buff edge is stale")
+assert(damage.Preview(AZS_CARDS, metaRank).extras[1].after == 21.6,
+	"Session 038: the native's latest description stays current across buff edges")
+AZS_SPELLTIPS.metamorphosis = string.format(metaText, "20")
+assert(damage.Preview(AZS_CARDS, metaRank) == nil, "a description the native has since replaced is stale")
 Tip("metamorphosis", string.format(metaText, "24.9"))
-assert(damage.Preview(AZS_CARDS, metaRank).after == 21.6)
+local lastingText = "使你造成的所有伤害提高35%%，持续%s秒。每7秒施放一次。"
+Tip("metamorphosis", string.format(lastingText, "12"))
+local lastingRank = Skill("metamorphosis", 47241, 2, 2, "u40:0:40")
+Offer("spell", lastingRank)
+Emit("AZSCARDTIP", "i=1;text="..string.format(lastingText, "16.8"))
+local lasting = damage.Preview(AZS_CARDS, lastingRank)
+assert(lasting.unit == "duration" and lasting.code == "u" and lasting.before == 12 and lasting.after == 16.8
+	and lasting.extras[1].unit == "cooldown" and lasting.extras[1].before == 7 and lasting.extras[1].after == 7
+	and lasting.extras[2].unit == "coverage" and lasting.extras[2].before == 1 and lasting.extras[2].after == 1
+	and not lasting.extras[3], "Session 038 seq 1181: a duration pick at full coverage shows its schedule unchanged")
+Tip("metamorphosis", string.format(metaText, "24.9"))
 local empowerNew = Skill("demonic_empowerment", 47193, 1, 1, "c7:0:7", 1)
 Offer("spell", empowerNew)
 Emit("AZSCARDTIP", "i=1;text=你的恶魔造成的伤害提高20%，攻击速度提高30%，持续11秒。当有一个在你身边作战时施放。需要天赋「恶魔仆从」。每22秒施放一次。")
@@ -990,8 +1009,9 @@ AZS_CAPS = { cdr = 80, crit = 100 }
 Emit("AZSCAPS")
 WornGrowth(63.3, 25.2)
 Sheet(80, 25)
-local roundedCdr, roundedReason = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
-assert(roundedCdr == nil and roundedReason == "cap_rounding", "a sheet at 80 may be 79.5 rounded up")
+local roundedCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))
+assert(roundedCdr.cap.state == "item_growth_no_gain" and roundedCdr.gain == 0 and roundedCdr.statAfter == 80,
+	"a sheet at 80 counts as capped: if it is 79.5 rounded up, at most half a point applies")
 WornGrowth(80.7, 25.2)
 Sheet(80, 25)
 local cappedCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-6%", "冷却缩减=80.7%=86.7%=+", 0))
@@ -999,7 +1019,7 @@ assert(cappedCdr.gain == 0 and cappedCdr.verifiedZero and cappedCdr.cap.state ==
 	and cappedCdr.statAfter == 80, "worn jewelry alone at the cap proves a zero gain")
 local newCdr = damage.Preview(jewelHand, { mode = "new", slot = "trinket", name = "Spare cooldown trinket",
 	effect = "冷却时间-9%", note = "占用一个饰品栏位 · 1 2" })
-assert(newCdr.verifiedZero and newCdr.cap.state == "unknown_excess")
+assert(newCdr.verifiedZero and newCdr.cap.state == "at_cap")
 WornGrowth(63.3, 25.2)
 Sheet(67, 25)
 local overflowCdr = damage.Preview(jewelHand, Jewel(quick, "grow", "冷却时间-17.4%", "冷却缩减=63.3%=80.7%=+", 0))

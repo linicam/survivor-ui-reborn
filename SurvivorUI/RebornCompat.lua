@@ -1545,12 +1545,28 @@ local function CurseEffectId(text)
 	if string.match(text, "^враги движутся на %d+%% быстрее$") then
 		return "enemy_speed", pct, false, true
 	end
-	if string.match(text, "^исцеление снижено на %d+%%$") then
+	-- Session 038 records the server text with the possessive: "твоё исцеление снижено на 60%".
+	if string.match(text, "^исцеление снижено на %d+%%$") or string.match(text, "^твоё исцеление снижено на %d+%%$") then
 		return "healing_reduced", pct, false, true
 	end
 	if string.find(text, "精英正在伏击", 1, true) then
 		return "elite_ambush", nil, true
 	end
+	-- Session 038 seq 558: an instant horde with no duration and no hex row.
+	if string.find(text, "怪潮蜂拥而至", 1, true) then
+		return "horde_rush", nil, true
+	end
+	-- The server's own zhCN curse texts, recorded in earlier sessions.
+	pct = string.match(text, "受到伤害增加(%d+)%%") or string.match(text, "受到的伤害提高(%d+)%%")
+	if pct then return "damage_taken", pct, false end
+	pct = string.match(text, "敌人移动速度提高(%d+)%%")
+	if pct then return "enemy_speed", pct, false end
+	pct = string.match(text, "受到的治疗降低(%d+)%%")
+	if pct then return "healing_reduced", pct, false end
+	if string.find(text, "潮涌动", 1, true) then
+		return "horde_surge", nil, false
+	end
+	pct = string.match(text, "(%d+)%%")
 	if string.find(text, "ты получаешь на", 1, true) and string.find(text, "больше урона", 1, true) then
 		return "damage_taken", pct, false
 	end
@@ -1591,7 +1607,11 @@ local CURSE_DISPLAY = {
 	movement_reduced = "Movement speed reduced ",
 	cooldown_increased = "Cooldowns increased ",
 	elite_ambush = "Elite ambush",
+	horde_rush = "Horde rush",
 }
+
+-- AZSHEX keys (native Tracker.lua HEX_NAME) and the curse effects they hold.
+local HEX_EFFECTS = { frenzy = "enemy_speed", surge = "horde_surge", frailty = "damage_taken", wither = "healing_reduced" }
 
 local function CurseEffectDisplay(id, pct)
 	local key = id and CURSE_DISPLAY[id] or nil
@@ -1601,32 +1621,33 @@ local function CurseEffectDisplay(id, pct)
 	return T(key) .. (pct and (pct .. "%") or "")
 end
 
--- Native banners are drawn before the public banner observer runs.
--- Translate the matching raid-warning text without changing the raw event.
-if hooksecurefunc and RaidNotice_AddMessage then
-	hooksecurefunc("RaidNotice_AddMessage", function(frame, text)
-		if not (frame and frame == RaidWarningFrame and type(text) == "string"
-			and SurvivorUI_RebornActive()) then return end
-		if SurvivorUIDB and SurvivorUIDB.rebornCurseWarnings == false then return end
-		local plain = string.gsub(string.gsub(text, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
-		local effect, seconds = string.match(plain, "^Проклятие тяготеет над тобой: (.-) %((%d+) с%)!$")
-		if not seconds then return end
-		local id, pct, _, verified = CurseEffectId(effect)
-		if not verified then return end
-		local label = string.gsub(CurseEffectDisplay(id, pct), "%s+$", "")
-		local localized = string.format(T("Curse: %s (%d sec)!"), label, tonumber(seconds))
-		local changed
-		for index = 1, 2 do
-			local slot = getglobal("RaidWarningFrameSlot" .. index) or frame["slot" .. index]
-			if slot and slot.GetText and slot:GetText() == text then
-				slot:SetText(localized)
-				changed = true
-			end
+-- Native Banner.lua shows the server's Russian curse text through
+-- RaidNotice_AddMessage. Rewriting a slot after it was shown lost to the
+-- native slot shuffle on the next banner (images 11 and 18 of the 2026-11-30
+-- feedback), so the text is translated before the native call. The raw
+-- banner event keeps the server text.
+local function LocalizedCurseWarning(text)
+	if type(text) ~= "string" or not SurvivorUI_RebornActive() then return end
+	if SurvivorUIDB and SurvivorUIDB.rebornCurseWarnings == false then return end
+	local plain = string.gsub(string.gsub(text, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+	local effect, seconds = string.match(plain, "^Проклятие тяготеет над тобой: (.-) %((%d+) с%)!$")
+	if not seconds then return end
+	local id, pct, _, verified = CurseEffectId(effect)
+	if not verified then return end
+	local label = string.gsub(CurseEffectDisplay(id, pct), "%s+$", "")
+	return string.format(T("Curse: %s (%d sec)!"), label, tonumber(seconds)), id
+end
+
+if RaidNotice_AddMessage then
+	local ShowNotice = RaidNotice_AddMessage
+	RaidNotice_AddMessage = function(frame, text, ...)
+		local localized, id
+		if frame and frame == RaidWarningFrame then localized, id = LocalizedCurseWarning(text) end
+		if localized and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
+			SurvivorUI_RebornRecord("curse_warning", { effectId = id, displayed = true, text = localized })
 		end
-		if SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
-			SurvivorUI_RebornRecord("curse_warning", { effectId = id, displayed = changed == true, text = localized })
-		end
-	end)
+		return ShowNotice(frame, localized or text, ...)
+	end
 end
 
 -- Explicit ending banners observed in game: "涌动平息了。" ends the
@@ -1654,7 +1675,7 @@ local function CurseDuration(text)
 	if minutes then
 		return minutes * 60
 	end
-	return tonumber(string.match(text, "%((%d+)")) or 0
+	return tonumber(string.match(text, "%((%d+)") or string.match(text, "（(%d+)秒")) or 0
 end
 
 local function DumpBannerValue(value, depth)
@@ -1731,8 +1752,9 @@ local function LatchCurseBanner(banner, fromHistory)
 	end
 	seenCurseIds[key] = true
 	local duration = CurseDuration(text)
-	if eventBased then
-		duration = nil
+	-- An unrecognized curse with no duration is a notice, not a lasting effect.
+	if eventBased or (not effectId and duration == 0) then
+		eventBased, duration = true, nil
 	end
 	local runNow = AZS_GetRunTime and AZS_GetRunTime() or nil
 	local left0 = duration
@@ -1836,12 +1858,24 @@ function SurvivorUI_RebornCurses()
 			end
 		end
 		if now then
+			-- The native hexes carry each running curse's end on the run clock;
+			-- they outlast a reload, which the banners do not.
+			local hexLeft, hexPct, covered = {}, {}, {}
+			for _, hex in ipairs(type(AZS_HEXES) == "table" and AZS_HEXES or {}) do
+				local id = HEX_EFFECTS[Field(hex, "key", 1)]
+				local ends = tonumber(Field(hex, "until", 2))
+				if id and ends and ends > now then
+					hexLeft[id], hexPct[id] = ends - now, tonumber(Field(hex, "pct", 4))
+				end
+			end
 			local alive = {}
 			for i = 1, table.getn(activeCurses) do
 				local curse = activeCurses[i]
 				local left = nil
 				local expired = false
-				if curse.uncertain then
+				if curse.effectId and hexLeft[curse.effectId] then
+					left, covered[curse.effectId] = hexLeft[curse.effectId], true
+				elseif curse.uncertain then
 					if now - (curse.atRun or now) > 300 then
 						expired = true
 					end
@@ -1867,11 +1901,18 @@ function SurvivorUI_RebornCurses()
 				end
 			end
 			activeCurses = alive
+			for id, left in pairs(hexLeft) do
+				if not covered[id] then
+					local pct = hexPct[id] and hexPct[id] > 0 and hexPct[id] or nil
+					table.insert(items, { text = CurseEffectDisplay(id, pct), left = left, effectId = id })
+				end
+			end
 			local aliveEvents = {}
 			for i = 1, table.getn(eventCurses) do
 				if now < eventCurses[i].shownUntilRun then
 					table.insert(aliveEvents, eventCurses[i])
-					table.insert(items, { text = CurseEffectDisplay(eventCurses[i].effectId, eventCurses[i].pct) or eventCurses[i].text, left = nil, raw = eventCurses[i].text, effectId = eventCurses[i].effectId, event = true })
+					local notice = string.gsub(string.gsub(eventCurses[i].text, "^诅咒降临：", ""), "！$", "")
+					table.insert(items, { text = CurseEffectDisplay(eventCurses[i].effectId, eventCurses[i].pct) or notice, left = nil, raw = eventCurses[i].text, effectId = eventCurses[i].effectId, event = true })
 				end
 			end
 			eventCurses = aliveEvents
