@@ -429,16 +429,18 @@ do
 	assert(card.rarityText:IsShown() and card.note:IsShown() and card.note:GetText() == "原生对比")
 
 	SurvivorUI_RebornDamage = { Preview = function()
-		if SurvivorUIDB.rebornDamagePreview ~= false then return { unit = "demon", before = 227, after = 286 } end
+		if SurvivorUIDB.rebornDamagePreview ~= false then return { unit = "demon", before = 227, after = 245 } end
 	end }
-	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:286 c10:11:20" })
+	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:245 c10:11:20" })
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "Demon damage +18%") and not VisibleCardText(card, "227%"),
-		"a demon damage change shows only the card's own percent")
+	assert(VisibleCardText(card, "Demon damage +18%") and VisibleCardText(card, "227% → 245%")
+		and VisibleCardText(card, "Actual damage gain") and VisibleCardText(card, "+5.5"),
+		"Reborn 0.8.9: a demon damage card shows its additive total and the damage it adds, 345 / 327")
 	assert(VisibleCardText(card, "11% → 20%"), "other totals remain visible")
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(VisibleCardText(card, "Demon damage +18%") and not VisibleCardText(card, "227%"))
+	assert(VisibleCardText(card, "Demon damage +18%") and VisibleCardText(card, "Actual damage gain"),
+		"the gain comes from the native totals, not from the damage preview")
 	SurvivorUI_ToggleClassicCards()
 	SurvivorUIDB.rebornDamagePreview, SurvivorUI_RebornDamage, SurvivorUI_Language, SurvivorUI_TF = nil, nil, nil, nil
 	SurvivorUI_T = translate

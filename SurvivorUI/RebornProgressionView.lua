@@ -54,7 +54,7 @@ local function Modifiers(key, skill, historyChoices)
 		elseif offered[code] == 0 then
 			return
 		elseif offered[code] ~= nil and cap and offered[code] > cap then
-			-- A preview is the skill's raw compounded total; its applied share stops at the cap.
+			-- A preview is the skill's raw total; its applied share stops at the cap.
 			table.insert(parts, TF("{1} (last offer; own cap {2}%)", Boost(key, code, offered[code]), cap))
 		elseif offered[code] ~= nil then
 			table.insert(parts, TF("{1} (last offer)", Boost(key, code, offered[code])))

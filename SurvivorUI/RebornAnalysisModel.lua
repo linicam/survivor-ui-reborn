@@ -166,9 +166,12 @@ function Model.Jewelry(card, statKey, readCap)
 	return { kind = "jewel", changes = changes }
 end
 
--- Standard Campaign tier factors in 0.7.4. They do not include challenges, affixes or boss scripts.
-local HEALTH = { [0] = 1, 1.79, 1.97, 2.16, 2.45, 2.72 }
-local HIT = { [0] = 1, 1.65, 1.77, 1.88, 2.01, 2.16 }
+-- Campaign tier factors, Normal to Heroic V, from the Reborn 0.8.9 [difficulty] table: enemy
+-- health over the share of damage enemies still take (enemy_damage_reduction 0-10% and
+-- boss_damage_reduction 0-28%), and enemy damage. They do not include challenges, affixes or boss scripts.
+local HEALTH = { [0] = 1, 1.79 / 0.98, 2.2 / 0.96, 2.7 / 0.94, 3.3 / 0.92, 4.0 / 0.90 }
+local BOSS_HEALTH = { [0] = 1, 1.79 / 0.94, 2.2 / 0.89, 2.7 / 0.84, 3.3 / 0.79, 4.0 / 0.72 }
+local HIT = { [0] = 1, 1.65, 1.9, 2.15, 2.45, 2.8 }
 
 function Model.GearDemand(entry, tier)
 	if not entry or not HEALTH[tier] then return end
@@ -184,9 +187,9 @@ function Model.Map(reference, zone, tier)
 	return {
 		health = 100 * entry[1] / base[1] * HEALTH[tier],
 		late = entry[2],
-		bossHealth = 100 * entry[3] / base[3] * HEALTH[tier],
+		bossHealth = 100 * entry[3] / base[3] * BOSS_HEALTH[tier],
 		bossHit = 100 * entry[4] / base[4] * HIT[tier],
-		firstBossHealth = 100 * entry[5] / base[5] * HEALTH[tier],
+		firstBossHealth = 100 * entry[5] / base[5] * BOSS_HEALTH[tier],
 		firstBossHit = 100 * entry[6] / base[6] * HIT[tier],
 	}
 end

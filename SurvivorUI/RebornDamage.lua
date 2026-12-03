@@ -412,10 +412,9 @@ local function DirectBoost(card, skill, offered)
 	-- The cumulative demon value is already provided by the offer, even
 	-- when rounding or other native factors change the implied multiplier.
 	if offered or not skill.patterns then return found end
-	local expected = (100 + found.before) * (1 + found.amount / 100) - 100
-	-- The wire gives integer percentages, including the offered factor.
-	local tolerance = 0.5 + 0.5 * (1 + found.amount / 100) + (100 + found.before + 0.5) * 0.005
-	if math.abs(expected - found.after) <= tolerance then return found end
+	-- Since Reborn 0.8.9 a skill's card lines add up. The wire gives integer
+	-- percentages, so each of the three values can be half a point off.
+	if math.abs(found.before + found.amount - found.after) <= 1.5 then return found end
 end
 
 local function SpellDamage(current, card, queued)
@@ -448,7 +447,7 @@ local function SpellDamage(current, card, queued)
 	end
 	if offered then return { unit = skill.unit, before = tip.amount, after = offered } end
 	if not skill.independent then return nil, "offer_tip" end
-	local ratio = Model.DamageRatio(0, boost.amount)
+	local ratio = Model.DamageRatio(boost.before, boost.after)
 	return { unit = skill.unit, before = tip.amount, after = math.floor(tip.amount * ratio + 0.5) }
 end
 

@@ -44,8 +44,7 @@ local MARGIN, ICON, TEXT_X = 14, 38, 62
 local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 -- Skill damage forecasts (projectile, hit, channel, demon) have no label and stay off the card:
--- an acquisition's text is the offered value, and a rank's percent is the skill's whole damage
--- gain because skill lines compound, (1 + S) × (1 + card).
+-- a rank's damage gain comes from the native totals instead (see ModifierRows).
 local forecastLabels = {
 	direct = "Est. direct damage gain",
 	expected = "Expected damage gain",
@@ -136,14 +135,19 @@ local function ModifierRows(hand, card, label, detail)
 			elseif card.key == "demonic_knowledge" and boost.code == "c" then
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
-			local total, unit, capNote
+			local total, unit, capNote, gain
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
-			-- A damage total would only restate the card's percent (see forecastLabels).
-			if boost.before and boost.after and not acquired and boost.code ~= "d" then
+			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
 				total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
+				-- Since Reborn 0.8.9 a skill's card lines add up, so a card's percent overstates its
+				-- gain: 65% → 130% multiplies damage by 2.30 / 1.65, +39%. This assumes the skill's
+				-- total still multiplies with the hero's damage bonus, which is unverified.
+				if boost.code == "d" and unit == "%" and boost.before > -100 then
+					gain = 100 * ((100 + boost.after) / (100 + boost.before) - 1)
+				end
 			end
-			-- Native previews are the skill's raw compounded total; only the skill's own share is capped.
+			-- Native previews are the skill's raw total; only the skill's own share is capped.
 			local cap = model.SkillCap(card.key, boost.code)
 			if cap and boost.before and boost.after then
 				if boost.before >= cap then
@@ -153,7 +157,7 @@ local function ModifierRows(hand, card, label, detail)
 				end
 			end
 			rows[index] = { name = name, total = total, prefix = "Skill total {1}", before = boost.before, after = boost.after,
-				unit = unit, improved = true, code = boost.code, capNote = capNote }
+				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain }
 		end
 		return rows, {}, nil, false
 	end
@@ -510,6 +514,10 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		return { label = label, value = value }
 	end
 	for index, spec in ipairs(rows or {}) do
+		if spec.gain then
+			notes[index] = notes[index] or {}
+			table.insert(notes[index], Line(SurvivorUI_T("Actual damage gain"), ForecastValue(spec)))
+		end
 		if spec.capNote then
 			notes[index] = notes[index] or {}
 			table.insert(notes[index], { text = spec.capNote, color = WARN })

@@ -94,7 +94,11 @@ assert(maps == 48 and not model.Map(reference, "community", 0))
 assert(not model.Map(reference, "naxx", 6))
 local map = model.Map(reference, "naxx", 0)
 assert(map.health == 100 and map.bossHealth == 100 and map.bossHit == 100 and map.firstBossHealth == 100)
-near(model.Map(reference, "naxx", 5).bossHit, 216)
+local heroic = model.Map(reference, "naxx", 5)
+near(heroic.bossHit, 280)
+near(heroic.health, 400 / 0.9)
+near(heroic.bossHealth, 400 / 0.72)
+near(model.GearDemand(reference.naxx, 5).output, reference.naxx[1] * 4 / 0.9)
 
 local samples = {}
 for time = 0, 50, 5 do

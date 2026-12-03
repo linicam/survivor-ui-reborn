@@ -31,6 +31,14 @@ Reborn 0.8.8 is release serial 1796315237, compared with 0.8.5 (serial 179604513
 - **Difficulty.** Health `[1.0, 1.79, 2.2, 2.7, 3.3, 4.0]` and damage `[1.0, 1.65, 1.9, 2.15, 2.45, 2.8]` from Normal to Heroic V (Heroic II–V were 1.97–2.72 and 1.77–2.16). The loot factors `[1.0, 1.3, 1.4, 1.5, 1.6, 1.7]`, marks, experience and star caps `[2, 2, 3, 3, 4, 5]` are unchanged. Normal and Heroic I are open; `heroic_progression` unlocks each further tier for the account with a finale victory, on the highest unlocked tier, in a campaign that has not counted yet.
 - **Bags.** Each class bag starts at 500 (max 600) and the bank at 1,000 (max 1,250); `legacy_start` keeps bought space. Boss trophies are declared but disabled.
 
+### Reborn 0.8.9
+
+Reborn 0.8.9 is release serial 1796335842, compared with 0.8.8. `cards.toml` and the drop chances are unchanged, so the Luck odds above still hold. [0.8.9 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/c7dc9dfde7c07e422f78ca56df163304a94d2b3b/research/PR-011-089)
+
+- **Difficulty.** Health and damage factors are unchanged. `enemy_damage_reduction = [0, 2, 4, 6, 8, 10]` and `boss_damage_reduction = [0, 6, 11, 16, 21, 28]` cut the damage ordinary enemies and bosses take from Normal to Heroic V, so their effective health factor is `health / (1 − reduction)`: 4.44 and 5.56 at Heroic V. The gear planner's demand uses these factors.
+- **Heroic V drop floor.** `tier_minimum` (from tier 5) gives each item at least Uncommon from elites and Rare from bosses; the final boss's two items are at least Epic and Rare.
+- **Item strength.** `units = 1.0 + ilvl × 0.0025`, plus 0.014 per level above 270 (0.0075 for health and armor). Affix `per_unit` rises for area (1.6), cooldown (1.0), critical chance (0.7) and critical damage (2.6), and gear critical chance is capped at 50. SurvivorUI reads observed item values, not these constants.
+
 ## Luck and offer rarity
 
 `cards.toml` defines the rarity roll for the level-up hands and the jewelry offers. Every card's rarity is rolled on its own, with weights `60 : 25x : 10x² : 4x³ : x⁴` (Common to Legendary), where `x = 1 + Luck + min(level / 100, 0.3)` plus a guardian hoard's bonus. Luck is the share the character sheet reports (`AZS_STATS.luck`, 1.09 for +109%). These are the original game's weights, so SurvivorUI's existing odds model applies to spell cards, rings and trinkets.

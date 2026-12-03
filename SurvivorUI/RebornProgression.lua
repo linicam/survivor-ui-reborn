@@ -151,7 +151,7 @@ function Progress.Action(offered, action, index)
 	table.insert(pending, picked)
 end
 
--- Native previews show the compound total. A spell can cap its cooldown
+-- Native previews show the skill's raw total. A spell can cap its cooldown
 -- or buff duration, so those preview totals cannot establish applied values.
 local previewApplies = { d = true, t = true, a = true }
 local function BondTotals(key, text)

@@ -226,8 +226,10 @@ about it is hardcoded.
   carry upgrade sections (as the original game's did) is under
   investigation: `/sui reborn probe` now dumps raw native action and
   spell tooltip lines per ability for a before/after comparison. No
-  stacking assumption (additive vs multiplicative) is made anywhere,
-  and no upgrade effect text is invented.
+  stacking assumption (additive vs multiplicative) is made for these
+  rank-only records, and no upgrade effect text is invented. Card
+  previews carry the server's totals; since Reborn 0.8.9 a skill's card
+  lines add up (see `docs/research/damage-model.md`).
 - **Jewelry effects and tooltips — as far as the API allows.** Name,
   icon, slot, rank, and rarity are shown where the loadout gives them;
   per-item effect text and numeric bonuses are *not* shown, because

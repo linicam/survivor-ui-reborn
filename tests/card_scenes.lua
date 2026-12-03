@@ -14,16 +14,16 @@ return function(locale)
 		name = "spell-upgrades", label = T("Spell upgrades", "技能强化"), closeups = { 1, 3 },
 		hand = { kind = "spell", bn = 3, cards = {
 			{ key = "searing_pain", name = T("Searing Pain", "灼热之痛"), spell = 1, rarity = 3, rank = 6, new = 0,
-				lines = "d34:86:149c23:10:31", icon = "Spell_Fire_SoulBurn" },
+				lines = "d34:86:120c23:10:31", icon = "Spell_Fire_SoulBurn" },
 			{ key = "drain_life", name = T("Drain Life", "吸取生命"), spell = 2, rarity = 2, rank = 4, new = 0,
-				lines = "d34:120:194", icon = "Spell_Shadow_LifeDrain02" },
+				lines = "d34:120:154", icon = "Spell_Shadow_LifeDrain02" },
 			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 1, rank = 8, new = 0,
-				lines = "d25:227:309c10:13:22t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
+				lines = "d25:227:252c10:13:22t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
 		} },
 		forecasts = {
-			{ unit = "projectile", before = 608, after = 815 },
-			{ unit = "channel", before = 3078, after = 4125 },
-			{ unit = "demon", code = "d", before = 227, after = 309, extras = { { unit = "interval_reduction", code = "c",
+			{ unit = "projectile", before = 608, after = 719 },
+			{ unit = "channel", before = 3078, after = 3554 },
+			{ unit = "demon", code = "d", before = 227, after = 252, extras = { { unit = "interval_reduction", code = "c",
 				before = 13, after = 22, gain = 9, cap = { state = "overflow", value = 20, scope = "skill", effectiveBefore = 13,
 				effectiveAfter = 20 } } } },
 		},
@@ -48,7 +48,7 @@ return function(locale)
 		name = "hit-forecasts", label = T("Per-hit and acquisition forecasts", "单次命中与获取预测"), closeups = { 1, 2 },
 		hand = { kind = "spell", bn = 0, sl = 4, slm = 6, cards = {
 			{ key = "shadow_bolt", name = T("Shadow Bolt", "暗影箭"), spell = 686, rarity = 2, rank = 5, new = 0,
-				lines = "d34:86:149", icon = "Spell_Shadow_ShadowBolt" },
+				lines = "d34:86:120", icon = "Spell_Shadow_ShadowBolt" },
 			{ key = "soul_fire", name = T("Soul Fire", "灵魂之火"), spell = 6353, rarity = 3, rank = 1, new = 1,
 				lines = "d46:0:46", icon = "Spell_Fire_Fireball02" },
 			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 2, rank = 1, new = 1,
@@ -59,7 +59,7 @@ return function(locale)
 			T("Your demons deal more damage and attack faster.", "你的恶魔造成更多伤害，攻击更快。"),
 		} },
 		forecasts = {
-			{ unit = "hit", before = 1032, after = 1381 },
+			{ unit = "hit", before = 1032, after = 1221 },
 			{ unit = "hit", after = 2140 },
 			{ unit = "demon", before = 0, after = 46 },
 		},
@@ -160,7 +160,7 @@ return function(locale)
 		},
 		hand = { kind = "spell", bn = 0, cards = {
 			{ key = "metamorphosis", name = T("Metamorphosis", "恶魔变形"), spell = 47241, rarity = 2, rank = 4, new = 0,
-				lines = "d34:60:114c13:10:22", icon = "Spell_Shadow_DemonForm" },
+				lines = "d34:60:94c13:10:22", icon = "Spell_Shadow_DemonForm" },
 		} },
 		forecasts = {
 			{ unit = "cooldown", code = "c", before = 24.9, after = 21.6,
@@ -208,15 +208,15 @@ return function(locale)
 		name = "large-values", label = T("Large Endless values", "无尽模式大数值"), closeups = { 1, 2 },
 		hand = { kind = "spell", bn = 0, cards = {
 			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 4, rank = 31, new = 0,
-				lines = "d65:1234567:2037036c23:62:71", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
+				lines = "d65:1234567:1234632c23:62:71", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
 			{ key = "searing_pain", name = T("Searing Pain", "灼热之痛"), spell = 1, rarity = 4, rank = 24, new = 0,
-				lines = "d65:98765:162962", icon = "Spell_Fire_SoulBurn" },
+				lines = "d65:98765:98830", icon = "Spell_Fire_SoulBurn" },
 			{ key = "drain_life", name = T("Drain Life", "吸取生命"), spell = 2, rarity = 3, rank = 19, new = 0,
-				lines = "d46:45210:66013", icon = "Spell_Shadow_LifeDrain02" },
+				lines = "d46:45210:45256", icon = "Spell_Shadow_LifeDrain02" },
 		} },
 		forecasts = {
-			{ unit = "demon", before = 1234567, after = 2037036 },
-			{ unit = "projectile", before = 1876543210, after = 3096296296 },
+			{ unit = "demon", before = 1234567, after = 1234632 },
+			{ unit = "projectile", before = 1876543210, after = 1877776967 },
 		},
 	})
 	-- Wire shapes from Sessions 033 and 037: an empower that starts with the
