@@ -4629,7 +4629,7 @@ do
 		KINDS = {
 			{ group = "Boss", name = "Bosses", key = "bossBarsBosses", help = "A bar for each boss alive, the final boss on top." },
 			{ group = "Guardian", name = "Guardians", key = "bossBarsGuardians", help = "A bar for each lair guardian once awake (or hurt)." },
-			{ group = "Elite", name = "Elites", key = "bossBarsElites", only = true, help = "The elites alive get a bar too, under the bosses and guardians." },
+			{ group = "Elite", name = "Elites", key = "bossBarsElites", only = true, help = "The elites alive get a bar too, under the bosses and guardians. In Reborn, only those near enough for a nameplate (about 20 yards), read from Survivor Plates." },
 		},
 		-- Sample debuffs in the game's order: yours (a warrior's) and a
 		-- friend's mixed, each part gone and seconds left.
@@ -4985,7 +4985,7 @@ do
 	----------------------------------------------------------------------------
 	-- Each kind: on or off, and how its health reads.
 
-	Kit.Section(tab, "Bars", "Each kind on its own, with how its health reads (Off: the name alone). Bosses: every boss alive, the final boss on top. Guardians: the lair guardians once awake. Elites: the elites alive. The game sends no debuffs for elites: an elite's show while it is your target or under the mouse, all as yours. Each kind's size is under Advanced.")
+	Kit.Section(tab, "Bars", "Each kind on its own, with how its health reads (Off: the name alone). Bosses: every boss alive, the final boss on top. Guardians: the lair guardians once awake. Elites: the elites alive (in Reborn, those within nameplate range). The game sends no debuffs for elites: an elite's show while it is your target or under the mouse, all as yours. Each kind's size is under Advanced.")
 	for index = 1, table.getn(BB.KINDS) do
 		local kind = BB.KINDS[index]
 		local top = tab.y

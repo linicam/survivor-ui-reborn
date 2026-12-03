@@ -177,7 +177,9 @@ about it is hardcoded.
 |---|---|---|
 | `AZS_RUN.nbs / nbm / nb / nbc / nbn / rift` | Next-boss mode, Rift %, countdown | Missing ≠ 0. See `SurvivorUI_RebornNextBoss()` |
 | `AZS_SCHEDULE`, `AZS_GetUpcomingBosses()`, `AZS_GetBosses()` | Schedule rows (fallback), live bosses | Schedule still shown when it has real `at` values |
-| `AZS_UNITS` | Boss health (unchanged) | By name, as before |
+| `AZS_UNITS` | Boss health (unchanged) | By name, as before. Reborn lists only bosses here (the bundled `AzerothSurvivorsAPI` says so); no guardian or elite rows |
+| `AZS_API.GuardianUnits()` (from `AZS_LAIRS` `hp`, `hpm`) | Boss bars: lair guardians | Whole-map health and awake state; read at use time, deduplicated by id against `AZS_UNITS` |
+| `SurvivorPlates_Elites()` (nameplate health bars, world anchors) | Boss bars: elites | The game sends no elite health; only elites with a client nameplate (about 20 yards) are listed, by plate order. Needs Survivor Plates' own presentation; while boss bar elites are on it keeps the client's enemy plates up |
 | `AZS_RequestAbilities()` + `AZS.On("AZSABILITIES", …)` | Learned abilities incl. passives/racials | Snapshot; throttled to ≤ 1 request / 5 s; re-requested on entering the world |
 | `AZS_ABILITIES`, `AZS_SPELLS` | Merged ability list (dedup by key) | Abilities win on conflicts; spells fill gaps while the snapshot is pending |
 | `AZS_GetMeterLoadout({apiVersion=1, runId, ownerId})` | In-run jewelry | Returns answer+nil or nil+`{code, message, retryable, …}`; never raises. Refreshed ≤ 1× / 2 s. Row shape probed defensively. |

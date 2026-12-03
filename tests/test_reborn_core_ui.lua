@@ -514,6 +514,43 @@ do
 end
 
 do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local function Bar(low, high, value)
+		return { GetMinMaxValues = function() return low, high end, GetValue = function() return value end }
+	end
+	local function Plate(kind, name, health, extra)
+		local overlay = { kind = kind, plate = Frame(), stock = { health = health, name = { GetText = function() return name end } } }
+		for key, value in pairs(extra or {}) do overlay[key] = value end
+		return overlay
+	end
+	SurvivorPlatesDB = { targetPlate = false, show = { normal = false, elite = false, guardian = false, boss = false } }
+	SurvivorUI_BossBarsWantElites = nil
+	local elites, wanted, place = assert(Load("local function Settings() return SurvivorPlatesDB end\nlocal FRIEND_KINDS = {}\n"
+		.. Section(source, "local overlays =", "-- Each anchor")
+		.. Section(source, "function SurvivorPlates_Elites()", "local function ApplyShown()")
+		.. "return SurvivorPlates_Elites, EnemiesWanted, function(list) for i, v in ipairs(list) do visible[i] = v end shownCount = table.getn(list) end"))()
+	place({
+		Plate("elite", "Scourge Abomination", Bar(0, 120000, 81234), { claimName = "Scourge Abomination", unit = "3001" }),
+		Plate("normal", "Ghoul", Bar(0, 100, 50)),
+		Plate("elite", "Frostwyrm Whelp", Bar(0, 100, 42), { claimName = "Another name", unit = "3002" }),
+		Plate("guardian", "Frostbrood Guardian", Bar(0, 4800000, 3150000)),
+	})
+	local list = elites()
+	assert(table.getn(list) == 2, "only the elites' plates are listed")
+	assert(list[1].id == "3001" and list[1].hp == 81234 and list[1].hpm == 120000 and list[1].order < list[2].order,
+		"an elite's plate with its real health keeps it, and its claimed unit's id")
+	assert(list[2].id == nil and list[2].hp == nil and math.abs(list[2].share - 0.42) < 1e-9,
+		"a plate of 100 gives only its share, and a claim for another name is not its id")
+	assert(not wanted(), "no enemy kind shown and no boss bars wanting elites: no client plates")
+	SurvivorUI_BossBarsWantElites = function() return true end
+	assert(wanted(), "the boss bars' elites keep the client's plates")
+	SurvivorPlatesDB.hidden = true
+	assert(not wanted(), "plates turned off altogether stay off")
+	SurvivorUI_BossBarsWantElites, SurvivorPlates_Elites, SurvivorPlatesDB = nil, nil, nil
+	print("PASS: Survivor Plates lists the elites on its plates for the boss bars and keeps the plates they need")
+end
+
+do
 	local source = Read("SurvivorUI/Tracker.lua")
 	local head, settings = Frame(), { tracker = true, trackerX = 24 }
 	head:Hide()

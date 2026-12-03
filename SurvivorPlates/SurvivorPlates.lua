@@ -449,6 +449,11 @@ if C_NamePlate and type(C_NamePlate.GetNamePlateForUnit) == "function" and AZS_U
 	end
 end
 
+-- Whether a plate's bar holds its unit's real health rather than a share of 100.
+local function RealHealth(low, high)
+	return low and high and high - low ~= 100 and high > 1
+end
+
 local function EnemyKind(overlay, name, isTarget, now)
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
 	local unit = plateUnits[overlay.plate]
@@ -1045,7 +1050,7 @@ local function Update(overlay, settings, hasTarget, now)
 		overlay.lastName, overlay.lastFriend, overlay.lastHigh = name, friend, high
 		overlay.kindsVersion = kindsVersion
 		overlay.name:SetText(name)
-		local known = low and high and high - low ~= 100 and high > 1
+		local known = RealHealth(low, high)
 		overlay.baseKind = friend and FriendKind(name) or Classify(name, known and high or nil)
 		overlay.color = overlay.baseKind == "party" and ClassColor(PartyClass(name)) or nil
 		overlay.painted = nil
@@ -1399,6 +1404,28 @@ scanner:SetScript("OnUpdate", function()
 	end
 end)
 
+-- The elites whose plates are up, in their plates' order, for Survivor UI's
+-- boss bars in Reborn, whose game sends no elite health: hp and hpm where the
+-- plate holds the real health, else only its share.
+function SurvivorPlates_Elites()
+	local list = {}
+	for index = 1, shownCount do
+		local overlay = visible[index]
+		local stock = overlay.stock
+		local low, high = stock.health:GetMinMaxValues()
+		if overlay.kind == "elite" and low and high and high > low then
+			local name = stock.name:GetText()
+			local value = stock.health:GetValue() - low
+			local unit = plateUnits[overlay.plate]
+			local real = RealHealth(low, high)
+			table.insert(list, { kind = "elite", name = name, order = index, share = value / (high - low),
+				id = unit and unit.id or (overlay.claimName == name and overlay.unit) or nil,
+				hp = real and value or nil, hpm = real and high - low or nil })
+		end
+	end
+	return list
+end
+
 -- Whether any kind of the enemies' (friends false) or the friends' is on.
 local function AnyShown(friends)
 	for kind, on in pairs(Settings().show) do
@@ -1418,7 +1445,7 @@ local function EnemiesWanted()
 	if settings.hidden then
 		return false
 	end
-	if AnyShown(false) then
+	if AnyShown(false) or (SurvivorUI_BossBarsWantElites and SurvivorUI_BossBarsWantElites()) then
 		return true
 	end
 	return settings.targetPlate ~= false and UnitExists("target") and UnitCanAttack("player", "target") and true or false

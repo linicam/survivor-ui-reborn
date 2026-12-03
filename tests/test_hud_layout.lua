@@ -288,5 +288,87 @@ for _, look in ipairs({ "lines", "dial" }) do
 	end
 end
 
+-- Reborn's AZS_UNITS holds only its bosses: the guardians come from its lairs
+-- (AzerothSurvivorsAPI's GuardianUnits, stubbed as it reads AZS_LAIRS) and the
+-- elites nearby from Survivor Plates' plates.
+do
+	local _, byName = dofile("tests/hud_scenes.lua")("enUS")
+	local base = byName.bosses
+	local boss = { kind = "boss", id = 2001, name = "Patchwerk", hp = 18400000, hpm = 26000000 }
+	local awake = { index = 1, id = 4101, name = "Frostbrood Guardian", state = "awake", hp = 3150000, hpm = 4800000 }
+	local spec = { phase = "playing", time = 742, db = { bossBars = true, bossBarsElites = true }, run = base.run,
+		zone = base.zone, schedule = base.schedule, stats = base.stats, rift = base.rift, units = { boss },
+		lairs = { awake, { index = 2, id = 4102, name = "Ironbound Guardian", state = "asleep", hp = 900, hpm = 900 },
+			{ index = 3, id = 0, name = "", state = "empty" } } }
+	local plates = {
+		{ kind = "elite", id = "3001", name = "Scourge Abomination", hp = 81234, hpm = 120000, share = 0.677, order = 1 },
+		{ kind = "elite", name = "Frostwyrm Whelp", share = 0.42, order = 2 },
+	}
+	local scene = show("enUS", 0, spec)
+	-- The scene loads a fresh client, so the stand-ins go in after it.
+	AZS_API = { GuardianUnits = function()
+		local out = {}
+		for _, lair in ipairs(AZS_LAIRS) do
+			if lair.state ~= "empty" and tonumber(lair.id) then
+				table.insert(out, { kind = "guardian", id = lair.id, name = lair.name, hp = lair.hp, hpm = lair.hpm,
+					state = lair.state == "awake" and 1 or 0 })
+			end
+		end
+		return out
+	end }
+	SurvivorPlates_Elites = function() return plates end
+	scene.Tick(0.1)
+	local function Bars()
+		local rows = {}
+		for _, text in ipairs(VisibleTexts(scene)) do
+			if text.owner == SurvivorUIBosses then table.insert(rows, text) end
+		end
+		table.sort(rows, function(a, b)
+			if math.abs(a.top - b.top) > 1 then return a.top > b.top end
+			return a.left < b.left
+		end)
+		local out = {}
+		for _, row in ipairs(rows) do table.insert(out, Plain(row.region.text)) end
+		return table.concat(out, " | ")
+	end
+	local function Position(text, name)
+		local at = string.find(text, name, 1, true)
+		return at or 0
+	end
+	local function Count(text, name)
+		local _, count = string.gsub(text, name, "")
+		return count
+	end
+	local shown = Bars()
+	Check(Position(shown, "Patchwerk") > 0 and Position(shown, "Patchwerk") < Position(shown, "Frostbrood Guardian")
+		and Position(shown, "Frostbrood Guardian") < Position(shown, "Scourge Abomination")
+		and Position(shown, "Scourge Abomination") < Position(shown, "Frostwyrm Whelp"),
+		"Reborn boss bars: the boss, the awake lair guardian, then the elites on plates (" .. shown .. ")")
+	Check(not string.find(shown, "Ironbound Guardian", 1, true), "Reborn boss bars: a guardian asleep in its lair has no bar")
+	Check(string.find(shown, "42%", 1, true) ~= nil, "Reborn boss bars: a plate's share alone reads as a percentage")
+	Check(SurvivorUI_BossBarsWantElites() == true, "Reborn boss bars: Survivor Plates keeps the client's plates for the elites")
+	AZS_UNITS = { boss, { kind = "guardian", id = 4101, name = awake.name, hp = awake.hp, hpm = awake.hpm, state = 1 } }
+	scene.Tick(0.1)
+	Check(Count(Bars(), "Frostbrood Guardian") == 1, "Reborn boss bars: a guardian the game also lists has one bar")
+	plates[1].id = "4101"
+	plates[1].name = awake.name
+	scene.Tick(0.1)
+	Check(Count(Bars(), "Frostbrood Guardian") == 1, "Reborn boss bars: a plate of a listed unit adds no second bar")
+	SurvivorUIDB.bossBarsElites = false
+	scene.Tick(0.1)
+	shown = Bars()
+	Check(not string.find(shown, "Frostwyrm Whelp", 1, true) and SurvivorUI_BossBarsWantElites() == false,
+		"Reborn boss bars: elites off lists none and leaves the plates to their own settings")
+	SurvivorUIDB.bossBarsElites = true
+	local reborn = AZS_RequestAbilities
+	AZS_RequestAbilities, AZS_UNITS = nil, { boss }
+	scene.Tick(0.1)
+	shown = Bars()
+	Check(string.find(shown, "Patchwerk", 1, true) and not string.find(shown, "Frostbrood", 1, true)
+		and not string.find(shown, "Frostwyrm Whelp", 1, true),
+		"original game: the boss bars list the game's units alone")
+	AZS_RequestAbilities, AZS_API, SurvivorPlates_Elites = reborn, nil, nil
+end
+
 print(string.format("%d passed, %d failed", checks - failures, failures))
 if failures > 0 then os.exit(1) end
