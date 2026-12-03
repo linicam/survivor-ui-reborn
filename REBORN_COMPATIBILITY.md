@@ -20,6 +20,18 @@ The legacy Gear Analyzer and Equipment Simulator are suspended following the
 Reborn 0.8.0 random-loot overhaul. No client loads the legacy planner through
 the addon manifest. See the [historical equipment model](docs/REBORN_GEAR.md).
 
+### Reborn 0.8.6 to 0.8.8 native contract changes
+
+Reborn 0.8.8 is release serial 1796315237. It was compared with 0.8.5 (serial 1796045131) by full content hash: 64 changed Lua, TOC or XML files, one new script and both executables. No `AzerothSurvivorsAPI` or `!AzerothSurvivorsCompat` file changed. The `Data` packs were not compared. [Private 0.8.8 evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/39cc233cf40c7b98515ef189ec438b445170f146/research/PR-011-088) · [PR #11 review](docs/reviews/PR-011.md)
+
+| Native change | SurvivorUI consequence |
+| --- | --- |
+| `Cards.lua`: an `AZSCARDS` hand is shown on the next frame; each offered card's `Fit` waits for its fade-in; `FadeCardText` hides every `b.texts` region at text alpha 0 and shows them all as the card fades in; a late spell description is written only when it differs; Banish leaves `b.texts`. Geometry and `Fit` are unchanged. | The Classic skin keeps its frame in `b.texts` for the fade, so the fade-in also showed it after Classic cards were switched off. The skin now hides itself whenever its layout is off. The card stand-in follows the 0.8.8 fill and fade (`tests/support/native_cards.lua`) and matches the 0.8.8 geometry. |
+| `Spoils.lua`: `AZSEND` can carry `bosswipe=1` and `restartboss`. A campaign finale's wipe shows the death screen with Restart Boss, and the same run continues with the build intact. | Run History records the wipe as a provisional death and replaces it with the run's later end; a run left after a wipe stays a death (`tests/test_run_history.lua`). |
+| Combat amounts print exactly with digit grouping, and feeds keep raw strings (`rawHp`, `rawAmount`, `rawDealt`, …) beside the numbers for values past double precision. Endless totals can pass a trillion. | SurvivorUI reads the numeric fields, which keep their meaning. Its shared abbreviation adds Qa and Qi above T. |
+| `Banner.lua` adds an objective cue at the top centre, 108 px down. `PetRecall.lua` adds a button left of the Dash button. `Dash.lua` replaces the named `AZSDashCooldown` frame. | SurvivorUI references none of these. Overlap with moved HUD frames needs an in-game look. |
+| Content: campaign item level by difficulty, one Normal health curve for every expansion, steeper Heroic II–V, 6-piece set bonuses, bags of 500 and a bank of 1,000, rolling talent and set bleeds, and Paragon caps. | Documentation, and the Guide's DoT page. See the [loot note](docs/research/reborn-loot-and-luck.md#reborn-086-to-088) and the [damage model](docs/research/damage-model.md#all-talent-and-set-bleeds-roll-086-to-088). |
+
 ### Reborn 0.8.4 native contract changes
 
 Reborn 0.8.4 is release serial 1795979932 (2026-11-29 19:18:52 UTC). The update host still serves every 0.8.3 object by its full hash, so all 56 changed Interface files and both executables were compared with their 0.8.3 versions; none was unavailable. Code was compared with comment lines ignored. The 37 changed `Data` packs were not compared. [Private 0.8.4 evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/6664cf63451996ffadb19c16cc6b262a541e4925/research/PR-011-084) · [PR #11 review](docs/reviews/PR-011.md)

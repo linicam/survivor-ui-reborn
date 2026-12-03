@@ -3100,12 +3100,13 @@ REBORN.dots = {
 	facts = {
 		{ PEACH, "Ticks can crit", "The ticks of DoT spells, such as Corruption and Drain Life, roll Crit and Crit Dmg, and so do DoTs that talents add to a hit. Spells set never to crit and some set effects are exceptions." },
 		{ PURPLE, "Copies", "Each DoT spell sets how many copies one enemy carries: Corruption 3, Lacerate 5, most others 1. One that does not stack is refreshed." },
-		{ GREEN, "Reapplying (0.8.3)", "Casting a DoT again on an enemy that has it no longer delays its next tick." },
+		{ GREEN, "Reapplying", "Casting a DoT again on an enemy that has it no longer delays its next tick. From 0.8.6 a DoT that a talent or set adds to a hit, such as Ignite, Deep Wounds or Nightfall, adds what it still had to deal to the new one, over a fresh duration." },
 		{ TEAL, "Targets", "A cast picks enemies without it first, then the nearest, as many as its targets allow." },
 	},
 	tips = {
 		"|cff4de6d9Damage over time|r on the character sheet: DoT ticks come this much faster, as the game words it.",
 		"Ground spells' beats and summons' attacks follow rules of their own, not covered here.",
+		"From 0.8.6, in a solo run, choosing a card or pausing no longer shifts when DoTs tick.",
 	},
 }
 

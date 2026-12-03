@@ -194,7 +194,8 @@ for slot = 1, 4 do
 	end
 	card.rim, card.rimGlow = { Frame() }, { Frame() }
 	card.texts = {}
-	for index = 1, 11 do card.texts[index] = Frame() end
+	-- Reborn 0.8.8 lists ten text regions; Banish fades separately.
+	for index = 1, 10 do card.texts[index] = Frame() end
 	card.texts[1]:SetPoint("CENTER", card.pennant, "CENTER", 0, 5)
 	card.banish, card.scripts.OnClick, card.scripts.OnKeyDown = Frame(), Noop, Noop
 	card.banish:SetHeight(24)
@@ -241,9 +242,10 @@ local spellLabel = "+65% damage\n+2 targets"
 Hand("spell", 3, spellLabel, "Native first-acquisition description", { lines = "d65:0:65t2:0:2", new = 1 })
 assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 38)
 assert(card.texts[1]:GetPoint(1) == "TOPRIGHT" and card.banish:GetPoint(1) == "BOTTOM")
+local function Skin(button) return button.texts[table.getn(button.texts)] end
 local function VisibleCardText(button, fragment)
-	for _, region in ipairs(button.texts[12]) do
-		if button.texts[12]:IsShown() and region:IsShown()
+	for _, region in ipairs(Skin(button)) do
+		if Skin(button):IsShown() and region:IsShown()
 			and (region:GetText() or ""):find(fragment, 1, true) then return region end
 	end
 end
@@ -254,14 +256,29 @@ assert(card.detail:GetText() == "Native first-acquisition description" and card.
 assert(not AZSCard4:IsShown() and card:GetWidth() == 238 and card:GetHeight() == 328)
 assert(card.banish:GetWidth() == 238 - 32, "the Classic layout follows the native 0.8.3 card width")
 card.Fit()
-local regionCount = #card.texts[12]
+local regionCount = #Skin(card)
 card.Fit()
-assert(card.label:GetText() == spellLabel and #card.texts[12] == regionCount, "repeated Fit must reuse the same rows")
+assert(card.label:GetText() == spellLabel and #Skin(card) == regionCount, "repeated Fit must reuse the same rows")
+local hiddenLabel = not card.label:IsShown()
+for _, region in ipairs(card.texts) do region:Hide() end
+for _, region in ipairs(card.texts) do region:Show() end
+card.Fit()
+assert(Skin(card):IsShown() and card.label:IsShown() == not hiddenLabel and VisibleCardText(card, "Damage +65%"),
+	"a native 0.8.8 fade-in followed by its pending Fit restores the Classic skin's own visibility")
 SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
 assert(card.crystalGlow:IsShown() and card.scripts.OnClick == Noop and card.scripts.OnKeyDown == Noop)
 assert(card.texts[1]:GetPoint(1) == "CENTER" and card.banish:GetPoint(1) == "TOP")
+-- Reborn 0.8.8 FadeCardText hides every b.texts region at alpha 0 and shows them all as the
+-- card fades in, then runs the pending Fit: the switched-off skin must not come back with them.
+local function FadeIn(button)
+	for _, region in ipairs(button.texts) do region:Hide() end
+	for _, region in ipairs(button.texts) do region:Show() end
+	button.Fit()
+end
+FadeIn(card)
+assert(not Skin(card):IsShown() and card.label:IsShown(), "a native fade-in keeps the switched-off Classic skin hidden")
 
 Hand("jewel", 4, "Luck +75.6%\nGold +63%", "Luck 20% » 75.6%", { mode = "grow", detail = "Luck 20% » 75.6%" })
 assert(card.art:IsShown() and AZSCard4:IsShown() and not card.crystalGlow:IsShown())

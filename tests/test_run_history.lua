@@ -492,6 +492,41 @@ do
 	Phase("victory")
 	Tick()
 	assert(First().gear[1].name == "Co-op final")
+
+	-- Reborn 0.8.6+: a finale wipe sends AZSEND with bosswipe=1, then Restart Boss continues the same run.
+	local function Wipe(seconds)
+		Summary("defeat", seconds)
+		AZS_END.bosswipe, AZS_END.restartboss = 1, 1
+		nativeHandlers.AZSEND()
+	end
+	Reset()
+	Gear("Before the wipe", "Damage +100%")
+	Wipe(900)
+	Phase("dead")
+	Tick()
+	assert(First().result == "dead" and First().rebornWipe and #SurvivorUIDB.runHistory == 1)
+	Phase("playing")
+	Tick()
+	Wipe(960)
+	Tick()
+	assert(First().result == "dead" and First().time == 960 and #SurvivorUIDB.runHistory == 1, "a second wipe replaces the first")
+	Phase("playing")
+	Tick()
+	Gear("Restarted boss", "Damage +150%")
+	Summary("victory", 1020)
+	Phase("victory")
+	Tick()
+	assert(#SurvivorUIDB.runHistory == 1 and First().result == "victory" and not First().rebornWipe,
+		"the restarted boss's victory replaces the wipe")
+	assert(First().time == 1020 and First().gear[1].name == "Restarted boss")
+	Reset()
+	Wipe(900)
+	Phase("dead")
+	Tick()
+	Zone(b, "playing")
+	Tick()
+	assert(SurvivorUIDB.runHistory[1].rebornRunId == a and SurvivorUIDB.runHistory[1].result == "dead",
+		"returning to the menu after a wipe keeps it as the run's death")
 	print("Run History native event order, final freshness, mode and world isolation passed")
 end
 
@@ -528,3 +563,15 @@ assert(not SurvivorUI_RebornActive())
 drawGear()
 assert(not rows[1].shown and SurvivorUI_GearSnapshot()[1].empty)
 print("Original and Reborn jewelry rendering, snapshots and Run History capture passed")
+
+-- Reborn 0.8.6 lets deep Endless totals pass a trillion: the shared abbreviation keeps them short.
+do
+	local file = assert(io.open("SurvivorUI/SurvivorUI.lua", "rb"))
+	local source = file:read("*a")
+	file:close()
+	local chunk = assert(source:match("(local SIZES = %b{}.-\nfunction SurvivorUI_Abbrev.-\nend)"))
+	assert((loadstring or load)(chunk))()
+	assert(SurvivorUI_Abbrev(1.234e12) == "1.23T" and SurvivorUI_Abbrev("1234567890123456") == "1.23Qa")
+	assert(SurvivorUI_Abbrev(9.87e18) == "9.87Qi" and SurvivorUI_Abbrev(999960) == "1M")
+	print("Run History totals above a trillion stay abbreviated")
+end

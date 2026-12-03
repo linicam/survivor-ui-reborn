@@ -583,6 +583,17 @@ local function SettleReborn(summary, id, endless, ending)
 	local result = END_RESULTS[summary.result] or "dead"
 	local observations = ending and ending.equipment
 	local entry = RebornHistory(id)
+	local wipe = Num(summary.bosswipe) == 1
+	-- Reborn 0.8.6 ends a campaign finale's wipe with bosswipe=1 and can restart the boss in the
+	-- same run: a later end of that run replaces the wipe's provisional record.
+	if entry and entry.rebornWipe and not endless
+		and (not wipe or (summary.t ~= nil and Num(summary.t) ~= entry.rebornEndTime)) then
+		local history = History()
+		for index = table.getn(history), 1, -1 do
+			if history[index] == entry then table.remove(history, index) end
+		end
+		entry = nil
+	end
 	if endless and not (entry and entry.result == "victory") then return false end
 	local moment = entry
 	if endless then moment = entry.endless end
@@ -636,6 +647,7 @@ local function SettleReborn(summary, id, endless, ending)
 	if summary.caches ~= nil then moment.caches = Num(summary.caches) end
 	if summary.txp ~= nil then moment.talentXp = Num(summary.txp) end
 	moment.rebornSettled = true
+	moment.rebornWipe = wipe and not endless or nil
 	if summary.t ~= nil then moment.rebornEndTime = Num(summary.t) end
 end
 
@@ -721,6 +733,9 @@ function rebornWatch.Update(phase, which, step)
 		elseif phase == "victory" or which ~= "victories" then
 			Keep(Snapshot(phase))
 		end
+	elseif not endless and phase == "playing" and rebornWatch.captured then
+		local entry = RebornHistory(id)
+		if entry and entry.rebornWipe then rebornWatch.captured = nil end
 	elseif endless and (phase == "playing" or phase == "choosing" or phase == "paused") then
 		rebornWatch.wait = rebornWatch.wait - step
 		if rebornWatch.wait <= 0 then

@@ -357,7 +357,11 @@ end
 -- Reposition native regions and paint supplemental rows inside their card.
 local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, compact, bare)
 	local skin = Cards.skins[button]
-	if not enabled and not (skin and skin.original) then return end
+	if not enabled and not (skin and skin.original) then
+		-- Reborn 0.8.8 shows every b.texts region, this skin's frame included, as a card fades in.
+		if skin then skin.contents:Hide() end
+		return
+	end
 	local shortcut, banish = button.texts[1], button.banish
 	local regions = { button.icon, button.title, button.rarityText, button.sub, button.label, button.detail, button.note, shortcut }
 	if banish then table.insert(regions, banish) end

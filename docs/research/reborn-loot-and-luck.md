@@ -1,4 +1,4 @@
-# Reborn loot and Luck (0.8.3, with 0.8.4 changes)
+# Reborn loot and Luck (0.8.3, with 0.8.4 and 0.8.6–0.8.8 changes)
 
 ## Version boundary and sources
 
@@ -20,6 +20,16 @@ Reborn 0.8.4 is release serial 1795979932 (2026-11-29 19:18:52 UTC). Its configu
 
 - `cards.toml` adds `min_gain = 0.01` to the amulet empowering card: it is dealt only while the next rank adds at least 1% of the amulet's numbers. The table's comment puts that at "a legendary to rank 30, a Common amulet to rank 13". The changelog wording ("from rank 3" for legendary amulets) does not match this comment. The rank curve is compiled, so neither reading is verified. SurvivorUI does not model which cards the server deals.
 - The Luck odds give a card's rarity when that card is dealt. Whether a given upgrade is available at all (an amulet past its threshold, Dragonslayer's Ring at the 100% critical cap, a cooldown line for a spell at its floor) is decided by the server first and is not part of the rarity probability.
+
+### Reborn 0.8.6 to 0.8.8
+
+Reborn 0.8.8 is release serial 1796315237, compared with 0.8.5 (serial 1796045131). The card rarity weights and formula (`cards.toml`) and every drop source (`drops.toml`) are byte-identical to 0.8.5, so the Luck odds and the per-source chances above still hold. The campaign's item levels, difficulty factors and set rules changed. [0.8.8 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/39cc233cf40c7b98515ef189ec438b445170f146/research/PR-011-088)
+
+- **Item level comes from the difficulty.** The campaign mode sets `[campaign_loot] ilvl = 210, set_ilvl = 234, level_step_scale = 6`: one Normal baseline for every campaign zone and a fixed Normal set item level. The Content reference says each higher difficulty adds the item rules' `heroic_step` (6) to both and that "the zone still names the set pool". The zone's own `ilvl` remains in its table but no longer sets the campaign's item level. Inferred, unverified: `level_step_scale` multiplies the step, so a tier is 36 levels (Normal 210, Heroic I 246, … Heroic V 390; sets 234 … 414). That matches `ilvl_cap = 414` and the compact scale's conversion (`legacy_item_levels`: old level L reads as 150 + 6L, Normal 10 → 210, set 14 → 234, cap 44 → 414). One drop on Normal and one on Heroic I would settle it.
+- **Item strength.** `units = 0.083333333 + ilvl × 0.0027777778`, which equals the old `0.5 + L / 60` at L = (ilvl − 150) / 6, so the Normal-to-Heroic V stat budgets carry over.
+- **Set pool by zone position.** Each pair of zones keeps its class set rarity (Common or Uncommon, Uncommon, Rare, Epic, PvP, Legendary), and the last pair adds the expansion's tier (Exotic, Mythic, Elementium). The big bonus needs six armor pieces at 3 stars (`set_rules.pieces = [4, 6]`) and is empowered ×1.5 when those six reach 5 stars. Mythic now uses the Legendary scales.
+- **Difficulty.** Health `[1.0, 1.79, 2.2, 2.7, 3.3, 4.0]` and damage `[1.0, 1.65, 1.9, 2.15, 2.45, 2.8]` from Normal to Heroic V (Heroic II–V were 1.97–2.72 and 1.77–2.16). The loot factors `[1.0, 1.3, 1.4, 1.5, 1.6, 1.7]`, marks, experience and star caps `[2, 2, 3, 3, 4, 5]` are unchanged. Normal and Heroic I are open; `heroic_progression` unlocks each further tier for the account with a finale victory, on the highest unlocked tier, in a campaign that has not counted yet.
+- **Bags.** Each class bag starts at 500 (max 600) and the bank at 1,000 (max 1,250); `legacy_start` keeps bought space. Boss trophies are declared but disabled.
 
 ## Luck and offer rarity
 

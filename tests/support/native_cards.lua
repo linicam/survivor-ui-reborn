@@ -1,12 +1,16 @@
--- A host stand-in for the native Reborn 0.8.3 level-up and jewelry cards
+-- A host stand-in for the native Reborn level-up and jewelry cards
 -- (AzerothSurvivors/Cards.lua): the AZSCardsFrame and AZSCard1..4 regions,
 -- sizes, anchors, font sizes, colors and text that SurvivorUI's Classic skin
 -- reads, plus the native Fit, fill and Shift comparison behaviour it hooks.
--- The numbers were recorded from the 0.8.3 interface file and are checked
--- against it by tests/test_card_layout.lua when AZS_NATIVE_ROOT points at a
--- local copy of that addon. No native code or art is included: textures are
--- named placeholders, fonts are the frame stand-in's, and the input, focus,
--- animation and tray behaviour are not simulated.
+-- The geometry was recorded from the 0.8.3 interface file and is unchanged in
+-- 0.8.8; tests/test_card_layout.lua checks it when AZS_NATIVE_ROOT points at a
+-- local copy of that addon. The fill follows 0.8.8: it marks each offered
+-- card's Fit pending, and the fade-in (FadeCardText) shows the card's text
+-- regions and then runs that Fit. A spell description that arrives later is
+-- written only when it differs and refits on the next fade step. No native
+-- code or art is included: textures are named placeholders, fonts are the
+-- frame stand-in's, and the input, focus, staggered animation and tray
+-- behaviour are not simulated.
 -- Requires tests/support/frames.lua to be installed first.
 
 local Native = {
@@ -205,7 +209,7 @@ return function(Frames, locale)
 				Set(nameSize, detailSize, labelSize)
 			end
 		end
-		b.texts = { number, rarity, title, sub, b.rule, b.ruleRight, detail, label, note, footRule, b.banish }
+		b.texts = { number, rarity, title, sub, b.rule, b.ruleRight, detail, label, note, footRule }
 		b:Hide()
 		Native.buttons[i] = b
 	end
@@ -282,6 +286,7 @@ return function(Frames, locale)
 				b.note:SetText(string.gsub(c.note or "", "^Replaces (.-) for good$",
 					"|cffff6020Replaces|r |cffffffff%1|r |cffff6020for good|r"))
 				b.compare = CompareText(c)
+				b.hasOffer = true
 				b:Show()
 			elseif c then
 				local rank = tonumber(c.rank) or 1
@@ -297,16 +302,47 @@ return function(Frames, locale)
 				b.compare = nil
 				b.note:SetText(c.new == 1 and string.format(L("Takes a spell slot · %d/%d"), (hand.sl or 0) + 1, hand.slm or 0)
 					or L("Improves a spell you know"))
+				b.hasOffer = true
 				b:Show()
 			else
 				b.compare = nil
+				b.hasOffer = false
 				b:Hide()
 			end
-		end
-		for _, b in ipairs(Native.buttons) do
-			if b:IsShown() then b.Fit() end
+			b.fitPending = b.hasOffer
+			Native.Fade(b, 0)
 		end
 		cards:Show()
+		for _, b in ipairs(Native.buttons) do
+			if b.hasOffer then Native.Fade(b, 1) end
+		end
+	end
+
+	-- FadeCardText: the text regions follow the card's fade, and a pending Fit runs once it shows.
+	function Native.Fade(b, alpha)
+		local visible = alpha > 0
+		if visible ~= b.textVisible then
+			b.textVisible = visible
+			for _, region in ipairs(b.texts) do
+				if visible then region:Show() else region:Hide() end
+			end
+		end
+		if visible and b.fitPending then
+			b.Fit()
+			b.fitPending = false
+		end
+	end
+
+	-- AZSCARDTIP on the hand up: ShowNewSpellTip writes a changed description, refit on the next step.
+	function Native.Tip(i, text)
+		local b, c = Native.buttons[i], AZS_CARDS.cards and AZS_CARDS.cards[i]
+		AZS_CARDS.tips = AZS_CARDS.tips or {}
+		AZS_CARDS.tips[i] = text
+		if AZS_CARDS.kind ~= "jewel" and c and c.new == 1 and text ~= "" and b.detail:GetText() ~= text then
+			b.detail:SetText(text)
+			b.fitPending = true
+		end
+		Native.Fade(b, 1)
 	end
 
 	function Native.ShowCompare(on)

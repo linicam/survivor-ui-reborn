@@ -876,9 +876,9 @@ local function Hide(name)
 end
 
 -- One way to write a big number, everywhere in the addon: thousands k,
--- millions M, billions B, trillions T, three figures where they fit, the
--- trailing zeros dropped: 950, 4.9k, 12k, 282.7k, 1.11M, 9.27B, 10.3B, 1.5T.
-local SIZES = { { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "k" } }
+-- millions M, billions B, trillions T, then Qa and Qi, three figures where
+-- they fit, the trailing zeros dropped: 950, 4.9k, 12k, 282.7k, 1.11M, 9.27B, 10.3B, 1.5T.
+local SIZES = { { 1e18, "Qi" }, { 1e15, "Qa" }, { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "k" } }
 
 local function Figures(scaled, decimals)
 	local text = string.format("%."..decimals.."f", scaled)

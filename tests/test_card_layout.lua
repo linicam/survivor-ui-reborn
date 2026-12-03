@@ -193,6 +193,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(hit and boltDamage and boltTotal and hit.y > boltTotal.y and hit.size < boltDamage.size,
 			locale .. ": the forecast follows its damage change and total, smaller than the change")
 		local soul = scene.frames.Dump(scene.native.buttons[2])
+		scene.native.Tip(2, "Late native description")
+		local late = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(late, "Late native description") and Find(late, "2140"),
+			locale .. ": a 0.8.8 description that arrives after the hand refits under the Classic skin")
+		scene.Show("hit-forecasts")
 		Check(Find(soul, "2140") and not Find(soul, "→ 2140"), locale .. ": acquisition shows only the offered value")
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, "0% → 46%") and Find(knowledge, zh and "恶魔伤害加成" or "Demon damage bonus"), locale .. ": demon acquisition total")
