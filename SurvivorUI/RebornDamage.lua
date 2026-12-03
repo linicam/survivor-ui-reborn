@@ -734,6 +734,38 @@ local function Jewelry(current, card)
 	return nil, "no_gain"
 end
 
+-- 60 run seconds: long enough for slow cooldowns, short enough to reflect the current build.
+-- The API keeps 125 seconds of history and allows windows of 5 to 120.
+local SHARE_WINDOW = 60
+
+-- A skill's share of the hero's damage over the recent window, or over the run while
+-- the window is unavailable (the run's first seconds, a /reload). Demonic Knowledge
+-- raises its demons' damage, so its share is the summons' lines.
+function Damage.SkillShare(key)
+	if not (key and AZS_GetMeterContext and AZS_GetMeterSnapshot) then return end
+	local ok, context = pcall(AZS_GetMeterContext)
+	if not (ok and type(context) == "table" and context.runId) then return end
+	local function Read(window)
+		local read, snap = pcall(AZS_GetMeterSnapshot, { apiVersion = 1, runId = context.runId, metric = "damage",
+			scope = "self", period = "run", groupBy = "source", windowSeconds = window })
+		if read and type(snap) == "table" and type(snap.rows) == "table" and type(snap.totals) == "table" then return snap end
+	end
+	local snap, field = Read(SHARE_WINDOW), "windowAmount"
+	local rate = snap and snap.totals.recentRate
+	if not (rate and rate.status == "ready") then snap, field = Read(0), "displayAmount" end
+	local total = snap and Model.Number(snap.totals[field])
+	if not (total and total > 0) then return end
+	local demons, own = key == "demonic_knowledge", 0
+	if demons and not SurvivorUI_MeterIsSummon then return end
+	for _, row in ipairs(snap.rows) do
+		local source = type(snap.sources) == "table" and snap.sources[row.sourceKey]
+		if row.sourceKey == "ability:"..key or demons and source and SurvivorUI_MeterIsSummon(source.name) then
+			own = own + (Model.Number(row[field]) or 0)
+		end
+	end
+	return own / total
+end
+
 function Damage.Preview(hand, card)
 	if not card or (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false) then return end
 	local current = Context()

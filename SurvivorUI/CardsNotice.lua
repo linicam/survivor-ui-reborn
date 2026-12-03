@@ -517,6 +517,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		if spec.gain then
 			notes[index] = notes[index] or {}
 			table.insert(notes[index], Line(SurvivorUI_T("Actual damage gain"), ForecastValue(spec)))
+			local share = not bare and card and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.SkillShare
+				and not (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false)
+				and SurvivorUI_RebornDamage.SkillShare(card.key)
+			if share then
+				table.insert(notes[index], Line(SurvivorUI_T("Est. total damage gain"), ForecastValue({ gain = spec.gain * share })))
+			end
 		end
 		if spec.capNote then
 			notes[index] = notes[index] or {}

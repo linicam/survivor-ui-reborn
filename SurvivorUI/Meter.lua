@@ -1008,6 +1008,13 @@ do
 		end
 	end
 
+	-- Whether a meter line is one of the hero's summons, by a name the game has
+	-- told this session (AZS_GetSummons), so a summon that has since expired counts.
+	function SurvivorUI_MeterIsSummon(name)
+		KnowSummons()
+		return name ~= nil and summonIcons[name] ~= nil
+	end
+
 	function SurvivorUI_MeterPetIcon(name)
 		if not name then
 			return nil

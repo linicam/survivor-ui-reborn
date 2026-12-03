@@ -50,6 +50,7 @@ SurvivorUI_WORDS.zh = {
 	["Attack interval −{1}%"] = "攻击间隔 −{1}%",
 	["Est. direct damage gain"] = "预计直接伤害提升",
 	["Actual damage gain"] = "实际伤害提升",
+	["Est. total damage gain"] = "预计总伤害提升",
 	["Expected damage gain"] = "伤害期望提升",
 	["Skill total {1}"] = "最终效果 {1}",
 	["Jewelry total {1}"] = "首饰累计 {1}",

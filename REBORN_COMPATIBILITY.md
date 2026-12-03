@@ -183,6 +183,7 @@ about it is hardcoded.
 | `AZS_RequestAbilities()` + `AZS.On("AZSABILITIES", …)` | Learned abilities incl. passives/racials | Snapshot; throttled to ≤ 1 request / 5 s; re-requested on entering the world |
 | `AZS_ABILITIES`, `AZS_SPELLS` | Merged ability list (dedup by key) | Abilities win on conflicts; spells fill gaps while the snapshot is pending |
 | `AZS_GetMeterLoadout({apiVersion=1, runId, ownerId})` | In-run jewelry | Returns answer+nil or nil+`{code, message, retryable, …}`; never raises. Refreshed ≤ 1× / 2 s. Row shape probed defensively. |
+| `AZS_GetMeterSnapshot({…, scope="self", period="run", groupBy="source", windowSeconds=60})` | Skill card: estimated total damage gain | A skill's share is its `ability:<key>` row over the last 60 run seconds (the run's while the window is not `ready`); Demonic Knowledge's is the rows of names `AZS_GetSummons` has given this session. Called when a card is laid out; nothing shown without a share |
 | `AZSGEAR` (global, if present) | Jewelry fallback | Shape undocumented; same defensive parser |
 | `AZS_STATS` `g*` fields | Aggregate jewelry bonuses | Displayed only as a whole-character aggregate, never per item |
 | `AZS_ZONE.run` / `AZS_API_RunId()` | Run identity / state reset | New run id clears rank history, jewelry cache, and boss seen/killed state |

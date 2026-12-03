@@ -20,6 +20,7 @@ return function(locale)
 			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 1, rank = 8, new = 0,
 				lines = "d25:227:252c10:13:22t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
 		} },
+		shares = { searing_pain = 0.42, demonic_knowledge = 0.35 },
 		forecasts = {
 			{ unit = "projectile", before = 608, after = 719 },
 			{ unit = "channel", before = 3078, after = 3554 },
