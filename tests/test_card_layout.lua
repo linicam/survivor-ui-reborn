@@ -73,29 +73,25 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("spell-upgrades")
 		local card = scene.frames.Dump(scene.native.buttons[1])
 		local primary = Find(card, zh and "伤害 +34%" or "Damage +34%")
-		local total = Find(card, zh and "最终效果 +33.87% (86% → 149%)" or "Skill total +33.87% (86% → 149%)")
-		local metricValue = Find(card, "+34.05%")
+		local cooldownRow = Find(card, zh and "冷却时间 −23%" or "Cooldown −23%")
+		local total = Find(card, zh and "最终效果 10% → 31%" or "Skill total 10% → 31%")
 		local rarity = Find(card, zh and "史诗" or "EPIC")
 		local title = Find(card, zh and "灼热之痛" or "Searing Pain")
 		local epic = scene.native.RARITY_RGB[3]
-		Check(primary and total and metricValue and rarity and title, locale .. " +" .. bump .. ": Searing Pain hierarchy regions")
-		if primary and total and metricValue and rarity and title then
+		Check(primary and cooldownRow and total and rarity and title, locale .. " +" .. bump .. ": Searing Pain hierarchy regions")
+		if primary and cooldownRow and total and rarity and title then
 			Check(primary.size > title.size and primary.size >= total.size + 6, "primary modifier outranks name and total")
-			Check(primary.size >= metricValue.size and metricValue.size > total.size, "forecast sits between primary and total")
 			Check(Close(primary.color[1], epic[1]) and Close(primary.color[2], epic[2]) and Close(rarity.color[3], epic[3]),
 				"primary modifier and rarity use the native rarity color")
-			Check(total.y > primary.y and Close(total.x, primary.x), "total stacks below its modifier")
-			Check(metricValue.y > total.y, "forecast follows the modifiers")
+			Check(cooldownRow.y > primary.y and total.y > cooldownRow.y and Close(total.x, cooldownRow.x), "total stacks below its modifier")
 		end
-		local projectile = Find(card, zh and "预计每枚飞弹伤害" or "Est. damage per projectile")
-		local cooldownRow = Find(card, zh and "冷却时间 −23%" or "Cooldown −23%")
-		Check(projectile and cooldownRow and projectile.y > total.y and projectile.y < cooldownRow.y,
-			locale .. ": the projectile forecast sits with the damage change, before the cooldown change")
+		Check(not Find(card, "86% → 149%") and not Find(card, "+34.05%") and not Find(card, "815"),
+			locale .. ": a skill damage change shows only the card's own percent, with no total or forecast")
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
 		Check(Find(knowledge, zh and "最终效果 13% → 22%" or "Skill total 13% → 22%"), locale .. ": the raw native preview total is the skill's final value")
-		Check(Find(knowledge, zh and "最终效果 +25.08% (227% → 309%)" or "Skill total +25.08% (227% → 309%)"),
-			locale .. ": a damage bonus total leads with the damage it adds, (100% + after) / (100% + before) − 1")
+		Check(Find(knowledge, zh and "恶魔伤害 +25%" or "Demon damage +25%") and not Find(knowledge, "227% → 309%"),
+			locale .. ": a demon damage change shows only the card's own percent")
 		Check(not Find(knowledge, "+69.23%"), locale .. ": the interval total is not a damage gain")
 		local capLines = 0
 		for _, region in ipairs(knowledge) do
@@ -179,31 +175,25 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 
 		scene.Show("large-values")
 		local demon = scene.frames.Dump(scene.native.buttons[1])
-		Check(Find(demon, zh and "123.46万% → 203.7万%" or "1.23M% → 2.04M%"), locale .. ": large demon bonus is compact")
-		Check(not Find(demon, "1234567"), locale .. ": demon cumulative appears once")
+		Check(not Find(demon, zh and "123.46万%" or "1.23M%") and not Find(demon, "1234567"), locale .. ": a large demon total stays off the card")
 		local searing = scene.frames.Dump(scene.native.buttons[2])
-		local searingForecast = Find(searing, zh and "(18.77亿 → 30.96亿)" or "(1.88B → 3.1B)")
-		Check(searingForecast and string.find(Plain(searingForecast.text), "+65%", 1, true),
-			locale .. ": a large damage change reads as its gain, then the compact totals in parentheses")
+		Check(not Find(searing, zh and "18.77亿" or "1.88B") and not Find(searing, "1876543210"),
+			locale .. ": a large damage forecast stays off the card")
 
 		scene.Show("hit-forecasts")
 		local bolt = scene.frames.Dump(scene.native.buttons[1])
-		local hit = Find(bolt, zh and "预计每次命中伤害" or "Est. damage per hit")
-		local boltDamage = Find(bolt, zh and "伤害 +34%" or "Damage +34%")
-		local boltTotal = Find(bolt, zh and "最终效果 +33.87% (86% → 149%)" or "Skill total +33.87% (86% → 149%)")
-		Check(hit and Find(bolt, "+33.82%") == hit and Find(bolt, "(1032 → 1381)") == hit,
-			locale .. ": per-hit forecast shows (after − before) / before, then both totals in parentheses")
-		Check(hit and boltDamage and boltTotal and hit.y > boltTotal.y and hit.size < boltDamage.size,
-			locale .. ": the forecast follows its damage change and total, smaller than the change")
+		Check(Find(bolt, zh and "伤害 +34%" or "Damage +34%") and not Find(bolt, "1381") and not Find(bolt, "86% → 149%"),
+			locale .. ": a per-hit damage change shows only the card's own percent")
 		local soul = scene.frames.Dump(scene.native.buttons[2])
 		scene.native.Tip(2, "Late native description")
 		local late = scene.frames.Dump(scene.native.buttons[2])
-		Check(Find(late, "Late native description") and Find(late, "2140"),
+		Check(Find(late, "Late native description"),
 			locale .. ": a 0.8.8 description that arrives after the hand refits under the Classic skin")
 		scene.Show("hit-forecasts")
-		Check(Find(soul, "2140") and not Find(soul, "→ 2140"), locale .. ": acquisition shows only the offered value")
+		Check(Find(soul, zh and "灵魂之火" or "Soul Fire") and not Find(soul, "2140"), locale .. ": an acquisition shows only the card's own text")
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
-		Check(Find(knowledge, "0% → 46%") and Find(knowledge, zh and "恶魔伤害加成" or "Demon damage bonus"), locale .. ": demon acquisition total")
+		Check(Find(knowledge, zh and "恶魔伤害 +46%" or "Demon damage +46%") and not Find(knowledge, "0% → 46%"),
+			locale .. ": a demon acquisition shows only the card's own percent")
 
 		scene.Show("large-values")
 		local capped = scene.frames.Dump(scene.native.buttons[1])

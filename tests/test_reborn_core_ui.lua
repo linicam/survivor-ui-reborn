@@ -345,13 +345,17 @@ do
 end
 
 do
+	local forecast = { unit = "projectile", before = 608, after = 815 }
 	SurvivorUI_RebornDamage = { Preview = function()
-		if SurvivorUIDB.rebornDamagePreview ~= false then return { unit = "projectile", before = 608, after = 815 } end
+		if SurvivorUIDB.rebornDamagePreview ~= false then return forecast end
 	end }
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
-	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "+34.05%") and VisibleCardText(card, "Est. damage per projectile") and VisibleCardText(card, "(608 → 815)") == VisibleCardText(card, "+34.05%"))
+	assert(VisibleCardText(card, "65%") and not VisibleCardText(card, "815") and not VisibleCardText(card, "34.05%"),
+		"a skill card's own percent is its damage gain; the forecast stays off the card")
+	forecast = { unit = "direct", gain = 2.93, stat = "dmg", statBefore = 251, statAfter = 261.3 }
+	Hand("jewel", 3, "Damage +10.3%", "Native damage text", { mode = "new", rarity = 2 })
+	assert(VisibleCardText(card, "+2.93%") and VisibleCardText(card, "Est. direct damage gain"))
 	assert(card.detail:GetText() == "Native damage text")
 	GameTooltip = Frame()
 	function GameTooltip:SetOwner(owner) self.owner = owner end
@@ -365,10 +369,10 @@ do
 	GameTooltip:Hide()
 	card.scripts.OnEnter()
 	assert(GameTooltip:IsShown() and GameTooltip:IsOwned(card))
-	local _, _, _, _, metricY = VisibleCardText(card, "+34.05%"):GetPoint(1)
-	local _, _, _, _, rowY = VisibleCardText(card, "65%"):GetPoint(1)
+	local _, _, _, _, metricY = VisibleCardText(card, "+2.93%"):GetPoint(1)
+	local _, _, _, _, rowY = VisibleCardText(card, "10.3%"):GetPoint(1)
 	card.Fit()
-	assert(VisibleCardText(card, "+34.05%"):GetText():find("|cff85e8a8+34.05%", 1, true))
+	assert(VisibleCardText(card, "+2.93%"):GetText():find("|cff85e8a8+2.93%", 1, true))
 	card.saved = { card.detail:GetText() }
 	card.detail:SetText("Native Shift comparison")
 	card.Fit()
@@ -380,15 +384,15 @@ do
 	card.saved = nil
 	card.Fit()
 	assert(card.detail:GetText() == "Native damage text")
-	assert(not VisibleCardText(card, "+34.05%"))
+	assert(not VisibleCardText(card, "+2.93%"))
 	SurvivorUIDB.rebornDamagePreview = true
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(VisibleCardText(card, "+34.05%") and select(5, VisibleCardText(card, "+34.05%"):GetPoint(1)) == metricY)
-	assert(select(5, VisibleCardText(card, "65%"):GetPoint(1)) == rowY)
+	assert(VisibleCardText(card, "+2.93%") and select(5, VisibleCardText(card, "+2.93%"):GetPoint(1)) == metricY)
+	assert(select(5, VisibleCardText(card, "10.3%"):GetPoint(1)) == rowY)
 	card.scripts.OnEnter()
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(not GameTooltip:IsShown() and not VisibleCardText(card, "+34.05%"), "invalidation dismisses a visible forecast")
+	assert(not GameTooltip:IsShown() and not VisibleCardText(card, "+2.93%"), "invalidation dismisses a visible forecast")
 	SurvivorUIDB.rebornDamagePreview = true
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
 	card.scripts.OnEnter()
@@ -398,7 +402,7 @@ do
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	card.detail.stringHeight = 1000
 	card.Fit()
-	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "+34.05%"),
+	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "65%"),
 		"the native overflow fallback omits Classic-only text")
 	card.detail.stringHeight = nil
 	SurvivorUI_ToggleClassicCards()
@@ -429,12 +433,12 @@ do
 	end }
 	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:286 c10:11:20" })
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "227% → 286%") and not VisibleCardText(card, "Demon damage bonus"),
-		"the demon cumulative appears once, as the change's own total")
+	assert(VisibleCardText(card, "Demon damage +18%") and not VisibleCardText(card, "227%"),
+		"a demon damage change shows only the card's own percent")
 	assert(VisibleCardText(card, "11% → 20%"), "other totals remain visible")
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(VisibleCardText(card, "227% → 286%") and not VisibleCardText(card, "Demon damage bonus"))
+	assert(VisibleCardText(card, "Demon damage +18%") and not VisibleCardText(card, "227%"))
 	SurvivorUI_ToggleClassicCards()
 	SurvivorUIDB.rebornDamagePreview, SurvivorUI_RebornDamage, SurvivorUI_Language, SurvivorUI_TF = nil, nil, nil, nil
 	SurvivorUI_T = translate

@@ -43,12 +43,10 @@ local MARGIN, ICON, TEXT_X = 14, 38, 62
 -- Banish's native frame is 52 tall with transparent padding; this keeps its border inside the card.
 local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-local damageUnits = { projectile = true, hit = true, channel = true }
+-- Skill damage forecasts (projectile, hit, channel, demon) have no label and stay off the card:
+-- an acquisition's text is the offered value, and a rank's percent is the skill's whole damage
+-- gain because skill lines compound, (1 + S) × (1 + card).
 local forecastLabels = {
-	projectile = "Est. damage per projectile",
-	hit = "Est. damage per hit",
-	channel = "Est. full channel damage",
-	demon = "Demon damage bonus",
 	direct = "Est. direct damage gain",
 	expected = "Expected damage gain",
 }
@@ -58,10 +56,6 @@ local extraLabels = { cooldown = "Effective cooldown", coverage = "Coverage in c
 	xp = "Experience per orb", duration = "Duration" }
 local WARN = { 0.93, 0.72, 0.35 }
 local forecastHelp = {
-	projectile = "Estimated non-critical damage for one projectile.",
-	hit = "Estimated non-critical damage of one hit on each enemy struck.",
-	channel = "Estimated non-critical damage over the full channel.",
-	demon = "Offered cumulative bonus to demon damage.",
 	direct = "Relative increase in the global direct-damage multiplier.",
 	expected = "Average damage per hit that can crit using your current chance and critical damage.",
 }
@@ -96,40 +90,10 @@ local function HeroLine(label, before, after)
 	return { label = label, value = Number(before, false, decimals).."% → "..shown }
 end
 
-local function ForecastValue(forecast, shorten, coarse)
+local function ForecastValue(forecast)
 	if forecast.gain == 0 then return Percent(0) end
-	if forecast.gain and forecast.gain > 0 and forecast.gain < 0.005 then return "|cff85e8a8+<0.01%|r" end
-	if forecast.gain then return "|cff85e8a8+"..Percent(forecast.gain).."|r" end
-	local suffix = forecast.unit == "demon" and "%" or ""
-	local function Format(n)
-		return Number(n, shorten, coarse and 0 or 2)..suffix
-	end
-	if not forecast.before then return Format(forecast.after) end
-	return Format(forecast.before).." |cff99958e→|r |cff85e8a8"..Format(forecast.after).."|r"
-end
-
--- A damage change as the percentage the damage itself grows by: a gain green, a loss red.
-local function GainText(ratio)
-	local gain = 100 * (ratio - 1)
-	if math.abs(gain) < 0.005 then
-		return gain == 0 and Percent(0) or (gain > 0 and "|cff85e8a8+<0.01%|r" or "−<0.01%")
-	end
-	return gain > 0 and "|cff85e8a8+"..Percent(gain).."|r" or "|cfff56b5c−"..Percent(-gain).."|r"
-end
-
--- A skill's damage change as (after − before) / before, then both totals in
--- parentheses. An acquisition has no base and keeps its value.
-local function DamageGain(forecast)
-	if not (damageUnits[forecast.unit] and forecast.before and forecast.before > 0 and forecast.after) then return end
-	local shorten = math.max(forecast.before, forecast.after) >= 100000
-	return GainText(forecast.after / forecast.before),
-		"|cff99958e("..Transition(forecast.before, forecast.after, "", shorten)..")|r"
-end
-
--- A damage bonus total multiplies damage by (1 + bonus): 86% → 149% is +33.9% damage, as the
--- per-projectile forecast of the same card shows, not (149 − 86) / 86.
-local function BonusGain(before, after)
-	return GainText((100 + after) / (100 + before))
+	if forecast.gain > 0 and forecast.gain < 0.005 then return "|cff85e8a8+<0.01%|r" end
+	return "|cff85e8a8+"..Percent(forecast.gain).."|r"
 end
 
 -- "+34% damage", "伤害+34%" or "Max health +23.2%" as a capitalized stat, its
@@ -172,15 +136,12 @@ local function ModifierRows(hand, card, label, detail)
 			elseif card.key == "demonic_knowledge" and boost.code == "c" then
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
-			local total, unit, capNote, gain
+			local total, unit, capNote
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
-			if boost.before and boost.after and not acquired then
+			-- A damage total would only restate the card's percent (see forecastLabels).
+			if boost.before and boost.after and not acquired and boost.code ~= "d" then
 				unit = string.find(name, "%", 1, true) and "%" or ""
 				total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
-				if boost.code == "d" and unit == "%" then
-					gain = BonusGain(boost.before, boost.after)
-					total = SurvivorUI_TF("Skill total {1}", gain.." |cff99958e("..boost.before..unit.." → "..boost.after..unit..")|r")
-				end
 			end
 			-- Native previews are the skill's raw compounded total; only the skill's own share is capped.
 			local cap = model.SkillCap(card.key, boost.code)
@@ -192,7 +153,7 @@ local function ModifierRows(hand, card, label, detail)
 				end
 			end
 			rows[index] = { name = name, total = total, prefix = "Skill total {1}", before = boost.before, after = boost.after,
-				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain }
+				unit = unit, improved = true, code = boost.code, capNote = capNote }
 		end
 		return rows, {}, nil, false
 	end
@@ -340,7 +301,6 @@ local function MakeClassicSkin(button)
 		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
 		GameTooltip:SetText(forecast and SurvivorUI_T(forecastLabels[forecast.unit]) or button.title:GetText())
 		if forecast then
-			if forecast.after then GameTooltip:AddLine(ForecastValue(forecast), 1, 1, 1) end
 			if forecast.stat then
 				GameTooltip:AddLine(SurvivorUI_T(sheetLabels[forecast.stat]).."  "..
 					Transition(forecast.statBefore, forecast.statAfter, "%"), 0.82, 0.82, 0.82, true)
@@ -595,14 +555,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	end
 	if forecast and not bare then
 		local code, label = forecast.code, forecast.label
-		local owner = rows and rows[Owner(code, label)]
-		-- The demon bonus is the card's own cumulative total; show it only where the change has none.
-		if forecastLabels[forecast.unit] and (forecast.after or forecast.gain) and not (forecast.unit == "demon" and owner and owner.total) then
-			local gain, totals = DamageGain(forecast)
-			local line = Line(SurvivorUI_T(forecastLabels[forecast.unit]),
-				gain or ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000))
-			line.detail = totals
-			Attach(code, label, line)
+		if forecastLabels[forecast.unit] and forecast.gain then
+			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]), ForecastValue(forecast)))
 		end
 		-- A scheduling or growth result can lead the payload or follow a damage result.
 		local results = {}
@@ -662,7 +616,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local function RenderNotes(list)
 		for _, note in ipairs(list or {}) do
 			noteCount = noteCount + 1
-			signature = signature..(note.text or note.label..note.value..(note.detail or "")).."\n"
+			signature = signature..(note.text or note.label..note.value).."\n"
 			local region = skin.notes[noteCount]
 			if not region then
 				region = skin.Text()
@@ -670,20 +624,10 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			end
 			Font(region, noteSize, "LEFT", note.color or PAPER)
 			if note.label then
-				-- A value never breaks across lines: it moves under its label, and its detail under it.
+				-- A value never breaks across lines: it moves under its label instead.
+				region:SetText("|cffb0aaa3"..note.label.."|r  "..note.value)
 				region:SetWidth(0)
-				local function Fits(text)
-					region:SetText(text)
-					return region:GetStringWidth() <= inner
-				end
-				local label, value = "|cffb0aaa3"..note.label.."|r", note.value
-				local lead = Fits(label.."  "..value) and label.."  " or label.."\n"
-				if note.detail and Fits(value.." "..note.detail) and (lead == label.."\n" or Fits(label.."  "..value.." "..note.detail)) then
-					value = value.." "..note.detail
-				elseif note.detail then
-					value = value.."\n"..note.detail
-				end
-				region:SetText(lead..value)
+				if region:GetStringWidth() > inner then region:SetText("|cffb0aaa3"..note.label.."|r\n"..note.value) end
 			else
 				region:SetText(note.text)
 			end
@@ -709,16 +653,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Font(row.total, secondary, "LEFT", MUTED)
 			row.total:SetText(spec.total)
 			row.total:SetWidth(0)
-			local large = spec.unit and math.max(spec.before, spec.after) >= 10000
-			if spec.gain then
-				-- The gain leads; the totals follow it, or move under it rather than lose precision.
-				local totals = "|cff99958e("..Transition(spec.before, spec.after, spec.unit, large, 2)..")|r"
-				row.total:SetText(SurvivorUI_TF(spec.prefix, spec.gain.." "..totals))
-				if row.total:GetStringWidth() > inner then
-					row.total:SetText(SurvivorUI_TF(spec.prefix, spec.gain).."\n"..totals)
-				end
-				if large then table.insert(fullTotals, spec.name.."  "..spec.total) end
-			elseif spec.unit and (row.total:GetStringWidth() > inner or large) then
+			if spec.unit and (row.total:GetStringWidth() > inner or math.max(spec.before, spec.after) >= 10000) then
 				local function Abbreviate(coarse)
 					row.total:SetText(SurvivorUI_TF(spec.prefix, Transition(spec.before, spec.after, spec.unit, true, coarse and 0 or 2)))
 				end
