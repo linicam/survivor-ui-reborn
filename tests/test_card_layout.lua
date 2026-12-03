@@ -85,23 +85,21 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 				"primary modifier and rarity use the native rarity color")
 			Check(cooldownRow.y > primary.y and total.y > cooldownRow.y and Close(total.x, cooldownRow.x), "total stacks below its modifier")
 		end
-		local damageTotal = Find(card, zh and "最终效果 86% → 120%" or "Skill total 86% → 120%")
-		local gain = Find(card, zh and "实际伤害提升" or "Actual damage gain")
-		Check(damageTotal and gain and Find(card, "+18.28%") and not Find(card, "719"),
-			locale .. ": Reborn 0.8.9 adds skill lines, so a damage card shows its total and the damage it adds, 220 / 186")
+		local gain = Find(card, zh and "技能伤害提升" or "Skill damage gain")
+		Check(gain and Find(card, "+18.28%") and not Find(card, "86% → 120%") and not Find(card, "719"),
+			locale .. ": Reborn 0.8.9 adds skill lines, so a damage card shows the damage it adds, 220 / 186, without the total")
 		local overall = Find(card, zh and "预计总伤害提升" or "Est. total damage gain")
 		Check(overall and Find(card, "+7.68%"), locale .. ": the total gain weighs the skill's gain by its 42% damage share")
-		if damageTotal and gain and overall and primary then
-			Check(damageTotal.y > primary.y and gain.y > damageTotal.y and overall.y > gain.y and overall.y < cooldownRow.y,
+		if gain and overall and primary then
+			Check(gain.y > primary.y and overall.y > gain.y and overall.y < cooldownRow.y,
 				locale .. ": the gains read under their damage total, before the next modifier")
 		end
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
 		Check(Find(knowledge, zh and "最终效果 13% → 22%" or "Skill total 13% → 22%"), locale .. ": the raw native preview total is the skill's final value")
-		Check(Find(knowledge, zh and "恶魔伤害 +25%" or "Demon damage +25%") and Find(knowledge, "227% → 252%")
-			and Find(knowledge, "+7.65%"), locale .. ": a demon damage card shows its total and the damage it adds")
-		-- Three modifiers at +2 text overflow the card, and the live estimates give way first.
-		Check(bump == 2 or Find(knowledge, "+2.68%"), locale .. " +" .. bump .. ": the demons' weighted gain where it fits")
+		Check(Find(knowledge, zh and "恶魔伤害 +25%" or "Demon damage +25%") and not Find(knowledge, "227% → 252%")
+			and Find(knowledge, "+7.65%"), locale .. ": a demon damage card shows the damage it adds, not its total")
+		Check(Find(knowledge, "+2.68%"), locale .. " +" .. bump .. ": the demons' weighted gain fits with three modifiers")
 		Check(not Find(knowledge, "+69.23%"), locale .. ": the interval total is not a damage gain")
 		local capLines = 0
 		for _, region in ipairs(knowledge) do
@@ -185,14 +183,16 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 
 		scene.Show("large-values")
 		local demon = scene.frames.Dump(scene.native.buttons[1])
-		Check(Find(demon, zh and "123.46万%" or "1.23M%") and not Find(demon, "1234567"), locale .. ": a large demon total is abbreviated")
+		Check(not Find(demon, zh and "123.46万%" or "1.23M%") and not Find(demon, "1234567") and Find(demon, "+0.01%"),
+			locale .. ": a large demon total stays off the card; its gain is stated")
 		local searing = scene.frames.Dump(scene.native.buttons[2])
 		Check(not Find(searing, zh and "18.77亿" or "1.88B") and not Find(searing, "1876543210"),
 			locale .. ": a large damage forecast stays off the card")
 
 		scene.Show("hit-forecasts")
 		local bolt = scene.frames.Dump(scene.native.buttons[1])
-		Check(Find(bolt, zh and "伤害 +34%" or "Damage +34%") and not Find(bolt, "1221") and Find(bolt, "86% → 120%")
+		Check(Find(bolt, zh and "伤害 +34%" or "Damage +34%") and not Find(bolt, "1221") and not Find(bolt, "86% → 120%")
+			and Find(bolt, "+18.28%")
 			and not Find(bolt, zh and "预计总伤害提升" or "Est. total damage gain"),
 			locale .. ": a per-hit damage card shows the skill total; without a known share there is no total gain")
 		local soul = scene.frames.Dump(scene.native.buttons[2])

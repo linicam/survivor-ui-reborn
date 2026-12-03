@@ -139,12 +139,13 @@ local function ModifierRows(hand, card, label, detail)
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
 			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
-				total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
 				-- Since Reborn 0.8.9 a skill's card lines add up, so a card's percent overstates its
 				-- gain: 65% → 130% multiplies damage by 2.30 / 1.65, +39%. This assumes the skill's
 				-- total still multiplies with the hero's damage bonus, which is unverified.
 				if boost.code == "d" and unit == "%" and boost.before > -100 then
 					gain = 100 * ((100 + boost.after) / (100 + boost.before) - 1)
+				else
+					total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
 				end
 			end
 			-- Native previews are the skill's raw total; only the skill's own share is capped.
@@ -516,7 +517,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	for index, spec in ipairs(rows or {}) do
 		if spec.gain then
 			notes[index] = notes[index] or {}
-			table.insert(notes[index], Line(SurvivorUI_T("Actual damage gain"), ForecastValue(spec)))
+			table.insert(notes[index], Line(SurvivorUI_T("Skill damage gain"), ForecastValue(spec)))
 			local share = not bare and card and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.SkillShare
 				and not (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false)
 				and SurvivorUI_RebornDamage.SkillShare(card.key)

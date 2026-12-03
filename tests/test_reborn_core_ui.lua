@@ -433,13 +433,13 @@ do
 	end }
 	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:245 c10:11:20" })
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "Demon damage +18%") and VisibleCardText(card, "227% → 245%")
-		and VisibleCardText(card, "Actual damage gain") and VisibleCardText(card, "+5.5"),
-		"Reborn 0.8.9: a demon damage card shows its additive total and the damage it adds, 345 / 327")
+	assert(VisibleCardText(card, "Demon damage +18%") and not VisibleCardText(card, "227%")
+		and VisibleCardText(card, "Skill damage gain") and VisibleCardText(card, "+5.5"),
+		"Reborn 0.8.9: a demon damage card shows the damage its additive total adds, 345 / 327, not the total")
 	assert(VisibleCardText(card, "11% → 20%"), "other totals remain visible")
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(VisibleCardText(card, "Demon damage +18%") and VisibleCardText(card, "Actual damage gain"),
+	assert(VisibleCardText(card, "Demon damage +18%") and VisibleCardText(card, "Skill damage gain"),
 		"the gain comes from the native totals, not from the damage preview")
 	SurvivorUI_ToggleClassicCards()
 	SurvivorUIDB.rebornDamagePreview, SurvivorUI_RebornDamage, SurvivorUI_Language, SurvivorUI_TF = nil, nil, nil, nil
