@@ -108,17 +108,28 @@ local function ForecastValue(forecast, shorten, coarse)
 	return Format(forecast.before).." |cff99958e→|r |cff85e8a8"..Format(forecast.after).."|r"
 end
 
+-- A damage change as the percentage the damage itself grows by: a gain green, a loss red.
+local function GainText(ratio)
+	local gain = 100 * (ratio - 1)
+	if math.abs(gain) < 0.005 then
+		return gain == 0 and Percent(0) or (gain > 0 and "|cff85e8a8+<0.01%|r" or "−<0.01%")
+	end
+	return gain > 0 and "|cff85e8a8+"..Percent(gain).."|r" or "|cfff56b5c−"..Percent(-gain).."|r"
+end
+
 -- A skill's damage change as (after − before) / before, then both totals in
 -- parentheses. An acquisition has no base and keeps its value.
 local function DamageGain(forecast)
 	if not (damageUnits[forecast.unit] and forecast.before and forecast.before > 0 and forecast.after) then return end
-	local gain = 100 * (forecast.after - forecast.before) / forecast.before
 	local shorten = math.max(forecast.before, forecast.after) >= 100000
-	local totals = "|cff99958e("..Transition(forecast.before, forecast.after, "", shorten)..")|r"
-	if math.abs(gain) < 0.005 then
-		return gain == 0 and Percent(0) or (gain > 0 and "|cff85e8a8+<0.01%|r" or "−<0.01%"), totals
-	end
-	return gain > 0 and "|cff85e8a8+"..Percent(gain).."|r" or "|cfff56b5c−"..Percent(-gain).."|r", totals
+	return GainText(forecast.after / forecast.before),
+		"|cff99958e("..Transition(forecast.before, forecast.after, "", shorten)..")|r"
+end
+
+-- A damage bonus total multiplies damage by (1 + bonus): 86% → 149% is +33.9% damage, as the
+-- per-projectile forecast of the same card shows, not (149 − 86) / 86.
+local function BonusGain(before, after)
+	return GainText((100 + after) / (100 + before))
 end
 
 -- "+34% damage", "伤害+34%" or "Max health +23.2%" as a capitalized stat, its
@@ -161,11 +172,15 @@ local function ModifierRows(hand, card, label, detail)
 			elseif card.key == "demonic_knowledge" and boost.code == "c" then
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
-			local total, unit, capNote
+			local total, unit, capNote, gain
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
 			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
 				total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
+				if boost.code == "d" and unit == "%" then
+					gain = BonusGain(boost.before, boost.after)
+					total = SurvivorUI_TF("Skill total {1}", gain.." |cff99958e("..boost.before..unit.." → "..boost.after..unit..")|r")
+				end
 			end
 			-- Native previews are the skill's raw compounded total; only the skill's own share is capped.
 			local cap = model.SkillCap(card.key, boost.code)
@@ -177,7 +192,7 @@ local function ModifierRows(hand, card, label, detail)
 				end
 			end
 			rows[index] = { name = name, total = total, prefix = "Skill total {1}", before = boost.before, after = boost.after,
-				unit = unit, improved = true, code = boost.code, capNote = capNote }
+				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain }
 		end
 		return rows, {}, nil, false
 	end
@@ -694,7 +709,16 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Font(row.total, secondary, "LEFT", MUTED)
 			row.total:SetText(spec.total)
 			row.total:SetWidth(0)
-			if spec.unit and (row.total:GetStringWidth() > inner or math.max(spec.before, spec.after) >= 10000) then
+			local large = spec.unit and math.max(spec.before, spec.after) >= 10000
+			if spec.gain then
+				-- The gain leads; the totals follow it, or move under it rather than lose precision.
+				local totals = "|cff99958e("..Transition(spec.before, spec.after, spec.unit, large, 2)..")|r"
+				row.total:SetText(SurvivorUI_TF(spec.prefix, spec.gain.." "..totals))
+				if row.total:GetStringWidth() > inner then
+					row.total:SetText(SurvivorUI_TF(spec.prefix, spec.gain).."\n"..totals)
+				end
+				if large then table.insert(fullTotals, spec.name.."  "..spec.total) end
+			elseif spec.unit and (row.total:GetStringWidth() > inner or large) then
 				local function Abbreviate(coarse)
 					row.total:SetText(SurvivorUI_TF(spec.prefix, Transition(spec.before, spec.after, spec.unit, true, coarse and 0 or 2)))
 				end

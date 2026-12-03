@@ -73,7 +73,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("spell-upgrades")
 		local card = scene.frames.Dump(scene.native.buttons[1])
 		local primary = Find(card, zh and "伤害 +34%" or "Damage +34%")
-		local total = Find(card, zh and "最终效果 86% → 149%" or "Skill total 86% → 149%")
+		local total = Find(card, zh and "最终效果 +33.87% (86% → 149%)" or "Skill total +33.87% (86% → 149%)")
 		local metricValue = Find(card, "+34.05%")
 		local rarity = Find(card, zh and "史诗" or "EPIC")
 		local title = Find(card, zh and "灼热之痛" or "Searing Pain")
@@ -94,6 +94,9 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
 		Check(Find(knowledge, zh and "最终效果 13% → 22%" or "Skill total 13% → 22%"), locale .. ": the raw native preview total is the skill's final value")
+		Check(Find(knowledge, zh and "最终效果 +25.08% (227% → 309%)" or "Skill total +25.08% (227% → 309%)"),
+			locale .. ": a damage bonus total leads with the damage it adds, (100% + after) / (100% + before) − 1")
+		Check(not Find(knowledge, "+69.23%"), locale .. ": the interval total is not a damage gain")
 		local capLines = 0
 		for _, region in ipairs(knowledge) do
 			if region.kind == "FontString" and string.find(Plain(region.text), "20%", 1, true)
@@ -187,7 +190,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local bolt = scene.frames.Dump(scene.native.buttons[1])
 		local hit = Find(bolt, zh and "预计每次命中伤害" or "Est. damage per hit")
 		local boltDamage = Find(bolt, zh and "伤害 +34%" or "Damage +34%")
-		local boltTotal = Find(bolt, zh and "最终效果 86% → 149%" or "Skill total 86% → 149%")
+		local boltTotal = Find(bolt, zh and "最终效果 +33.87% (86% → 149%)" or "Skill total +33.87% (86% → 149%)")
 		Check(hit and Find(bolt, "+33.82%") == hit and Find(bolt, "(1032 → 1381)") == hit,
 			locale .. ": per-hit forecast shows (after − before) / before, then both totals in parentheses")
 		Check(hit and boltDamage and boltTotal and hit.y > boltTotal.y and hit.size < boltDamage.size,
