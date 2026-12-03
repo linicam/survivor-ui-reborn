@@ -43,10 +43,11 @@ local MARGIN, ICON, TEXT_X = 14, 38, 62
 -- Banish's native frame is 52 tall with transparent padding; this keeps its border inside the card.
 local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local damageUnits = { projectile = true, hit = true, channel = true }
 local forecastLabels = {
-	projectile = "Est. per projectile",
-	hit = "Est. per hit",
-	channel = "Est. full channel",
+	projectile = "Est. damage per projectile",
+	hit = "Est. damage per hit",
+	channel = "Est. full channel damage",
 	demon = "Demon damage bonus",
 	direct = "Est. direct damage gain",
 	expected = "Expected damage gain",
@@ -105,6 +106,15 @@ local function ForecastValue(forecast, shorten, coarse)
 	end
 	if not forecast.before then return Format(forecast.after) end
 	return Format(forecast.before).." |cff99958e→|r |cff85e8a8"..Format(forecast.after).."|r"
+end
+
+-- The card states a skill's damage change as (after − before) / before; the
+-- tooltip keeps both totals. An acquisition has no base and keeps its value.
+local function DamageGain(forecast)
+	if not (damageUnits[forecast.unit] and forecast.before and forecast.before > 0 and forecast.after) then return end
+	local gain = 100 * (forecast.after - forecast.before) / forecast.before
+	if math.abs(gain) < 0.005 then return gain == 0 and Percent(0) or (gain > 0 and "|cff85e8a8+<0.01%|r" or "−<0.01%") end
+	return gain > 0 and "|cff85e8a8+"..Percent(gain).."|r" or "|cfff56b5c−"..Percent(-gain).."|r"
 end
 
 -- "+34% damage", "伤害+34%" or "Max health +23.2%" as a capitalized stat, its
@@ -565,8 +575,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		local owner = rows and rows[Owner(code, label)]
 		-- The demon bonus is the card's own cumulative total; show it only where the change has none.
 		if forecastLabels[forecast.unit] and (forecast.after or forecast.gain) and not (forecast.unit == "demon" and owner and owner.total) then
-			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]),
-				ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000)))
+			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]), DamageGain(forecast)
+				or ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000)))
 		end
 		-- A scheduling or growth result can lead the payload or follow a damage result.
 		local results = {}

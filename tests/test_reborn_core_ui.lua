@@ -334,7 +334,7 @@ do
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "815") and VisibleCardText(card, "Est. per projectile"))
+	assert(VisibleCardText(card, "+34.05%") and VisibleCardText(card, "Est. damage per projectile") and not VisibleCardText(card, "815"))
 	assert(card.detail:GetText() == "Native damage text")
 	GameTooltip = Frame()
 	function GameTooltip:SetOwner(owner) self.owner = owner end
@@ -348,10 +348,10 @@ do
 	GameTooltip:Hide()
 	card.scripts.OnEnter()
 	assert(GameTooltip:IsShown() and GameTooltip:IsOwned(card))
-	local _, _, _, _, metricY = VisibleCardText(card, "815"):GetPoint(1)
+	local _, _, _, _, metricY = VisibleCardText(card, "+34.05%"):GetPoint(1)
 	local _, _, _, _, rowY = VisibleCardText(card, "65%"):GetPoint(1)
 	card.Fit()
-	assert(VisibleCardText(card, "815"):GetText():find("|cff85e8a8815", 1, true))
+	assert(VisibleCardText(card, "+34.05%"):GetText():find("|cff85e8a8+34.05%", 1, true))
 	card.saved = { card.detail:GetText() }
 	card.detail:SetText("Native Shift comparison")
 	card.Fit()
@@ -363,15 +363,15 @@ do
 	card.saved = nil
 	card.Fit()
 	assert(card.detail:GetText() == "Native damage text")
-	assert(not VisibleCardText(card, "815"))
+	assert(not VisibleCardText(card, "+34.05%"))
 	SurvivorUIDB.rebornDamagePreview = true
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(VisibleCardText(card, "815") and select(5, VisibleCardText(card, "815"):GetPoint(1)) == metricY)
+	assert(VisibleCardText(card, "+34.05%") and select(5, VisibleCardText(card, "+34.05%"):GetPoint(1)) == metricY)
 	assert(select(5, VisibleCardText(card, "65%"):GetPoint(1)) == rowY)
 	card.scripts.OnEnter()
 	SurvivorUIDB.rebornDamagePreview = false
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
-	assert(not GameTooltip:IsShown() and not VisibleCardText(card, "815"), "invalidation dismisses a visible forecast")
+	assert(not GameTooltip:IsShown() and not VisibleCardText(card, "+34.05%"), "invalidation dismisses a visible forecast")
 	SurvivorUIDB.rebornDamagePreview = true
 	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
 	card.scripts.OnEnter()
@@ -381,7 +381,7 @@ do
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	card.detail.stringHeight = 1000
 	card.Fit()
-	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "815"),
+	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "+34.05%"),
 		"the native overflow fallback omits Classic-only text")
 	card.detail.stringHeight = nil
 	SurvivorUI_ToggleClassicCards()

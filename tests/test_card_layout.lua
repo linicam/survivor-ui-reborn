@@ -74,7 +74,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local card = scene.frames.Dump(scene.native.buttons[1])
 		local primary = Find(card, zh and "伤害 +34%" or "Damage +34%")
 		local total = Find(card, zh and "最终效果 86% → 149%" or "Skill total 86% → 149%")
-		local metricValue = Find(card, "815")
+		local metricValue = Find(card, "+34.05%")
 		local rarity = Find(card, zh and "史诗" or "EPIC")
 		local title = Find(card, zh and "灼热之痛" or "Searing Pain")
 		local epic = scene.native.RARITY_RGB[3]
@@ -87,7 +87,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			Check(total.y > primary.y and Close(total.x, primary.x), "total stacks below its modifier")
 			Check(metricValue.y > total.y, "forecast follows the modifiers")
 		end
-		local projectile = Find(card, zh and "预计每枚飞弹" or "Est. per projectile")
+		local projectile = Find(card, zh and "预计每枚飞弹伤害" or "Est. damage per projectile")
 		local cooldownRow = Find(card, zh and "冷却时间 −23%" or "Cooldown −23%")
 		Check(projectile and cooldownRow and projectile.y > total.y and projectile.y < cooldownRow.y,
 			locale .. ": the projectile forecast sits with the damage change, before the cooldown change")
@@ -179,14 +179,14 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(Find(demon, zh and "123.46万% → 203.7万%" or "1.23M% → 2.04M%"), locale .. ": large demon bonus is compact")
 		Check(not Find(demon, "1234567"), locale .. ": demon cumulative appears once")
 		local searing = scene.frames.Dump(scene.native.buttons[2])
-		Check(Find(searing, zh and "18.77亿 → 30.96亿" or "1.88B → 3.1B"), locale .. ": large forecast is compact")
+		Check(Find(searing, "+65%") and not Find(searing, zh and "30.96亿" or "3.1B"), locale .. ": a large damage total reads as its relative gain")
 
 		scene.Show("hit-forecasts")
 		local bolt = scene.frames.Dump(scene.native.buttons[1])
-		local hit = Find(bolt, zh and "预计每次命中" or "Est. per hit")
+		local hit = Find(bolt, zh and "预计每次命中伤害" or "Est. damage per hit")
 		local boltDamage = Find(bolt, zh and "伤害 +34%" or "Damage +34%")
 		local boltTotal = Find(bolt, zh and "最终效果 86% → 149%" or "Skill total 86% → 149%")
-		Check(hit and Find(bolt, "1032 → 1381") == hit, locale .. ": per-hit forecast on one line with both values")
+		Check(hit and Find(bolt, "+33.82%") == hit and not Find(bolt, "1381"), locale .. ": per-hit forecast shows (after − before) / before on one line")
 		Check(hit and boltDamage and boltTotal and hit.y > boltTotal.y and hit.size < boltDamage.size,
 			locale .. ": the forecast follows its damage change and total, smaller than the change")
 		local soul = scene.frames.Dump(scene.native.buttons[2])
