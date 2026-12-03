@@ -551,6 +551,29 @@ do
 end
 
 do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local settings = assert(Load(Section(source, "local function ShowNone", "local overlays =") .. "return Settings"))()
+	local kinds = { "normal", "elite", "guardian", "boss", "pet", "totem", "party" }
+	local function NoneShown(db)
+		for _, kind in ipairs(kinds) do
+			if db.show[kind] ~= false then return false end
+		end
+		return true
+	end
+	SurvivorPlatesDB = nil
+	local fresh = settings()
+	assert(NoneShown(fresh) and not fresh.hidden and fresh.defaults == 5, "a new install shows no plates")
+	SurvivorPlatesDB = { defaults = 4, show = { normal = false, elite = true, guardian = true, boss = true,
+		pet = true, totem = true, party = true }, names = true, scale = 1.2 }
+	local earlier = settings()
+	assert(NoneShown(earlier) and earlier.names and earlier.scale == 1.2, "earlier defaults turn every kind off once, the rest kept")
+	earlier.show.elite = true
+	assert(settings().show.elite, "a kind turned on afterwards stays on")
+	SurvivorPlatesDB = nil
+	print("PASS: Survivor Plates shows no plates by default, once for earlier installs")
+end
+
+do
 	local source = Read("SurvivorUI/Tracker.lua")
 	local head, settings = Frame(), { tracker = true, trackerX = 24 }
 	head:Hide()

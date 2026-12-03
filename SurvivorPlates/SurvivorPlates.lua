@@ -48,8 +48,8 @@
 -- leave that enemy to the plate (SurvivorPlates_PlateShows).
 --
 -- Each kind is chosen on its own (/splates, or Survivor UI's options): the
--- enemies' four, normal, elites, guardians and bosses (all but the rank and
--- file by default, as SurvivorUI Classic's; a kind left out shows as your
+-- enemies' four, normal, elites, guardians and bosses (all off by default
+-- in this Reborn edition, as are the friends'; a kind left out shows as your
 -- target only with /splates target: the game moves the target on its own,
 -- and with the rank and file left out its plate jumps from one to the next,
 -- asked for by Klopp), and the friends' three, your pets and summons and your
@@ -324,6 +324,13 @@ local function Classify(name, most)
 	return named or "normal"
 end
 
+-- Every kind off: no plate drawn, and none asked of the client unless your
+-- target's or Survivor UI's boss bars' elites need them (EnemiesWanted).
+local function ShowNone(show)
+	show.normal, show.elite, show.guardian, show.boss = false, false, false, false
+	show.pet, show.totem, show.party = false, false, false
+end
+
 local function Settings()
 	SurvivorPlatesDB = SurvivorPlatesDB or {}
 	local db = SurvivorPlatesDB
@@ -362,6 +369,14 @@ local function Settings()
 		db.friendsChosen = true
 		db.names = true
 		db.targetPlate = false
+	end
+	-- SurvivorUI Reborn shows no plates by default (asked by its user,
+	-- 2026-12-03): the boss bars list the bosses, guardians and nearby elites.
+	-- Once for everyone; whoever wants plates turns their kinds on.
+	if db.defaults < 5 then
+		db.defaults = 5
+		ShowNone(db.show)
+		db.friendsChosen = true
 	end
 	db.scale = db.scale or 1
 	-- From v3.0.36 clicks go through the plates, as asked on Discord.
@@ -1691,18 +1706,14 @@ function SurvivorPlates_Look(kind)
 		font = SurvivorUI_FONT or FONT, bump = FONT_BUMP, room = INSIDE_ROOM, debuffSize = DEBUFF_SIZE }
 end
 
--- Survivor UI's Reset this page: the plates as first installed, v3.0.53's
--- defaults, quietly: on; the rank and file off, the elites, guardians,
--- bosses and every friend on; a name on every plate; a target of a kind
--- left out without one; the debuffs inside; clicks through; V and Shift+V
--- ignored; overlapping; the first size. The key stays.
+-- Survivor UI's Reset this page: the plates as first installed, quietly:
+-- every kind off; a name on every plate; a target of a kind left out without
+-- one; the debuffs inside; clicks through; V and Shift+V ignored;
+-- overlapping; the first size. The key stays.
 function SurvivorPlates_Defaults()
 	local settings = Settings()
 	settings.hidden = nil
-	local show = settings.show
-	show.normal = false
-	show.elite, show.guardian, show.boss = true, true, true
-	show.pet, show.totem, show.party = true, true, true
+	ShowNone(settings.show)
 	settings.friendsChosen = true
 	settings.names = true
 	settings.targetPlate = false
