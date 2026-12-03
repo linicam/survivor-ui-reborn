@@ -334,7 +334,7 @@ do
 	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
 	assert(card.detail:GetText() == "Native damage text")
 	SurvivorUI_ToggleClassicCards()
-	assert(VisibleCardText(card, "+34.05%") and VisibleCardText(card, "Est. damage per projectile") and not VisibleCardText(card, "815"))
+	assert(VisibleCardText(card, "+34.05%") and VisibleCardText(card, "Est. damage per projectile") and VisibleCardText(card, "(608 → 815)") == VisibleCardText(card, "+34.05%"))
 	assert(card.detail:GetText() == "Native damage text")
 	GameTooltip = Frame()
 	function GameTooltip:SetOwner(owner) self.owner = owner end

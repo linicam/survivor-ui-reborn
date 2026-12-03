@@ -108,13 +108,17 @@ local function ForecastValue(forecast, shorten, coarse)
 	return Format(forecast.before).." |cff99958e→|r |cff85e8a8"..Format(forecast.after).."|r"
 end
 
--- The card states a skill's damage change as (after − before) / before; the
--- tooltip keeps both totals. An acquisition has no base and keeps its value.
+-- A skill's damage change as (after − before) / before, then both totals in
+-- parentheses. An acquisition has no base and keeps its value.
 local function DamageGain(forecast)
 	if not (damageUnits[forecast.unit] and forecast.before and forecast.before > 0 and forecast.after) then return end
 	local gain = 100 * (forecast.after - forecast.before) / forecast.before
-	if math.abs(gain) < 0.005 then return gain == 0 and Percent(0) or (gain > 0 and "|cff85e8a8+<0.01%|r" or "−<0.01%") end
-	return gain > 0 and "|cff85e8a8+"..Percent(gain).."|r" or "|cfff56b5c−"..Percent(-gain).."|r"
+	local shorten = math.max(forecast.before, forecast.after) >= 100000
+	local totals = "|cff99958e("..Transition(forecast.before, forecast.after, "", shorten)..")|r"
+	if math.abs(gain) < 0.005 then
+		return gain == 0 and Percent(0) or (gain > 0 and "|cff85e8a8+<0.01%|r" or "−<0.01%"), totals
+	end
+	return gain > 0 and "|cff85e8a8+"..Percent(gain).."|r" or "|cfff56b5c−"..Percent(-gain).."|r", totals
 end
 
 -- "+34% damage", "伤害+34%" or "Max health +23.2%" as a capitalized stat, its
@@ -575,8 +579,11 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		local owner = rows and rows[Owner(code, label)]
 		-- The demon bonus is the card's own cumulative total; show it only where the change has none.
 		if forecastLabels[forecast.unit] and (forecast.after or forecast.gain) and not (forecast.unit == "demon" and owner and owner.total) then
-			Attach(code, label, Line(SurvivorUI_T(forecastLabels[forecast.unit]), DamageGain(forecast)
-				or ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000)))
+			local gain, totals = DamageGain(forecast)
+			local line = Line(SurvivorUI_T(forecastLabels[forecast.unit]),
+				gain or ForecastValue(forecast, math.max(forecast.before or 0, forecast.after or 0) >= 100000))
+			line.detail = totals
+			Attach(code, label, line)
 		end
 		-- A scheduling or growth result can lead the payload or follow a damage result.
 		local results = {}
@@ -636,7 +643,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local function RenderNotes(list)
 		for _, note in ipairs(list or {}) do
 			noteCount = noteCount + 1
-			signature = signature..(note.text or note.label..note.value).."\n"
+			signature = signature..(note.text or note.label..note.value..(note.detail or "")).."\n"
 			local region = skin.notes[noteCount]
 			if not region then
 				region = skin.Text()
@@ -644,10 +651,20 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			end
 			Font(region, noteSize, "LEFT", note.color or PAPER)
 			if note.label then
-				-- A value never breaks across lines: it moves under its label instead.
-				region:SetText("|cffb0aaa3"..note.label.."|r  "..note.value)
+				-- A value never breaks across lines: it moves under its label, and its detail under it.
 				region:SetWidth(0)
-				if region:GetStringWidth() > inner then region:SetText("|cffb0aaa3"..note.label.."|r\n"..note.value) end
+				local function Fits(text)
+					region:SetText(text)
+					return region:GetStringWidth() <= inner
+				end
+				local label, value = "|cffb0aaa3"..note.label.."|r", note.value
+				local lead = Fits(label.."  "..value) and label.."  " or label.."\n"
+				if note.detail and Fits(value.." "..note.detail) and (lead == label.."\n" or Fits(label.."  "..value.." "..note.detail)) then
+					value = value.." "..note.detail
+				elseif note.detail then
+					value = value.."\n"..note.detail
+				end
+				region:SetText(lead..value)
 			else
 				region:SetText(note.text)
 			end
