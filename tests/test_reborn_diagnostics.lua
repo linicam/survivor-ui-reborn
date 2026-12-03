@@ -52,8 +52,8 @@ local runId = "azs:r00000001"
 function SurvivorUI_RebornRunId() return runId end
 local handlers = {}
 AZS = { On = function(prefix, fn) handlers[prefix] = fn end, PROTO = 1, ServerProto = 1, ServerBuild = "0.8.3" }
-local function fire(prefix)
-	if handlers[prefix] then handlers[prefix]() end
+local function fire(prefix, msg)
+	if handlers[prefix] then handlers[prefix](msg) end
 end
 local runClock = 0
 AZS_RUN = { ph = "playing", lvl = 1, xp = 0, xpn = 20, t = 0 }
@@ -220,6 +220,38 @@ group("level", function()
 	fire("AZSEND")
 	eq("end: final level", lastEvent("native_end").data.level, 41)
 	eq("end: total experience", lastEvent("native_end").data.txp, 98765)
+
+	-- Reborn 0.8.6+: every drop toast, the run's end items and the whole end line.
+	AZS_ZONE = { zone = "shadowmoon", dt = 1, heroic = 1, run = runId }
+	AZS_RUN = { ph = "playing", lvl = 30, xp = 0, xpn = 40, t = 700, endless = 0 }
+	runClock = 700
+	function AZS_Fields(msg)
+		local fields = {}
+		for key, value in string.gmatch(msg, "([%w_]+)=([^;]*)") do fields[key] = tonumber(value) or value end
+		return fields
+	end
+	fire("AZSLOOT", "rarity=3;set=1;ilvl=270;slot=2;stars=1;name=Robe;stats=+2% area^!+1% crit;up=1;use=1")
+	local loot = lastEvent("native_loot")
+	eq("loot: item level", loot and loot.data.fields.ilvl, 270)
+	eq("loot: stats kept as sent", loot and loot.data.fields.stats, "+2% area^!+1% crit")
+	eq("loot: zone context", loot and loot.data.context.zone, "shadowmoon")
+	eq("loot: difficulty tier", loot and loot.data.context.tier, 1)
+	eq("loot: run time", loot and loot.data.context.runTime, 700)
+	fire("AZSLOOT", "stats=" .. string.rep("x", 400))
+	eq("loot: a long field is cut", string.len(lastEvent("native_loot").data.fields.stats), 240)
+	AZS_END_LOOT = { { rarity = 4, icon = "INV_Staff_01", name = "Staff",
+		detail = { i = 1, ilvl = 276, kind = "Staff", slot = 8, power = 12.5, wornpower = 10.1 } } }
+	fire("AZSENDITEM", "i=1;ilvl=276;kind=Staff;slot=8;power=12.5;wornpower=10.1")
+	eq("end item: recorded on its own", lastEvent("native_end_item").data.fields.power, 12.5)
+	AZS_END = { result = "defeat", t = 900, endl = 0, lvl = 38, txp = 4000, bosswipe = 1, restartboss = 1, diff = 1 }
+	fire("AZSEND")
+	local ending = lastEvent("native_end")
+	eq("end: wipe flag kept", ending.data.fields.bosswipe, 1)
+	eq("end: restart flag kept", ending.data.fields.restartboss, 1)
+	eq("end: loot row", ending.data.loot[1].name, "Staff")
+	eq("end: loot item level", ending.data.loot[1].detail.ilvl, 276)
+	eq("end: worn power beside the drop's", ending.data.loot[1].detail.wornpower, 10.1)
+	AZS_Fields, AZS_END_LOOT, AZS_ZONE = nil, nil, nil
 end)
 
 -- Buff edges keyed by spell ID on the run clock. Without a forecast event in

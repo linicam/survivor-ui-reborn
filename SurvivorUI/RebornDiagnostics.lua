@@ -23,7 +23,7 @@ local CRITICAL = {
 	analysis_pick_before = true, analysis_pick_result = true,
 	progression_choice = true,
 	damage_context = true, native_spell_tip = true, native_gear = true, native_armor = true,
-	native_revive = true, native_end = true, native_hello = true,
+	native_revive = true, native_end = true, native_hello = true, native_loot = true, native_end_item = true,
 	native_stats = true, card_caps = true, level_up = true, native_card_tip = true, perf_report = true,
 }
 -- Frequent observations that no calibration depends on. In the last segment
@@ -1513,6 +1513,57 @@ local function ObserveNative(key, value, eventType, data, snapshot)
 	SurvivorUI_RebornRecord(eventType, data)
 end
 
+-- Item drops and the run's end (Reborn 0.8.6+). One local: this chunk is near Lua's 200-local limit.
+local Loot = {}
+
+-- Wire fields as sent: numbers, and strings cut to 240 bytes (an item's stats line is the longest).
+function Loot.Scalars(fields)
+	local out, count = {}, 0
+	for key, value in pairs(fields or {}) do
+		count = count + 1
+		if count > 48 then break end
+		if type(key) == "string" and type(value) == "number" then
+			out[key] = value
+		elseif type(key) == "string" and type(value) == "string" then
+			out[key] = string.sub(value, 1, 240)
+		end
+	end
+	return out
+end
+
+-- Where and when a drop happened, for the item-level and rarity research per zone and difficulty.
+function Loot.Context()
+	local zone, run = type(AZS_ZONE) == "table" and AZS_ZONE or {}, type(AZS_RUN) == "table" and AZS_RUN or {}
+	local runTime = RunClock()
+	return { zone = zone.zone, tier = tonumber(zone.dt), heroic = tonumber(zone.heroic), endless = tonumber(run.endless),
+		level = tonumber(run.lvl), runTime = Round(runTime) }
+end
+
+-- AZSENDLOOT names the run's items; AZSENDITEM adds each one's level, slot, stats and power.
+function Loot.End()
+	if type(AZS_END_LOOT) ~= "table" then return nil end
+	local rows = {}
+	for index, entry in ipairs(AZS_END_LOOT) do
+		if index > 32 then break end
+		if type(entry) == "table" then
+			local row = Loot.Scalars(entry)
+			if type(entry.detail) == "table" then row.detail = Loot.Scalars(entry.detail) end
+			table.insert(rows, row)
+		end
+	end
+	return rows
+end
+
+-- AZSENDITEM is recorded on its own as well: the client does not say whether it precedes AZSEND.
+function Loot.Listen(prefix, eventType)
+	AZS.On(prefix, function(msg)
+		if not recording or type(msg) ~= "string" or not AZS_Fields then return end
+		local ok, fields = pcall(AZS_Fields, msg)
+		if not ok or type(fields) ~= "table" then return end
+		SurvivorUI_RebornRecord(eventType, { fields = Loot.Scalars(fields), context = Loot.Context() })
+	end)
+end
+
 local function ObserveCaps(trigger)
 	if not recording or type(AZS_CAPS) ~= "table" then return end
 	local parts, caps = {}, {}
@@ -1951,8 +2002,11 @@ if AZS and type(AZS.On) == "function" then
 		if not recording or type(AZS_END) ~= "table" then return end
 		ResearchBoundary("end")
 		SurvivorUI_RebornRecord("native_end", { result = AZS_END.result, time = AZS_END.t, endless = AZS_END.endl,
-			level = tonumber(AZS_END.lvl), txp = tonumber(AZS_END.txp) })
+			level = tonumber(AZS_END.lvl), txp = tonumber(AZS_END.txp), fields = Loot.Scalars(AZS_END),
+			loot = Loot.End(), context = Loot.Context() })
 	end)
+	Loot.Listen("AZSLOOT", "native_loot")
+	Loot.Listen("AZSENDITEM", "native_end_item")
 	AZS.On("AZSSTATS", ObserveStats)
 	AZS.On("AZSCAPS", function() ObserveCaps("AZSCAPS") end)
 	AZS.On("AZSRUN", function()
