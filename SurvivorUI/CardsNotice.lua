@@ -42,8 +42,15 @@ local PAPER, MUTED, LOSS = { 0.92, 0.90, 0.87 }, { 0.68, 0.66, 0.64 }, { 0.96, 0
 local MARGIN, ICON, TEXT_X = 14, 38, 62
 -- Banish's native frame is 52 tall with transparent padding; this keeps its border inside the card.
 local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
--- The focused card's border outside its own: two solid pixels, then a halo fading over three.
-local FOCUS_EDGES = { 1, 1, 0.45, 0.22, 0.08 }
+-- The focused card's border outside its own: two solid pixels, then a glow fading over eight
+-- that breathes once every GLOW_PERIOD seconds.
+local FOCUS_EDGES, GLOW_PERIOD = { 1, 1 }, 2.2
+for offset = 3, 10 do FOCUS_EDGES[offset] = 0.55 * ((11 - offset) / 8) ^ 2 end
+-- Sparks fly out from the focused card's border: how many, the seconds each lives, how far it
+-- flies and its largest size. The texture is the native card's own (0.8.11), so a card without
+-- native sparks gets none.
+local SPARKS, SPARK_LIFE, SPARK_FLIGHT, SPARK_SIZE = 18, 1.6, 26, 18
+local SPARK_TEXTURE = "Interface\\AddOns\\AzerothSurvivors\\Media\\card-spark"
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 -- Skill damage forecasts (projectile, hit, channel, demon) have no label and stay off the card:
 -- a rank's damage gain comes from the native totals instead (see ModifierRows).
@@ -264,6 +271,56 @@ local function ModifierRows(hand, card, label, detail)
 	return rows, effects, own and effects[1] and SurvivorUI_T("At next rank") or nil, true, rank, losses
 end
 
+-- 0..1, the same for the same pair, so a spark keeps its place and size for a life.
+local function Scatter(a, b)
+	local v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+	return v - math.floor(v)
+end
+
+local function Shine(button, ring)
+	if not button.rimFocus or button.rimFocus <= 0 then
+		if ring.lit then
+			ring.lit = false
+			for _, spark in ipairs(ring.sparks or {}) do spark:Hide() end
+		end
+		return
+	end
+	ring.lit = true
+	local now = GetTime()
+	ring.glow:SetAlpha(0.7 + 0.3 * (0.5 - 0.5 * math.cos(now * 2 * math.pi / GLOW_PERIOD)))
+	local w, h = button:GetWidth(), button:GetHeight()
+	for n, spark in ipairs(ring.sparks or {}) do
+		local cycle = now / SPARK_LIFE + n / SPARKS
+		local life = math.floor(cycle)
+		local age = cycle - life
+		local swell = math.sin(math.pi * age)
+		local size = (0.45 + 0.55 * Scatter(n + 31, life)) * SPARK_SIZE * swell ^ 0.7
+		if size < 1 then
+			spark:Hide()
+		else
+			-- A point on the border, from the top left clockwise, and the way out from it.
+			local along = Scatter(n, life) * 2 * (w + h)
+			local x, y, dx, dy
+			if along < w then
+				x, y, dx, dy = along, 0, 0, 1
+			elseif along < w + h then
+				x, y, dx, dy = w, w - along, 1, 0
+			elseif along < 2 * w + h then
+				x, y, dx, dy = 2 * w + h - along, -h, 0, -1
+			else
+				x, y, dx, dy = 0, along - 2 * (w + h), -1, 0
+			end
+			local flight = 2 + SPARK_FLIGHT * (0.6 + 0.4 * Scatter(n + 7, life)) * age
+			spark:SetWidth(size)
+			spark:SetHeight(size)
+			spark:ClearAllPoints()
+			spark:SetPoint("CENTER", button, "TOPLEFT", x + dx * flight, y + dy * flight)
+			spark:SetAlpha(math.min(1, 1.3 * swell))
+			spark:Show()
+		end
+	end
+end
+
 local function MakeClassicSkin(button)
 	local panel = CreateFrame("Frame", nil, button)
 	panel:SetAllPoints(button)
@@ -294,14 +351,27 @@ local function MakeClassicSkin(button)
 	focusRing:SetAllPoints(button)
 	focusRing:SetAlpha(0)
 	focusRing.edges = {}
+	focusRing.glow = CreateFrame("Frame", nil, focusRing)
+	focusRing.glow:SetAllPoints(button)
 	for offset, strength in ipairs(FOCUS_EDGES) do
-		local edge = CreateFrame("Frame", nil, focusRing)
+		local edge = CreateFrame("Frame", nil, strength < 1 and focusRing.glow or focusRing)
 		edge:SetPoint("TOPLEFT", button, "TOPLEFT", -offset, offset)
 		edge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", offset, -offset)
 		edge:SetBackdrop({ edgeFile = FLAT_CARD, edgeSize = 1 })
 		edge.strength = strength
 		focusRing.edges[offset] = edge
 	end
+	if button.sparks then
+		focusRing.sparks = {}
+		for n = 1, SPARKS do
+			local spark = focusRing:CreateTexture(nil, "OVERLAY")
+			spark:SetTexture(SPARK_TEXTURE)
+			spark:SetBlendMode("ADD")
+			spark:Hide()
+			focusRing.sparks[n] = spark
+		end
+	end
+	focusRing:SetScript("OnUpdate", function() Shine(button, focusRing) end)
 	local skin = { panel = panel, contents = contents, focusRing = focusRing, chrome = chrome, rows = {}, Text = Text,
 		headerRule = Rule(), notes = {},
 		rarity = Text(), note = Text(), rank = Text(),
@@ -842,6 +912,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
 	skin.headerRule:SetVertexColor(r, g, b, 0.26)
 	for _, edge in ipairs(skin.focusRing.edges) do edge:SetBackdropBorderColor(r, g, b, edge.strength) end
+	for _, spark in ipairs(skin.focusRing.sparks or {}) do
+		spark:SetVertexColor(r + (1 - r) * 0.55, g + (1 - g) * 0.55, b + (1 - b) * 0.55)
+	end
 	skin.focusRing:SetAlpha(button.rimFocus or 0)
 	skin.focusRing:Show()
 	button.noHoverOutline = true

@@ -55,18 +55,18 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 						rings = rings + 1
 						local offset = -region.x
 						local strength = offset <= 2 and 1 or region.border[4]
-						Check(offset >= 1 and offset <= 5 and region.y == -offset and region.w == W + 2 * offset
+						Check(offset >= 1 and offset <= 10 and region.y == -offset and region.w == W + 2 * offset
 							and region.h == H + 2 * offset and panel and region.border[1] == panel.border[1]
 							and region.border[2] == panel.border[2] and region.border[3] == panel.border[3]
-							and region.border[4] == strength and (offset <= 2 or strength < 0.5),
-							name .. ": the focus border is two solid pixels and a fading halo in the card's rarity colour")
+							and region.border[4] == strength and (offset <= 2 or strength < 1),
+							name .. ": the focus border is two solid pixels and a fading glow in the card's rarity colour")
 					else
 						local inside = region.x >= -0.5 and region.y >= -0.5 and region.x + region.w <= W + 0.5 and region.y + region.h <= H + 0.5
 						Check(inside, name .. ": " .. (region.name or Plain(region.text) or region.kind) .. " stays inside the card")
 					end
 					if region.kind == "FontString" then table.insert(texts, region) end
 				end
-				Check(rings == (slot == (spec.hover or 1) and 5 or 0), name .. ": only the focused card wears the focus border")
+				Check(rings == (slot == (spec.hover or 1) and 10 or 0), name .. ": only the focused card wears the focus border")
 				Check(lights == 0, name .. ": the native focus light is off on a Classic card")
 				Check(button.noHoverOutline, name .. ": Hover.lua leaves the Classic card to its focus ring")
 				for i = 1, #texts do
@@ -339,6 +339,50 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			for _, button in ipairs(plain.native.buttons) do button.Fit = function() end end
 			plain.Show("spell-upgrades", false)
 			Check(plain.native.buttons[1].art:IsShown(), locale .. ": native style is not laid out early")
+		end
+		-- The focused card's glow breathes and its sparks fly out from the border; others stay dark.
+		do
+			scene.Show("spell-upgrades")
+			-- The skin's focus frame is the card's child that runs every frame; its sparks are its additive textures.
+			local rings = {}
+			for _, region in ipairs(scene.frames.regions) do
+				if region.scripts and region.scripts.OnUpdate and region.parent then rings[region.parent] = { frame = region, sparks = {} } end
+			end
+			for _, region in ipairs(scene.frames.regions) do
+				for _, ring in pairs(rings) do
+					if region.parent == ring.frame and region.blend == "ADD" then table.insert(ring.sparks, region) end
+				end
+			end
+			local clock = GetTime
+			local lit, outside, seen = 0, true, {}
+			for step = 0, 40 do
+				GetTime = function() return 100 + step * 0.04 end
+				for slot, button in ipairs(scene.native.buttons) do
+					local ring = rings[button]
+					if ring then ring.frame.scripts.OnUpdate(ring.frame) end
+				end
+				local focused = rings[scene.native.buttons[1]]
+				for _, spark in ipairs(focused.sparks) do
+					if spark:IsShown() then
+						lit = lit + 1
+						local l, b, r, t = scene.frames.Rect(spark)
+						local cx, cy = (l + r) / 2, (b + t) / 2
+						local cl, cb, cr, ct = scene.frames.Rect(scene.native.buttons[1])
+						outside = outside and (cx <= cl + 0.01 or cx >= cr - 0.01 or cy <= cb + 0.01 or cy >= ct - 0.01)
+						seen[spark] = true
+					end
+				end
+				for slot = 2, 3 do
+					for _, spark in ipairs(rings[scene.native.buttons[slot]].sparks) do
+						Check(not spark:IsShown(), locale .. ": an unfocused card sheds no sparks")
+					end
+				end
+			end
+			GetTime = clock
+			local count = 0
+			for _ in pairs(seen) do count = count + 1 end
+			Check(lit > 0 and count >= 8 and outside, locale .. ": the focused card's sparks fly out from its border ("
+				.. lit .. " lit, " .. count .. " sparks)")
 		end
 		scene.Show("jewelry-upgrades")
 		scene.native.buttons[1].aura:Show()
