@@ -44,9 +44,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 				local name = Name(spec, slot)
 				local regions = scene.frames.Dump(button)
 				Check(button:IsShown() and not button.art:IsShown(), name .. ": Classic skin stays on")
-				local texts, rings = {}, 0
+				local texts, rings, lights = {}, 0, 0
 				for _, region in ipairs(regions) do
-					if region.border and not region.backdrop then
+					if region.name == "focus light" then
+						lights = lights + 1
+					elseif region.border and not region.backdrop then
 						rings = rings + 1
 						Check(region.x == -1 and region.y == -1 and region.w == W + 2 and region.h == H + 2
 							and region.border[1] == 1 and region.border[2] == 1 and region.border[3] == 1 and region.border[4] == 0.9,
@@ -58,6 +60,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 					if region.kind == "FontString" then table.insert(texts, region) end
 				end
 				Check(rings == (slot == (spec.hover or 1) and 1 or 0), name .. ": only the focused card wears the focus ring")
+				Check(lights == rings, name .. ": the native focus light stays on the focused Classic card")
 				for i = 1, #texts do
 					for j = i + 1, #texts do
 						Check(not Overlap(texts[i], texts[j]), name .. ": '" .. Plain(texts[i].text) .. "' overlaps '" .. Plain(texts[j].text) .. "'")
@@ -316,6 +319,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			if region.border and not region.backdrop then ringless = false end
 		end
 		Check(ringless, locale .. ": native style drops the focus ring")
+		Check(scene.native.buttons[1].aura:IsShown(), locale .. ": native style keeps the native focus light")
 	end
 end
 
@@ -351,6 +355,10 @@ if root and root ~= "" then
 		local size = tonumber(string.match(source, entry[1]))
 		Check(size == stand.FONTS[entry[2]], "stand-in " .. entry[2] .. " font matches native " .. tostring(size))
 	end
+	local room, sparks = string.match(source, "local AURA_ROOM, AURA_LOW, AURA_SWING, AURA_PERIOD = (%d+),"),
+		string.match(source, "local SPARKS, SPARK_LIFE, SPARK_RISE, SPARK_BAND, SPARK_STRAY = (%d+),")
+	Check(tonumber(room) == stand.AURA_ROOM and tonumber(sparks) == stand.SPARKS, "stand-in focus light matches native")
+	Check(string.find(source, 'b.aura = b:CreateTexture(nil, "BORDER");', 1, true), "native focus light is a BORDER texture on the card")
 	local inset = tonumber(string.match(source, "b%.banish:SetWidth%(CARD_W %- (%d+)%)"))
 	Check(inset == stand.BANISH_INSET, "stand-in Banish width matches native " .. tostring(inset))
 	print("Checked the stand-in against " .. root .. "/Cards.lua")

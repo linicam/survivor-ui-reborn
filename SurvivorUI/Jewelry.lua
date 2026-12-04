@@ -46,14 +46,14 @@ end
 -- for both, and SpellClass() below leaves them to the finder's class.
 local CLASS_SPELLS = {
 	WARRIOR = { "Cleave", "Whirlwind", "Thunder Clap", "Mortal Strike", "Execute", "Demoralizing Shout", "Battle Shout", "Bloodthirst", "Rend", "Shield Slam", "Bloodrage", "Bladestorm", "Shockwave", "Heroic Throw", "Shield Wall", "Victory Rush" },
-	PALADIN = { "Consecration", "Exorcism", "Hammer of Wrath", "Holy Shock", "Holy Wrath", "Judgement", "Hammer of Justice", "Holy Light", "Divine Shield", "Holy Shield", "Redemption", "Divine Storm", "Hammer of the Righteous", "Avenger's Shield", "Sacred Shield", "Avenging Wrath", "Crusader Strike" },
-	HUNTER = { "Auto Shot", "Arcane Shot", "Multi-Shot", "Serpent Sting", "Volley", "Kill Command", "Concussive Shot", "Aimed Shot", "Immolation Trap", "Frost Trap", "Hunter's Mark", "Explosive Trap", "Explosive Shot", "Chimera Shot", "Kill Shot", "Black Arrow", "Rapid Fire", "Steady Shot" },
+	PALADIN = { "Consecration", "Exorcism", "Hammer of Wrath", "Holy Shock", "Holy Wrath", "Judgement of Light", "Hammer of Justice", "Holy Light", "Divine Shield", "Holy Shield", "Redemption", "Divine Storm", "Hammer of the Righteous", "Avenger's Shield", "Sacred Shield", "Avenging Wrath", "Crusader Strike" },
+	HUNTER = { "Auto Shot", "Arcane Shot", "Multi-Shot", "Serpent Sting", "Volley", "Kill Command", "Concussive Shot", "Aimed Shot", "Immolation Trap", "Freezing Trap", "Hunter's Mark", "Explosive Trap", "Explosive Shot", "Chimera Shot", "Kill Shot", "Black Arrow", "Rapid Fire", "Steady Shot" },
 	ROGUE = { "Sinister Strike", "Eviscerate", "Blade Flurry", "Rupture", "Kidney Shot", "Gouge", "Ghostly Strike", "Adrenaline Rush", "Backstab", "Slice and Dice", "Seal Fate", "Fan of Knives", "Killing Spree", "Mutilate", "Envenom", "Cloak of Shadows" },
 	PRIEST = { "Smite", "Shadow Word: Pain", "Mind Blast", "Holy Nova", "Power Word: Shield", "Renew", "Holy Fire", "Mind Flay", "Psychic Scream", "Devouring Plague", "Lightwell", "Penance", "Mind Sear", "Vampiric Touch", "Circle of Healing", "Power Infusion", "Dispersion" },
 	SHAMAN = { "Lightning Bolt", "Chain Lightning", "Earth Shock", "Flame Shock", "Frost Shock", "Magma Totem", "Searing Totem", "Fire Nova", "Stormstrike", "Rockbiter Weapon", "Lava Burst", "Bloodlust", "Heroism", "Lava Lash", "Riptide", "Feral Spirit" },
 	MAGE = { "Fireball", "Frostbolt", "Arcane Missiles", "Frost Nova", "Arcane Explosion", "Blizzard", "Flamestrike", "Fire Blast", "Cone of Cold", "Blast Wave", "Pyroblast", "Ice Barrier", "Polymorph", "Arcane Power", "Frostfire Bolt", "Living Bomb", "Ice Lance", "Arcane Barrage", "Deep Freeze", "Dragon's Breath", "Icy Veins", "Ice Block", "Mirror Image" },
-	WARLOCK = { "Shadow Bolt", "Corruption", "Immolate", "Curse of Agony", "Rain of Fire", "Hellfire", "Death Coil", "Searing Pain", "Drain Life", "Fear", "Soulfire", "Chaos Bolt", "Haunt", "Unstable Affliction", "Shadowfury", "Metamorphosis", "Shadowflame", "Demonic Empowerment" },
-	DRUID = { "Wrath", "Moonfire", "Starfire", "Hurricane", "Insect Swarm", "Entangling Roots", "Rejuvenation", "Regrowth", "Thorns", "Swipe", "Faerie Fire", "Shred", "Starfall", "Typhoon", "Wild Growth", "Mangle", "Lacerate", "Berserk", "Barkskin" },
+	WARLOCK = { "Shadow Bolt", "Corruption", "Immolate", "Curse of Agony", "Rain of Fire", "Hellfire", "Death Coil", "Searing Pain", "Drain Life", "Fear", "Soul Fire", "Chaos Bolt", "Haunt", "Unstable Affliction", "Shadowfury", "Metamorphosis", "Shadowflame", "Demonic Empowerment" },
+	DRUID = { "Wrath", "Moonfire", "Starfire", "Hurricane", "Insect Swarm", "Entangling Roots", "Rejuvenation", "Regrowth", "Thorns", "Swipe (Bear)", "Faerie Fire", "Shred", "Starfall", "Typhoon", "Wild Growth", "Mangle", "Lacerate", "Berserk", "Barkskin" },
 	DEATHKNIGHT = { "Icy Touch", "Plague Strike", "Death Coil", "Blood Boil", "Death and Decay", "Howling Blast", "Obliterate", "Heart Strike", "Scourge Strike", "Pestilence", "Death Strike", "Chains of Ice", "Anti-Magic Shell", "Icebound Fortitude", "Horn of Winter", "Frost Strike", "Unholy Blight", "Summon Gargoyle" },
 	MONK = { "Jab", "Tiger Palm", "Blackout Kick", "Rising Sun Kick", "Fists of Fury", "Spinning Crane Kick", "Rushing Jade Wind", "Expel Harm", "Chi Wave", "Chi Burst", "Touch of Death", "Healing Sphere", "Storm, Earth, and Fire", "Strike of the Windlord", "Leg Sweep", "Summon Black Ox Statue", "Keg Smash", "Breath of Fire", "Fortifying Brew", "Tigereye Brew", "Renewing Mist", "Mana Tea", "Exploding Keg", "Chi Orbit", "Ring of Peace", "Hundred-Hand Slap", "Chi Explosion", "Crackling Jade Lightning", "Whirling Dragon Punch", "Invoke Xuen, the White Tiger", "Charging Ox Wave", "Song of Chi-Ji" },
 	DEMONHUNTER = { "Demon's Bite", "Chaos Strike", "Blade Dance", "Eye Beam", "Fel Rush", "Throw Glaive", "Immolation Aura", "Felblade", "Chaos Nova", "Metamorphosis", "Spectral Sight", "The Hunt", "Vengeful Retreat", "Blur", "Darkness", "Shear", "Soul Cleave", "Spirit Bomb", "Sigil of Flame", "Sigil of Misery", "Fiery Brand", "Demon Spikes", "Fel Devastation", "Consume", "Void Ray", "Collapsing Star", "Void Metamorphosis" },
@@ -70,6 +70,11 @@ local function Plain(text)
 	return string.gsub(string.lower(text or ""), "[^%a]", "")
 end
 
+-- The names before Reborn 0.8.11 (and in the original game), kept on older
+-- amulets: one amulet under either name.
+local RENAMED = { ["Judgement"] = "Judgement of Light", ["Frost Trap"] = "Freezing Trap",
+	["Soulfire"] = "Soul Fire", ["Swipe"] = "Swipe (Bear)" }
+
 -- A legendary amulet's name may say more than its spell: "The Eternal
 -- Talisman: Vampiric Renew" is the Renew amulet, so the prefix is stripped
 -- before the spell is matched or shown.
@@ -78,7 +83,8 @@ local function NormalizeSpell(spell)
 		return nil
 	end
 	local _, _, rest = string.find(spell, "^[Vv]ampiric%s+(.+)$")
-	return rest or spell
+	spell = rest or spell
+	return RENAMED[spell] or spell
 end
 
 local spellClass, ambiguous = {}, {}
@@ -345,7 +351,7 @@ local function Unify(book)
 		if item.spell then
 			item.spell = NormalizeSpell(item.spell)
 			if SurvivorUI_English then
-				item.spell = SurvivorUI_English(item.spell)
+				item.spell = NormalizeSpell(SurvivorUI_English(item.spell))
 			end
 		end
 		local english = SurvivorUI_English and SurvivorUI_English(base) or base

@@ -1014,6 +1014,12 @@ SurvivorUI_WORDS.ru = {
 	["Lawbringer"] = "Законодателя",
 	["Judgement"] = "Правосудия",
 	["Redemption"] = "Искупления",
+	-- Spells as Reborn 0.8.11 names them (its Content locale).
+	["Judgement of Light"] = "Правосудие света",
+	["Freezing Trap"] = "Замораживающая ловушка",
+	["Deterrence"] = "Сдерживание",
+	["Swipe (Bear)"] = "Взмах (медведь)",
+	["Mangle (Bear)"] = "Увечье (медведь)",
 	["Hammer of Wrath comes back, striking again for {v}%."] = "«Молот гнева» возвращается и бьёт ещё раз на {v}%.",
 	["Consecration moves with you and deals {v}% more damage."] = "«Освящение» движется вместе с вами и наносит на {v}% больше урона.",
 	["A Holy Shock kill fires another Holy Shock, once every {v} sec."] = "Убийство «Шоком небес» выпускает ещё один «Шок небес», не чаще раза в {v} сек.",

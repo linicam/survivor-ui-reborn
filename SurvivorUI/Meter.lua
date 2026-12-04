@@ -1079,10 +1079,10 @@ end)
 -- The bars.
 
 -- A name or bonus line in English, whatever language the game is in
--- (Locale.lua). The combat log still writes "Soul Fire", the 1.12 spell's
--- name, where the game's meter, cards and tooltips spell it "Soulfire" since
--- its 0.110: one source, under the game's spelling.
-local SPELLINGS = { ["Soul Fire"] = "Soulfire" }
+-- (Locale.lua). The original game's meter, cards and tooltips spell Soul Fire
+-- "Soulfire" since its 0.110, as Reborn did until 0.8.11; the combat log and
+-- Reborn 0.8.11 write "Soul Fire": one source, under Reborn's spelling.
+local SPELLINGS = { ["Soulfire"] = "Soul Fire" }
 
 local function English(name)
 	name = SurvivorUI_English and SurvivorUI_English(name) or name
@@ -1167,9 +1167,12 @@ end
 
 -- A spell's rank, from the game's list (AZS_SPELLS names it by key: "holy_wrath"
 -- for "Holy Wrath"): 12 in the meter, or XII (SurvivorUI_RankText).
+-- Reborn 0.8.11 names five spells as the combat log does; their keys keep the old names.
 local SPELL_KEYS = {
 	["shadow word: pain"] = "sw_pain", ["power word: shield"] = "pw_shield",
 	["demoralizing shout"] = "demo_shout", ["hunter's mark"] = "hunters_mark", ["rockbiter weapon"] = "rockbiter",
+	["judgement of light"] = "judgement", ["freezing trap"] = "frost_trap", ["deterrence"] = "aspect_of_the_turtle",
+	["swipe (bear)"] = "swipe", ["mangle (bear)"] = "mangle",
 }
 
 -- A source's icon. A spell of the build: its action button's (the game puts
@@ -1201,7 +1204,7 @@ local function SpellIndex(name)
 			return index, index == count
 		end
 	end
-	-- By the letters alone: a button's tooltip calls soul_fire "Soulfire".
+	-- By the letters alone: the original game's tooltip calls soul_fire "Soulfire".
 	local letters = string.gsub(lower, "[^%a]", "")
 	for index = 1, count do
 		local entry = AZS_SPELLS[index]

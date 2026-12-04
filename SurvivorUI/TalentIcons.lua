@@ -854,4 +854,11 @@ SurvivorUI_SPELL_ICONS = {
 	["Whirlwind"] = "Ability_Whirlwind",
 	["Wild Growth"] = "Ability_Druid_Flourish",
 	["Wrath"] = "Spell_Nature_AbolishMagic",
+	-- Reborn 0.8.11 names (AZS_GEN.spells).
+	["Judgement of Light"] = "Spell_Holy_RighteousFury",
+	["Freezing Trap"] = "Spell_Frost_ChainsOfIce",
+	["Deterrence"] = "Ability_Whirlwind",
+	["Soul Fire"] = "Spell_Fire_Fireball02",
+	["Swipe (Bear)"] = "INV_Misc_MonsterClaw_03",
+	["Mangle (Bear)"] = "Ability_Druid_Mangle2",
 }

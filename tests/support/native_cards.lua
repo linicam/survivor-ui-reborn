@@ -3,14 +3,15 @@
 -- sizes, anchors, font sizes, colors and text that SurvivorUI's Classic skin
 -- reads, plus the native Fit, fill and Shift comparison behaviour it hooks.
 -- The geometry was recorded from the 0.8.3 interface file and is unchanged in
--- 0.8.8; tests/test_card_layout.lua checks it when AZS_NATIVE_ROOT points at a
+-- 0.8.11; tests/test_card_layout.lua checks it when AZS_NATIVE_ROOT points at a
 -- local copy of that addon. The fill follows 0.8.8: it marks each offered
 -- card's Fit pending, and the fade-in (FadeCardText) shows the card's text
 -- regions and then runs that Fit. A spell description that arrives later is
 -- written only when it differs and refits on the next fade step. No native
 -- code or art is included: textures are named placeholders, fonts are the
 -- frame stand-in's, and the input, focus, staggered animation and tray
--- behaviour are not simulated.
+-- behaviour are not simulated. The 0.8.11 focus light is built (hidden) but
+-- not animated; tests/card_scene.lua lights the focused card.
 -- Requires tests/support/frames.lua to be installed first.
 
 local Native = {
@@ -22,6 +23,7 @@ local Native = {
 	-- Font sizes of the number, rarity, sub, detail, bonus label, note and Banish text.
 	FONTS = { number = 13, rarity = 11, sub = 13, detail = 13, label = 15, note = 12, banish = 15 },
 	MAX_CARDS = 4,
+	AURA_ROOM = 28, SPARKS = 10,
 }
 
 local OFFWHITE, GRAY, TITLE = { 196 / 255, 196 / 255, 196 / 255 }, { 128 / 255, 128 / 255, 128 / 255 }, { 1, 234 / 255, 137 / 255 }
@@ -102,6 +104,22 @@ return function(Frames, locale)
 		b.glow = b:CreateTexture(nil, "BORDER")
 		b.glow:SetAllPoints(b)
 		b.glow:Hide()
+		-- 0.8.11 focus light: the frame band's glow round the card and its sparks, eased in with the rim.
+		b.aura = b:CreateTexture(nil, "BORDER")
+		b.aura:SetTexture("Interface\\AddOns\\AzerothSurvivors\\Media\\card-rim-light")
+		b.aura:SetPoint("TOPLEFT", b, "TOPLEFT", -Native.AURA_ROOM, Native.AURA_ROOM)
+		b.aura:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", Native.AURA_ROOM, -Native.AURA_ROOM)
+		b.aura:SetBlendMode("ADD")
+		b.aura.dumpName = "focus light"
+		b.aura:Hide()
+		b.sparks = {}
+		for n = 1, Native.SPARKS do
+			local spark = b:CreateTexture(nil, "BORDER")
+			spark:SetTexture("Interface\\AddOns\\AzerothSurvivors\\Media\\card-spark")
+			spark:SetBlendMode("ADD")
+			spark:Hide()
+			b.sparks[n] = spark
+		end
 		b.crystalGlow = b:CreateTexture(nil, "BORDER")
 		b.crystalGlow:SetWidth(100)
 		b.crystalGlow:SetHeight(104)

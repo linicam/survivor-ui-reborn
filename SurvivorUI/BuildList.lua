@@ -72,15 +72,17 @@ local function Slot(index, count)
 	return index == count and RACIAL_SLOT or index
 end
 
--- "holy_wrath" as the meter and the cards name it: "Holy Wrath". The game
--- spells soul_fire "Soulfire" (its 0.110), as the meter does (Meter.lua).
--- The 12 keys whose names the key alone cannot spell (hyphens, apostrophes,
--- commas, class prefixes, or dropped words), as the official data has them
--- (azreborn.com/data/v1/spells.json, 2026-11-25).
+-- "holy_wrath" as the meter and the cards name it: "Holy Wrath". The keys
+-- whose names the key alone cannot spell (hyphens, apostrophes, commas, class
+-- prefixes, or dropped words), as the official data has them
+-- (azreborn.com/data/v1/spells.json, 2026-11-25), with the Reborn 0.8.11
+-- renames (AZS_GEN.spells).
 local NAMES = {
 	sw_pain = "Shadow Word: Pain", pw_shield = "Power Word: Shield",
 	demo_shout = "Demoralizing Shout", hunters_mark = "Hunter's Mark",
-	soul_fire = "Soulfire", rockbiter = "Rockbiter Weapon",
+	soul_fire = "Soul Fire", rockbiter = "Rockbiter Weapon",
+	judgement = "Judgement of Light", frost_trap = "Freezing Trap",
+	aspect_of_the_turtle = "Deterrence", swipe = "Swipe (Bear)", mangle = "Mangle (Bear)",
 	avengers_shield = "Avenger's Shield", multi_shot = "Multi-Shot",
 	dk_death_coil = "Death Coil", anti_magic_shell = "Anti-Magic Shell",
 	dragons_breath = "Dragon's Breath",

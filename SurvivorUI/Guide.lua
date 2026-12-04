@@ -135,7 +135,7 @@ local GROUND = {
 	{ "Hurricane", "Spell_Nature_Cyclone", "DRUID", "Druid spell", GROUP, 28, 10, "1", "11", 9, "Slows them by 40% for 1.5 sec." },
 	{ "Volley", "Ability_Marksmanship", "HUNTER", "Hunter spell", GROUP, 28, 8, "1", "8.4", 8 },
 	{ "Immolation Trap", "Spell_Fire_FlameShock", "HUNTER", "Hunter spell", FEET, 7, 7, "1.9", "11", 9 },
-	{ "Frost Trap", "Spell_Frost_FreezingBreath", "HUNTER", "Hunter spell", FEET, 10, 10, "2.1", "8.4", 10, "Roots them for 1.5 sec; bosses for a quarter as long." },
+	{ "Freezing Trap", "Spell_Frost_FreezingBreath", "HUNTER", "Hunter spell", FEET, 10, 10, "2.1", "8.4", 10, "Roots them for 1.5 sec; bosses for a quarter as long." },
 }
 -- What touches the cap.
 local CAP_TALENTS = {

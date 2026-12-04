@@ -575,3 +575,24 @@ do
 	assert(SurvivorUI_Abbrev(9.87e18) == "9.87Qi" and SurvivorUI_Abbrev(999960) == "1M")
 	print("Run History totals above a trillion stay abbreviated")
 end
+
+-- Reborn 0.8.11 renames five spells and respells Soul Fire; the build list names them as the game
+-- does, and the meter and run panel find each one's key from that name.
+do
+	local chunk = ReadSection("local NAMES = {", "-- For the hourglass")
+	local SpellName = (loadstring or load)(chunk .. "\nreturn SpellName")()
+	local renamed = { judgement = "Judgement of Light", frost_trap = "Freezing Trap", aspect_of_the_turtle = "Deterrence",
+		soul_fire = "Soul Fire", swipe = "Swipe (Bear)", mangle = "Mangle (Bear)" }
+	for _, path in ipairs({ "SurvivorUI/Meter.lua", "SurvivorUI/RunPanel.lua" }) do
+		local file = assert(io.open(path, "rb"))
+		local keys = (loadstring or load)("return " .. assert(file:read("*a"):match("local SPELL_KEYS = (%b{})")))()
+		file:close()
+		for key, name in pairs(renamed) do
+			assert(SpellName(key) == name, key .. " is " .. SpellName(key))
+			local lower = string.lower(name)
+			local found = keys[lower] or string.gsub(string.gsub(lower, "[^%a ]", ""), " ", "_")
+			assert(found == key, path .. " finds " .. found .. " for " .. name)
+		end
+	end
+	print("Reborn 0.8.11 spell names map to their keys")
+end

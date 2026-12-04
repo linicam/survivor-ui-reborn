@@ -1458,6 +1458,12 @@ SurvivorUI_WORDS.zh = {
 	["Lawbringer"] = "秩序之源",
 	["Judgement"] = "审判",
 	["Redemption"] = "救赎",
+	-- Spells as Reborn 0.8.11 names them (its Content locale).
+	["Judgement of Light"] = "圣光审判",
+	["Freezing Trap"] = "冰冻陷阱",
+	["Deterrence"] = "威慑",
+	["Swipe (Bear)"] = "横扫（熊）",
+	["Mangle (Bear)"] = "裂伤（熊）",
 	["Hammer of Wrath comes back, striking again for {v}%."] = "愤怒之锤会飞回，再次造成{v}%的伤害。",
 	["Consecration moves with you and deals {v}% more damage."] = "奉献随你移动，伤害提高{v}%。",
 	["A Holy Shock kill fires another Holy Shock, once every {v} sec."] = "神圣震击击杀敌人时会再发射一次神圣震击，每{v}秒最多一次。",
