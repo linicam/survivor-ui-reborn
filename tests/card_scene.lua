@@ -79,6 +79,11 @@ return function(options)
 		forecasts, hints, luck = spec.forecasts or {}, spec.hints or {}, spec.luck or {}
 		native.Fill(spec.hand)
 		if spec.shift then native.ShowCompare(true) end
+		-- The native hand focuses its first card and then the one under the mouse, easing the rim to full.
+		for slot, button in ipairs(native.buttons) do
+			button.rimFocus = slot == (spec.hover or 1) and 1 or 0
+			button.rim[1]:SetAlpha(0.85 + 0.15 * button.rimFocus)
+		end
 		if spec.hover then
 			local button = native.buttons[spec.hover]
 			mouse = button

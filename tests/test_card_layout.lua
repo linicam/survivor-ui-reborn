@@ -44,12 +44,20 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 				local name = Name(spec, slot)
 				local regions = scene.frames.Dump(button)
 				Check(button:IsShown() and not button.art:IsShown(), name .. ": Classic skin stays on")
-				local texts = {}
+				local texts, rings = {}, 0
 				for _, region in ipairs(regions) do
-					local inside = region.x >= -0.5 and region.y >= -0.5 and region.x + region.w <= W + 0.5 and region.y + region.h <= H + 0.5
-					Check(inside, name .. ": " .. (region.name or Plain(region.text) or region.kind) .. " stays inside the card")
+					if region.border and not region.backdrop then
+						rings = rings + 1
+						Check(region.x == -1 and region.y == -1 and region.w == W + 2 and region.h == H + 2
+							and region.border[1] == 1 and region.border[2] == 1 and region.border[3] == 1 and region.border[4] == 0.9,
+							name .. ": the focus ring is Hover.lua's white outline one pixel outside the card")
+					else
+						local inside = region.x >= -0.5 and region.y >= -0.5 and region.x + region.w <= W + 0.5 and region.y + region.h <= H + 0.5
+						Check(inside, name .. ": " .. (region.name or Plain(region.text) or region.kind) .. " stays inside the card")
+					end
 					if region.kind == "FontString" then table.insert(texts, region) end
 				end
+				Check(rings == (slot == (spec.hover or 1) and 1 or 0), name .. ": only the focused card wears the focus ring")
 				for i = 1, #texts do
 					for j = i + 1, #texts do
 						Check(not Overlap(texts[i], texts[j]), name .. ": '" .. Plain(texts[i].text) .. "' overlaps '" .. Plain(texts[j].text) .. "'")
@@ -303,6 +311,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("jewelry-upgrades", false)
 		Check(scene.native.buttons[1].art:IsShown() and scene.native.buttons[1].icon:GetWidth() == scene.native.ICON_SIZE,
 			locale .. ": native style restores the native card")
+		local ringless = true
+		for _, region in ipairs(scene.frames.Dump(scene.native.buttons[1])) do
+			if region.border and not region.backdrop then ringless = false end
+		end
+		Check(ringless, locale .. ": native style drops the focus ring")
 	end
 end
 

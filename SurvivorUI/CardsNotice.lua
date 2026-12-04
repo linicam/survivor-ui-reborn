@@ -286,7 +286,14 @@ local function MakeClassicSkin(button)
 	for _, group in ipairs({ button.rim, button.rimGlow }) do
 		for _, piece in ipairs(group) do table.insert(chrome, piece) end
 	end
-	local skin = { panel = panel, contents = contents, chrome = chrome, rows = {}, Text = Text,
+	-- Hover.lua's outline, so the card the keys focus looks like the one under the mouse.
+	local focusRing = CreateFrame("Frame", nil, button)
+	focusRing:SetPoint("TOPLEFT", button, "TOPLEFT", -1, 1)
+	focusRing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
+	focusRing:SetBackdrop({ edgeFile = FLAT_CARD, edgeSize = 1 })
+	focusRing:SetBackdropBorderColor(1, 1, 1, 0.9)
+	focusRing:SetAlpha(0)
+	local skin = { panel = panel, contents = contents, focusRing = focusRing, chrome = chrome, rows = {}, Text = Text,
 		headerRule = Rule(), notes = {},
 		rarity = Text(), note = Text(), rank = Text(),
 		caption = Text(), effects = Text(), detail = Text(), hint = Text(), losses = Text(), measure = Text() }
@@ -297,6 +304,7 @@ local function MakeClassicSkin(button)
 			local c = skin.color
 			if skin.original and c then
 				skin.panel:SetBackdropBorderColor(c[1], c[2], c[3], 0.50 + 0.50 * (button.rimFocus or 0))
+				focusRing:SetAlpha(button.rimFocus or 0)
 			end
 		end)
 	end
@@ -376,6 +384,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		skin.forecast, skin.fullTotals, skin.original = nil, nil, nil
 		skin.equipped, skin.comparing = nil, nil
 		skin.panel:Hide()
+		skin.focusRing:Hide()
 		skin.contents:Hide()
 		return true
 	end
@@ -781,6 +790,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	skin.panel:SetBackdropColor(0.042 + r * 0.048, 0.040 + g * 0.048, 0.047 + b * 0.048, 1)
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
 	skin.headerRule:SetVertexColor(r, g, b, 0.26)
+	skin.focusRing:SetAlpha(button.rimFocus or 0)
+	skin.focusRing:Show()
 	skin.panel:Show()
 	skin.contents:Show()
 	if changed then
