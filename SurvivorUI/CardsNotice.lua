@@ -537,13 +537,35 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local function Line(label, value)
 		return { label = label, value = value }
 	end
-	local cooldownGain = false
-	for index, spec in ipairs(rows or {}) do
-		cooldownGain = cooldownGain or spec.code == "c" and spec.gain ~= nil
-		if spec.gain then
-			notes[index] = notes[index] or {}
-			table.insert(notes[index], Line(SurvivorUI_T("Skill damage gain"), ForecastValue(spec)))
+	-- The card's results read last: one skill damage gain for all its lines (a damage line's
+	-- hits and a cooldown or attack interval line's casts multiply), then the buff's coverage.
+	local tail, gainFactor = {}, nil
+	for _, spec in ipairs(rows or {}) do
+		if spec.gain then gainFactor = (gainFactor or 1) * (1 + spec.gain / 100) end
+	end
+	-- A cooldown or duration line's final value is the skill's effective seconds from the
+	-- native descriptions, not its percent total; with no seconds known it shows none.
+	local absorbed = {}
+	if spell and card then
+		local timed = {}
+		for _, extra in ipairs(forecast and { forecast, unpack(forecast.extras or {}) } or {}) do
+			if (extra.unit == "cooldown" or extra.unit == "duration") and extra.after then timed[extra.unit] = extra end
 		end
+		for _, spec in ipairs(rows or {}) do
+			local extra = spec.code == "c" and card.key ~= "demonic_knowledge" and timed.cooldown
+				or spec.code == "u" and timed.duration
+			if extra then
+				absorbed[extra] = true
+				spec.total = SurvivorUI_TF("Skill total {1}", extra.before and extra.before ~= extra.after
+					and SurvivorUI_TF("{1} → {2} s", Number(extra.before), Number(extra.after))
+					or SurvivorUI_TF("{1} s", Number(extra.after)))
+				spec.unit = nil
+			elseif spec.code == "u" or spec.code == "c" and card.key ~= "demonic_knowledge" then
+				spec.total = nil
+			end
+		end
+	end
+	for index, spec in ipairs(rows or {}) do
 		if spec.capNote then
 			notes[index] = notes[index] or {}
 			table.insert(notes[index], { text = spec.capNote, color = WARN })
@@ -599,7 +621,9 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		for _, extra in ipairs(results) do
 			local value
 			-- An acquisition has only the offered value; an unchanged one reads once.
-			if (extra.unit == "cooldown" or extra.unit == "duration") and extra.after then
+			if absorbed[extra] then
+				value = nil
+			elseif (extra.unit == "cooldown" or extra.unit == "duration") and extra.after then
 				value = extra.before and extra.before ~= extra.after
 					and SurvivorUI_TF("{1} → {2} s", Number(extra.before), "|cff85e8a8"..Number(extra.after).."|r")
 					or SurvivorUI_TF("{1} s", Number(extra.after))
@@ -620,12 +644,15 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			-- A character-wide reduction stops at each spell's own floor: the rate of the spells above it.
 			local labelKey = extra.unit == "frequency" and forecast.stat == "cdr" and "Cast rate of spells above their floor"
 				or extraLabels[extra.unit]
-			-- A cooldown row's skill damage gain already counts its casts, from exact totals.
-			if extra.unit == "frequency" and not forecast.stat and cooldownGain then labelKey = nil end
+			-- A skill's cast rate is left to its damage gain and coverage.
+			if extra.unit == "frequency" and not forecast.stat then labelKey = nil end
 			if extra.unit == "interval_reduction" and extra.rate then
-				labelKey, value = "Skill damage gain", ForecastValue({ gain = extra.rate })
+				gainFactor = (gainFactor or 1) * (1 + extra.rate / 100)
+				labelKey = nil
 			end
-			if value and labelKey then
+			if value and labelKey and extra.unit == "coverage" then
+				table.insert(tail, Line(SurvivorUI_T(labelKey), value))
+			elseif value and labelKey then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
 			end
 		end
@@ -742,7 +769,6 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		RenderNotes(notes.loss)
 		bodyY = bodyY + gap
 	end
-	for index = noteCount + 1, table.getn(skin.notes) do skin.notes[index]:Hide() end
 	-- The optional card value hint (RebornAnalysis.CardText) rides on the native detail text.
 	local hint = replaces and detailText and string.match(detailText, "|cff92dce5(.-)|r%s*$")
 	On(skin.hint, hint)
@@ -773,6 +799,14 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		Place(detailRegion, "TOPLEFT", MARGIN, bodyY, inner)
 		bodyY = bodyY + Height(detailRegion) + gap
 	end
+	if gainFactor then
+		table.insert(tail, 1, Line(SurvivorUI_T("Skill damage gain"), ForecastValue({ gain = 100 * (gainFactor - 1) })))
+	end
+	if tail[1] then
+		RenderNotes(tail)
+		bodyY = bodyY + gap
+	end
+	for index = noteCount + 1, table.getn(skin.notes) do skin.notes[index]:Hide() end
 	local used = bodyY - gap
 	if used > available then
 		if not compact then return ClassicLayout(button, true, hand, card, forecast, nativeBody, true, bare) end

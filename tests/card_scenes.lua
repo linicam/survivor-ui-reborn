@@ -21,7 +21,7 @@ return function(locale)
 				lines = "d25:227:252c10:13:22t1:2:3", icon = "Spell_Shadow_ImprovedVampiricEmbrace" },
 		} },
 		forecasts = {
-			{ unit = "projectile", before = 608, after = 719 },
+			{ unit = "projectile", before = 608, after = 719, extras = { { unit = "cooldown", code = "c", before = 1.4, after = 1.1 } } },
 			{ unit = "channel", before = 3078, after = 3554 },
 			{ unit = "demon", code = "d", before = 227, after = 252, extras = { { unit = "interval_reduction", code = "c",
 				before = 13, after = 22, gain = 7, rate = 8.75, cap = { state = "overflow", value = 20, scope = "skill", effectiveBefore = 13,

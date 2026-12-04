@@ -235,7 +235,7 @@ Rules:
 
 Deliberately not implemented: DPS; cooldowns computed from base values; Demonic Empowerment coverage; any demon frequency; echo or haste forecasts; damage-over-time tick timing; summon forecasts; time to level; per-spell floor checks for character cooldown reduction.
 
-The Classic card presentation (`CardsNotice.lua`) shows each result under the change it names (`code` or `label`), a verified zero as 0% with its cap line, cooldown and coverage acquisitions as the offered value only, cast rates as whole percents, and leaves skill-scope caps to the card's own cap line.
+The Classic card presentation (`CardsNotice.lua`) shows each result under the change it names (`code` or `label`), a verified zero as 0% with its cap line, and leaves skill-scope caps to the card's own cap line. On a skill card, a cooldown or duration line's final value is its effective seconds (an acquisition shows the offered value only), and a line with no known seconds shows no total. The card ends with one skill damage gain, the product of its lines' gains, and then the buff's coverage. A skill's cast rate is not shown. Cooldown jewelry still shows the cast rate of spells above their floor, as a whole percent.
 
 ## Metrics
 

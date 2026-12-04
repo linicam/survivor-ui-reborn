@@ -90,7 +90,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local card = scene.frames.Dump(scene.native.buttons[1])
 		local primary = Find(card, zh and "伤害 +34%" or "Damage +34%")
 		local cooldownRow = Find(card, zh and "冷却时间 −23%" or "Cooldown −23%")
-		local total = Find(card, zh and "最终效果 10% → 31%" or "Skill total 10% → 31%")
+		local total = Find(card, zh and "最终效果 1.4 → 1.1 秒" or "Skill total 1.4 → 1.1 s")
 		local rarity = Find(card, zh and "史诗" or "EPIC")
 		local title = Find(card, zh and "灼热之痛" or "Searing Pain")
 		local epic = scene.native.RARITY_RGB[3]
@@ -102,21 +102,20 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			Check(cooldownRow.y > primary.y and total.y > cooldownRow.y and Close(total.x, cooldownRow.x), "total stacks below its modifier")
 		end
 		local gain = Find(card, zh and "技能伤害提升" or "Skill damage gain")
-		Check(gain and Find(card, "+18.28%") and not Find(card, "86% → 120%") and not Find(card, "719"),
-			locale .. ": Reborn 0.8.9 adds skill lines, so a damage card shows the damage it adds, 220 / 186, without the total")
-		local faster = Find(card, "+30.43%")
-		Check(faster and not Find(card, zh and "预计总伤害提升" or "Est. total damage gain"),
-			locale .. ": a cooldown line's skill gain is its casts, 0.9 / 0.69, and the card has no combined total")
-		if gain and faster and primary then
-			Check(gain.y > primary.y and gain.y < cooldownRow.y and faster.y > total.y,
-				locale .. ": each gain reads under its own line")
+		Check(gain and Find(card, "+54.28%") and not Find(card, "+18.28%") and not Find(card, "+30.43%")
+			and not Find(card, "86% → 120%") and not Find(card, "719") and not Find(card, "10% → 31%"),
+			locale .. ": one skill damage gain for the card, its hits 220 / 186 times its casts 0.9 / 0.69, and the cooldown in seconds")
+		Check(not Find(card, zh and "有效冷却" or "Effective cooldown"), locale .. ": the effective cooldown is the cooldown line's final value")
+		if gain and total then
+			Check(gain.y > total.y, locale .. ": the skill damage gain reads last")
 		end
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
 		Check(Find(knowledge, zh and "最终效果 13% → 22%" or "Skill total 13% → 22%"), locale .. ": the raw native preview total is the skill's final value")
-		Check(Find(knowledge, zh and "恶魔伤害 +25%" or "Demon damage +25%") and not Find(knowledge, "227% → 252%")
-			and Find(knowledge, "+7.65%"), locale .. ": a demon damage card shows the damage it adds, not its total")
-		Check(Find(knowledge, "+8.75%"), locale .. " +" .. bump .. ": the demons attack 87 / 80 as often")
+		Check(Find(knowledge, zh and "恶魔伤害 +25%" or "Demon damage +25%") and not Find(knowledge, "227% → 252%"),
+			locale .. ": a demon damage card shows the damage it adds, not its total")
+		Check(Find(knowledge, "+17.06%") and not Find(knowledge, "+7.65%") and not Find(knowledge, "+8.75%"),
+			locale .. " +" .. bump .. ": the demons hit 352 / 327 as hard and attack 87 / 80 as often, one gain")
 		Check(not Find(knowledge, "+69.23%"), locale .. ": the interval total is not a damage gain")
 		local capLines = 0
 		for _, region in ipairs(knowledge) do
@@ -272,12 +271,15 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("scheduling")
 		local meta = scene.frames.Dump(scene.native.buttons[1])
 		local cdRow = Find(meta, zh and "冷却时间 −13%" or "Cooldown −13%")
-		local effective = Find(meta, zh and "有效冷却" or "Effective cooldown")
-		Check(cdRow and effective and effective.y > cdRow.y and Find(meta, zh and "24.9 → 21.6 秒" or "24.9 → 21.6 s"),
-			locale .. ": the effective cooldown sits under the cooldown change")
-		Check(Find(meta, zh and "连续战斗覆盖率" or "Coverage in continuous play") and Find(meta, "48.2% → 55.6%"), locale .. ": coverage under the cooldown change")
-		Check(Find(meta, zh and "理论施放频率" or "Theoretical cast rate") and Find(meta, "+15%") and not Find(meta, "15.28"),
-			locale .. ": theoretical cast rate in whole percents")
+		local effective = Find(meta, zh and "最终效果 24.9 → 21.6 秒" or "Skill total 24.9 → 21.6 s")
+		Check(cdRow and effective and effective.y > cdRow.y and not Find(meta, zh and "有效冷却" or "Effective cooldown")
+			and not Find(meta, "10% → 22%"), locale .. ": the cooldown line's final value is the effective cooldown in seconds")
+		local coverage = Find(meta, zh and "连续战斗覆盖率" or "Coverage in continuous play")
+		local metaGain = Find(meta, zh and "技能伤害提升" or "Skill damage gain")
+		Check(coverage and Find(meta, "48.2% → 55.6%") and metaGain and Find(meta, "+21.25%")
+			and coverage.y > metaGain.y and metaGain.y > effective.y, locale .. ": the skill damage gain, then coverage, read last")
+		Check(not Find(meta, zh and "理论施放频率" or "Theoretical cast rate") and not Find(meta, "+15%"),
+			locale .. ": no theoretical cast rate beside coverage")
 		scene.native.buttons[1].scripts.OnEnter(scene.native.buttons[1])
 		Check(not GameTooltip:IsShown() or not Find(scene.frames.Dump(GameTooltip), "24.9"), locale .. ": no unlabelled value in the hover")
 		local damageRow = Find(meta, zh and "伤害 +34%" or "Damage +34%")
