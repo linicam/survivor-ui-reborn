@@ -42,6 +42,8 @@ local PAPER, MUTED, LOSS = { 0.92, 0.90, 0.87 }, { 0.68, 0.66, 0.64 }, { 0.96, 0
 local MARGIN, ICON, TEXT_X = 14, 38, 62
 -- Banish's native frame is 52 tall with transparent padding; this keeps its border inside the card.
 local BANISH_BOTTOM, BANISH_FOOTER = 12, 70
+-- The focused card's border outside its own: two solid pixels, then a halo fading over three.
+local FOCUS_EDGES = { 1, 1, 0.45, 0.22, 0.08 }
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 -- Skill damage forecasts (projectile, hit, channel, demon) have no label and stay off the card:
 -- a rank's damage gain comes from the native totals instead (see ModifierRows).
@@ -286,13 +288,20 @@ local function MakeClassicSkin(button)
 	for _, group in ipairs({ button.rim, button.rimGlow }) do
 		for _, piece in ipairs(group) do table.insert(chrome, piece) end
 	end
-	-- The focus in the card's rarity colour, one pixel outside its border, by mouse or by key alike:
+	-- The focus in the card's rarity colour, outside its border, by mouse or by key alike:
 	-- the skin takes the place of Hover.lua's white outline and of the native focus light (0.8.11).
 	local focusRing = CreateFrame("Frame", nil, button)
-	focusRing:SetPoint("TOPLEFT", button, "TOPLEFT", -1, 1)
-	focusRing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
-	focusRing:SetBackdrop({ edgeFile = FLAT_CARD, edgeSize = 1 })
+	focusRing:SetAllPoints(button)
 	focusRing:SetAlpha(0)
+	focusRing.edges = {}
+	for offset, strength in ipairs(FOCUS_EDGES) do
+		local edge = CreateFrame("Frame", nil, focusRing)
+		edge:SetPoint("TOPLEFT", button, "TOPLEFT", -offset, offset)
+		edge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", offset, -offset)
+		edge:SetBackdrop({ edgeFile = FLAT_CARD, edgeSize = 1 })
+		edge.strength = strength
+		focusRing.edges[offset] = edge
+	end
 	local skin = { panel = panel, contents = contents, focusRing = focusRing, chrome = chrome, rows = {}, Text = Text,
 		headerRule = Rule(), notes = {},
 		rarity = Text(), note = Text(), rank = Text(),
@@ -832,7 +841,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	skin.panel:SetBackdropColor(0.042 + r * 0.048, 0.040 + g * 0.048, 0.047 + b * 0.048, 1)
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
 	skin.headerRule:SetVertexColor(r, g, b, 0.26)
-	skin.focusRing:SetBackdropBorderColor(r, g, b, 1)
+	for _, edge in ipairs(skin.focusRing.edges) do edge:SetBackdropBorderColor(r, g, b, edge.strength) end
 	skin.focusRing:SetAlpha(button.rimFocus or 0)
 	skin.focusRing:Show()
 	button.noHoverOutline = true
@@ -938,6 +947,11 @@ local function HookCardCapHints()
 				end
 			end
 			hooksecurefunc(button, "Fit", Decorate)
+			-- The native hand shows a card as its scale-in starts but fits it only once it settles,
+			-- so its frame art, rim and crystal (or the last hand's Classic colours) showed until then.
+			hooksecurefunc(button, "Show", function()
+				if button.hasOffer and SurvivorUI_ClassicCardsOn() then Decorate() end
+			end)
 			refreshAnalysis[slot] = function()
 				if paintedHand and paintedHand == AZS_CARDS and AZSCardsFrame:IsShown() and button:IsShown() then
 					Decorate()

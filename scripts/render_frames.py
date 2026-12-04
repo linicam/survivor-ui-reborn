@@ -160,7 +160,8 @@ def draw_region(image, draw, region, x, y, w, h, font_path):
             box = [x + 6 * SCALE, y + 12 * SCALE, x + w - 6 * SCALE - 1, y + h - 12 * SCALE - 1]
         fill = blend(image, box, region["backdrop"]) if region.get("backdrop") else None
         outline = blend(image, box, region["border"]) if region.get("border") else None
-        draw.rectangle(box, fill=fill, outline=outline, width=1 if name != "banish" else 2)
+        # A one-pixel edge is SCALE render pixels wide, so adjacent edges meet as they do in the client.
+        draw.rectangle(box, fill=fill, outline=outline, width=SCALE if name != "banish" else 2)
     elif name != "icon" and "interface\\icons\\" in (region.get("texture") or "").lower():
         # A game icon is not redistributed: a placeholder lettered from its file name
         # ("Spell_Shadow_ShadowBolt" SB), dimmed as its vertex color dims it.

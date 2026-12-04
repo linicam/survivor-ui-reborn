@@ -53,17 +53,20 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 						lights = lights + 1
 					elseif region.border and not region.backdrop then
 						rings = rings + 1
-						Check(region.x == -1 and region.y == -1 and region.w == W + 2 and region.h == H + 2 and panel
-							and region.border[1] == panel.border[1] and region.border[2] == panel.border[2]
-							and region.border[3] == panel.border[3] and region.border[4] == 1,
-							name .. ": the focus ring is the card's rarity colour one pixel outside the card")
+						local offset = -region.x
+						local strength = offset <= 2 and 1 or region.border[4]
+						Check(offset >= 1 and offset <= 5 and region.y == -offset and region.w == W + 2 * offset
+							and region.h == H + 2 * offset and panel and region.border[1] == panel.border[1]
+							and region.border[2] == panel.border[2] and region.border[3] == panel.border[3]
+							and region.border[4] == strength and (offset <= 2 or strength < 0.5),
+							name .. ": the focus border is two solid pixels and a fading halo in the card's rarity colour")
 					else
 						local inside = region.x >= -0.5 and region.y >= -0.5 and region.x + region.w <= W + 0.5 and region.y + region.h <= H + 0.5
 						Check(inside, name .. ": " .. (region.name or Plain(region.text) or region.kind) .. " stays inside the card")
 					end
 					if region.kind == "FontString" then table.insert(texts, region) end
 				end
-				Check(rings == (slot == (spec.hover or 1) and 1 or 0), name .. ": only the focused card wears the focus ring")
+				Check(rings == (slot == (spec.hover or 1) and 5 or 0), name .. ": only the focused card wears the focus border")
 				Check(lights == 0, name .. ": the native focus light is off on a Classic card")
 				Check(button.noHoverOutline, name .. ": Hover.lua leaves the Classic card to its focus ring")
 				for i = 1, #texts do
@@ -318,6 +321,25 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(GameTooltip:IsShown() and GameTooltip.owner == scene.native.buttons[2] and Find(scene.frames.Dump(scene.native.buttons[2]),
 			zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": releasing Shift keeps the offer and its hover")
 
+		-- A card is laid out as the native hand shows it, before the Fit that waits for its scale-in.
+		do
+			local fresh = dofile("tests/card_scene.lua")({ locale = locale })
+			for _, button in ipairs(fresh.native.buttons) do button.Fit = function() end end
+			fresh.Show("spell-upgrades")
+			local first = fresh.native.buttons[1]
+			local epic = fresh.native.RARITY_RGB[3]
+			local panel
+			for _, region in ipairs(fresh.frames.Dump(first)) do
+				if region.backdrop and region.border and region.w == fresh.native.CARD_W then panel = region end
+			end
+			Check(not first.art:IsShown() and not first.rim[1]:IsShown() and not first.crystalGlow:IsShown() and panel
+				and Close(panel.border[1], epic[1]) and Close(panel.border[3], epic[3]),
+				locale .. ": the first hand shows no native card art before its fit")
+			local plain = dofile("tests/card_scene.lua")({ locale = locale })
+			for _, button in ipairs(plain.native.buttons) do button.Fit = function() end end
+			plain.Show("spell-upgrades", false)
+			Check(plain.native.buttons[1].art:IsShown(), locale .. ": native style is not laid out early")
+		end
 		scene.Show("jewelry-upgrades")
 		scene.native.buttons[1].aura:Show()
 		scene.native.buttons[1].sparks[1]:Show()
