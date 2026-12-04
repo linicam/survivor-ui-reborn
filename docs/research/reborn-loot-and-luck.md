@@ -33,11 +33,15 @@ Reborn 0.8.8 is release serial 1796315237, compared with 0.8.5 (serial 179604513
 
 ### Reborn 0.8.9
 
-Reborn 0.8.9 is release serial 1796335842, compared with 0.8.8. `cards.toml` and the drop chances are unchanged, so the Luck odds above still hold. [0.8.9 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/76148bfff1af55bc6ce6ce11d9581897e2778708/research/PR-011-089)
+Reborn 0.8.9 is release serial 1796335842, compared with 0.8.8. `cards.toml` and the drop chances are unchanged, so the Luck odds above still hold. [0.8.9 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/950329cc077a69403ab2a996db65ed0329b88323/research/PR-011-089)
 
 - **Difficulty.** Health and damage factors are unchanged. `enemy_damage_reduction = [0, 2, 4, 6, 8, 10]` and `boss_damage_reduction = [0, 6, 11, 16, 21, 28]` cut the damage ordinary enemies and bosses take from Normal to Heroic V, so their effective health factor is `health / (1 − reduction)`: 4.44 and 5.56 at Heroic V. The gear planner's demand uses these factors.
 - **Heroic V drop floor.** `tier_minimum` (from tier 5) gives each item at least Uncommon from elites and Rare from bosses; the final boss's two items are at least Epic and Rare.
 - **Item strength.** `units = 1.0 + ilvl × 0.0025`, plus 0.014 per level above 270 (0.0075 for health and armor). Affix `per_unit` rises for area (1.6), cooldown (1.0), critical chance (0.7) and critical damage (2.6), and gear critical chance is capped at 50. SurvivorUI reads observed item values, not these constants.
+
+### Reborn 0.8.10
+
+Reborn 0.8.10 (serial 1796346358) changes only the drop floors and the sell and salvage returns among the loot rules. `tier_minimum` now gives elites and bosses at least Rare from Heroic III, bosses Epic from Heroic V, the final boss Epic, and rifts Epic from Heroic V; `sell_and_salvage_percent = 110` matches the notes' +10% gold and dust. `cards.toml` and the drop chances are unchanged. [0.8.10 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/950329cc077a69403ab2a996db65ed0329b88323/research/PR-011-0810)
 
 ## Luck and offer rarity
 
