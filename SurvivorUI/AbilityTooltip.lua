@@ -44,15 +44,15 @@ local SCHOOL_COLORS = {
 }
 local SCHOOL_OF = {}
 for school, names in pairs({
-	Holy = { "Consecration", "Exorcism", "Hammer of Wrath", "Holy Shock", "Holy Wrath", "Judgement",
+	Holy = { "Consecration", "Exorcism", "Hammer of Wrath", "Holy Shock", "Holy Wrath", "Judgement", "Judgement of Light",
 		"Hammer of Justice", "Holy Light", "Divine Shield", "Holy Shield", "Redemption", "Smite", "Holy Nova",
 		"Power Word: Shield", "Renew", "Holy Fire", "Lightwell" },
 	Shadow = { "Shadow Word: Pain", "Mind Blast", "Mind Flay", "Psychic Scream", "Devouring Plague", "Shadow Bolt",
 		"Corruption", "Curse of Agony", "Death Coil", "Drain Life", "Fear", "Shadowmeld" },
 	Fire = { "Flame Shock", "Magma Totem", "Searing Totem", "Fire Nova", "Fireball", "Flamestrike",
-		"Fire Blast", "Blast Wave", "Pyroblast", "Immolate", "Rain of Fire", "Hellfire", "Searing Pain", "Soulfire",
+		"Fire Blast", "Blast Wave", "Pyroblast", "Immolate", "Rain of Fire", "Hellfire", "Searing Pain", "Soulfire", "Soul Fire",
 		"Explosive Trap", "Immolation Trap" },
-	Frost = { "Frost Shock", "Frostbolt", "Frost Nova", "Blizzard", "Cone of Cold", "Ice Barrier", "Frost Trap" },
+	Frost = { "Frost Shock", "Frostbolt", "Frost Nova", "Blizzard", "Cone of Cold", "Ice Barrier", "Frost Trap", "Freezing Trap" },
 	Arcane = { "Arcane Missiles", "Arcane Explosion", "Polymorph", "Arcane Shot", "Moonfire", "Starfire",
 		"Hunter's Mark", "Volley" },
 	Nature = { "Lightning Bolt", "Chain Lightning", "Earth Shock", "Lightning Shield", "Healing Wave", "Stormstrike", "Rockbiter Weapon", "Wrath",

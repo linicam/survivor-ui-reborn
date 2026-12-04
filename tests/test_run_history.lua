@@ -89,7 +89,7 @@ local function NoOp() end
 local function Color() return 1, 1, 1 end
 local function FontString()
 	local font = { value = "", size = 9, face = "UnitTest", flags = "OUTLINE", ClearAllPoints = NoOp,
-		SetPoint = NoOp, SetTextColor = NoOp }
+		SetPoint = NoOp, SetTextColor = NoOp, Show = NoOp, Hide = NoOp }
 	function font:SetText(value) self.value = value end
 	function font:GetText() return self.value end
 	function font:SetFont(face, size, flags) self.face, self.size, self.flags = face, size, flags end
@@ -113,6 +113,7 @@ function ui.GearLine(index)
 	if not rows[index] then
 		rows[index] = {
 			label = FontString(), tags = FontString(), icon = { SetTexture = NoOp, Show = NoOp, Hide = NoOp },
+			CreateFontString = FontString,
 			Show = function(row) row.shown = true end,
 			Hide = function(row) row.shown = false end,
 		}
@@ -491,11 +492,107 @@ do
 	Phase("victory")
 	Tick()
 	assert(First().gear[1].name == "Co-op final")
+
+	-- Reborn 0.8.6+: a finale wipe sends AZSEND with bosswipe=1, then Restart Boss continues the same run.
+	local function Wipe(seconds)
+		Summary("defeat", seconds)
+		AZS_END.bosswipe, AZS_END.restartboss = 1, 1
+		nativeHandlers.AZSEND()
+	end
+	Reset()
+	Gear("Before the wipe", "Damage +100%")
+	Wipe(900)
+	Phase("dead")
+	Tick()
+	assert(First().result == "dead" and First().rebornWipe and #SurvivorUIDB.runHistory == 1)
+	Phase("playing")
+	Tick()
+	Wipe(960)
+	Tick()
+	assert(First().result == "dead" and First().time == 960 and #SurvivorUIDB.runHistory == 1, "a second wipe replaces the first")
+	Phase("playing")
+	Tick()
+	Gear("Restarted boss", "Damage +150%")
+	Summary("victory", 1020)
+	Phase("victory")
+	Tick()
+	assert(#SurvivorUIDB.runHistory == 1 and First().result == "victory" and not First().rebornWipe,
+		"the restarted boss's victory replaces the wipe")
+	assert(First().time == 1020 and First().gear[1].name == "Restarted boss")
+	Reset()
+	Wipe(900)
+	Phase("dead")
+	Tick()
+	Zone(b, "playing")
+	Tick()
+	assert(SurvivorUIDB.runHistory[1].rebornRunId == a and SurvivorUIDB.runHistory[1].result == "dead",
+		"returning to the menu after a wipe keeps it as the run's death")
 	print("Run History native event order, final freshness, mode and world isolation passed")
 end
+
+-- Reserve room for the count even beside a long localized name and icon.
+AZS_ZONE = { run = "azs:r00000007" }
+AZS_RUN = { ph = "playing" }
+nativeHandlers.AZSZONE()
+nativeHandlers.AZSRUN()
+AZS_GEAR = { { slot = "ring", bonus = "accuria", name = "埃库利亚指环的长名称用于测试换行",
+	icon = "INV_Jewelry_Ring_15", text = "伤害+296.2% · 幸运+75.6%", amount = 296 } }
+nativeHandlers.AZSGEAR()
+SurvivorUI_RebornProgression = {
+	Live = function() return "live" end,
+	JewelryCount = function(_, snapshot)
+		if snapshot == "live" then return 2, true end
+		if snapshot == "historical" then return 1, false end
+	end,
+	EnhancementText = function(count, complete) return tostring(count)..":"..tostring(complete) end,
+}
+drawGear()
+assert(rows[1].enhancements:GetText() == "+2")
+assert(rows[1].label:GetStringWidth() + rows[1].tags:GetStringWidth() <= 160 - 8 - 10 - 18 - rows[1].countSpace)
+local historic = SurvivorUI_GearSnapshot(SurvivorUI_RebornEquipmentObservations(), "historical")
+assert(historic[1].enhancements == 1 and historic[1].enhancementsComplete == false)
+assert(historic[1].effect == "伤害+296.2% · 幸运+75.6%")
+local tipLines = {}
+GameTooltip.AddLine = function(_, value) tipLines[#tipLines + 1] = value end
+SurvivorUI_ShowRunJewelryTooltip(historic[1])
+assert(tipLines[1] == historic[1].effect and tipLines[2] == "1:false")
+SurvivorUI_RebornProgression = nil
 
 AZS_RequestAbilities, GetInventoryItemLink = nil, nil
 assert(not SurvivorUI_RebornActive())
 drawGear()
 assert(not rows[1].shown and SurvivorUI_GearSnapshot()[1].empty)
 print("Original and Reborn jewelry rendering, snapshots and Run History capture passed")
+
+-- Reborn 0.8.6 lets deep Endless totals pass a trillion: the shared abbreviation keeps them short.
+do
+	local file = assert(io.open("SurvivorUI/SurvivorUI.lua", "rb"))
+	local source = file:read("*a")
+	file:close()
+	local chunk = assert(source:match("(local SIZES = %b{}.-\nfunction SurvivorUI_Abbrev.-\nend)"))
+	assert((loadstring or load)(chunk))()
+	assert(SurvivorUI_Abbrev(1.234e12) == "1.23T" and SurvivorUI_Abbrev("1234567890123456") == "1.23Qa")
+	assert(SurvivorUI_Abbrev(9.87e18) == "9.87Qi" and SurvivorUI_Abbrev(999960) == "1M")
+	print("Run History totals above a trillion stay abbreviated")
+end
+
+-- Reborn 0.8.11 renames five spells and respells Soul Fire; the build list names them as the game
+-- does, and the meter and run panel find each one's key from that name.
+do
+	local chunk = ReadSection("local NAMES = {", "-- For the hourglass")
+	local SpellName = (loadstring or load)(chunk .. "\nreturn SpellName")()
+	local renamed = { judgement = "Judgement of Light", frost_trap = "Freezing Trap", aspect_of_the_turtle = "Deterrence",
+		soul_fire = "Soul Fire", swipe = "Swipe (Bear)", mangle = "Mangle (Bear)" }
+	for _, path in ipairs({ "SurvivorUI/Meter.lua", "SurvivorUI/RunPanel.lua" }) do
+		local file = assert(io.open(path, "rb"))
+		local keys = (loadstring or load)("return " .. assert(file:read("*a"):match("local SPELL_KEYS = (%b{})")))()
+		file:close()
+		for key, name in pairs(renamed) do
+			assert(SpellName(key) == name, key .. " is " .. SpellName(key))
+			local lower = string.lower(name)
+			local found = keys[lower] or string.gsub(string.gsub(lower, "[^%a ]", ""), " ", "_")
+			assert(found == key, path .. " finds " .. found .. " for " .. name)
+		end
+	end
+	print("Reborn 0.8.11 spell names map to their keys")
+end

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2056" height="790" viewBox="0 0 1028 395" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, Noto Sans, sans-serif"><title>Classic card design target</title><desc>Illustrative design reference, not a production renderer capture. Each card uses a 238 by 328 unit reference frame. Icons and values are schematic.</desc><rect width="1028" height="395" fill="#101015"/><text x="14" y="17" font-size="13" font-weight="700" fill="#eee9f1">Classic cards · design target</text><text x="1014" y="17" font-size="10" fill="#aaa1b1" text-anchor="end">0.8.3 · 238 × 328</text><g transform="translate(14 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#191321" stroke="#b16af5"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#392a46" stroke="#806194"/>
+<path d="M33 17L37 30L48 34L37 38L33 49L29 38L18 34L29 30Z" fill="#f7a257"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#c084fc">EPIC</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">Searing Pain</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">1</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">Rank 5 → 6</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#c084fc">Damage +34%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">Total 86% → 149%</text>
+<text x="14" y="142" font-size="12"><tspan fill="#c5bacb">Est. per projectile</tspan><tspan fill="#e9e4ec" font-weight="600">  608 → </tspan><tspan fill="#86efac" font-weight="600">815</tspan></text>
+<text x="14" y="172" font-size="19" font-weight="700" fill="#c084fc">Cooldown −23%</text>
+<text x="14" y="188" font-size="11" fill="#c5bacb">Total 10% → 31%</text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">Banish 3</text>
+</g><g transform="translate(268 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#191321" stroke="#b16af5"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#392a46" stroke="#806194"/>
+<circle cx="33" cy="35" r="10" fill="none" stroke="#c084fc" stroke-width="3"/><path d="M26 22L33 17L40 22L33 29Z" fill="#c084fc"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#c084fc">EPIC</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">Band of Accuria</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">2</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">Improves your worn ring</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#c084fc">Damage +10.3%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">Jewelry total 184.3% → 194.6%</text>
+<text x="14" y="142" font-size="12"><tspan fill="#c5bacb">Hero damage bonus</tspan><tspan fill="#e9e4ec" font-weight="600">  251% → </tspan><tspan fill="#86efac" font-weight="600">261.3%</tspan></text>
+<text x="14" y="160" font-size="12"><tspan fill="#c5bacb">Est. direct damage gain</tspan><tspan fill="#e9e4ec" font-weight="600">  </tspan><tspan fill="#86efac" font-weight="600">+2.93%</tspan></text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">Banish 3</text>
+</g><g transform="translate(522 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#121722" stroke="#4d8fe0"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#26344a" stroke="#4f6a94"/>
+<path d="M22 46L26 22L33 30L40 22L44 46Z" fill="#9b7bd1"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#60a5fa">RARE</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">Demonic Knowledge</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">3</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">Rank 7 → 8</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#60a5fa">Demon damage +34%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">Total 227% → 304%</text>
+<text x="14" y="154" font-size="19" font-weight="700" fill="#60a5fa">Attack interval −13%</text>
+<text x="14" y="170" font-size="11" fill="#c5bacb">Total 13% → 24%</text>
+<text x="14" y="187" font-size="12" fill="#f0b85a">Own cap 20%: 13% → 20% applies</text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">Banish 3</text>
+</g><g transform="translate(776 39)">
+<rect x=".5" y=".5" width="237" height="327" rx="2" fill="#121722" stroke="#4d8fe0"/>
+<rect x="14" y="14" width="38" height="38" rx="2" fill="#26344a" stroke="#4f6a94"/>
+<path d="M33 18L46 33L33 48L20 33Z" fill="none" stroke="#60a5fa" stroke-width="3"/><circle cx="33" cy="33" r="4" fill="#60a5fa"/>
+<text x="62" y="26" font-size="14" font-weight="700" fill="#60a5fa">RARE</text>
+<text x="62" y="47" font-size="16" font-weight="700" fill="#f4dfa8">Mark of the Chosen</text>
+<text x="222" y="25" font-size="12" fill="#c9c1d0" text-anchor="end">4</text>
+<text x="14" y="70" font-size="11" fill="#c5bacb">Improves your worn trinket</text>
+<path d="M14 82H224" stroke="#554164"/>
+<text x="14" y="108" font-size="19" font-weight="700" fill="#60a5fa">Luck +18.9%</text>
+<text x="14" y="124" font-size="11" fill="#c5bacb">Jewelry total 22.5% → 41.4%</text>
+<text x="14" y="142" font-size="12"><tspan fill="#c5bacb">Hero Luck</tspan><tspan fill="#e9e4ec" font-weight="600">  109% → </tspan><tspan fill="#86efac" font-weight="600">127.9%</tspan></text>
+<text x="14" y="160" font-size="12"><tspan fill="#c5bacb">Legendary per card</tspan><tspan fill="#e9e4ec" font-weight="600">  12.4% → </tspan><tspan fill="#86efac" font-weight="600">14.6%</tspan></text>
+<rect x="14" y="286" width="210" height="28" rx="2" fill="#342a20" stroke="#806942"/>
+<text x="119" y="304" font-size="12" font-weight="500" fill="#e6c16c" text-anchor="middle">Banish 3</text>
+</g><text x="14" y="386" font-size="9" fill="#aaa1b1">Illustration only · not an in-game capture · rarity, icons and values illustrative</text></svg>

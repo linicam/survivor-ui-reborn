@@ -2,6 +2,75 @@
 -- by unchanged handler identities, and this suite sends no game commands.
 table.getn = table.getn or function(t) return #t end
 unpack = unpack or table.unpack
+do
+	local function Popup(strata, level)
+		local p = { scripts = {}, strata = strata, level = level }
+		function p:HookScript(event, fn) self.scripts[event] = fn end
+		function p:IsShown() return self.visible end
+		function p:GetFrameStrata() return self.strata end
+		function p:SetFrameStrata(value) self.strata = value end
+		function p:GetFrameLevel() return self.level end
+		function p:SetFrameLevel(value) self.level = value end
+		function p:Show()
+			if self.visible then return end
+			self.visible = true
+			if self.scripts.OnShow then self.scripts.OnShow() end
+		end
+		function p:Hide()
+			if not self.visible then return end
+			self.visible = false
+			if self.scripts.OnHide then self.scripts.OnHide() end
+		end
+		return p
+	end
+	GameMenuFrame = Popup("FULLSCREEN_DIALOG", 60)
+	function ToggleGameMenu() if GameMenuFrame:IsShown() then GameMenuFrame:Hide() else GameMenuFrame:Show() end end
+	function SurvivorUI_RebornActive() return true end
+	function hooksecurefunc(target, method, hook)
+		local original = target[method]
+		target[method] = function(...) original(...); hook(...) end
+	end
+	dofile("SurvivorUI/Popups.lua")
+	local history, upgrades = Popup("DIALOG", 2), Popup("DIALOG", 2)
+	SurvivorUI_RegisterPopup(history)
+	SurvivorUI_RegisterPopup(upgrades)
+	ToggleGameMenu()
+	history:Show()
+	upgrades:Show()
+	assert(upgrades:GetFrameStrata() == "FULLSCREEN_DIALOG" and upgrades.level > history.level and history.level > GameMenuFrame.level)
+	ToggleGameMenu()
+	assert(not upgrades:IsShown() and history:IsShown() and GameMenuFrame:IsShown())
+	ToggleGameMenu()
+	assert(not history:IsShown() and GameMenuFrame:IsShown())
+	ToggleGameMenu()
+	assert(not GameMenuFrame:IsShown())
+	ToggleGameMenu()
+	history:Show()
+	upgrades:Show()
+	history:Show()
+	assert(history.level > upgrades.level, "reopening a shown popup raises it")
+	GameMenuFrame:SetFrameStrata("TOOLTIP")
+	GameMenuFrame:SetFrameLevel(100)
+	assert(upgrades.strata == "TOOLTIP" and upgrades.level > 100 and history.level > upgrades.level)
+	upgrades:Hide()
+	ToggleGameMenu()
+	assert(not history:IsShown() and GameMenuFrame:IsShown())
+	upgrades:Show()
+	local alreadyOpen = Popup("DIALOG", 2)
+	local shade = Popup("FULLSCREEN_DIALOG", 3)
+	alreadyOpen:Show()
+	SurvivorUI_RegisterPopup(alreadyOpen, shade)
+	assert(shade.strata == alreadyOpen.strata and shade.level > upgrades.level and shade.level < alreadyOpen.level)
+	ToggleGameMenu()
+	assert(not alreadyOpen:IsShown() and upgrades:IsShown() and GameMenuFrame:IsShown())
+	local installedToggle = ToggleGameMenu
+	function SurvivorUI_RebornActive() return false end
+	local original = Popup("DIALOG", 2)
+	SurvivorUI_RegisterPopup(original)
+	original:Show()
+	assert(ToggleGameMenu == installedToggle and original.strata == "DIALOG" and original.level == 2)
+	GameMenuFrame, ToggleGameMenu, SurvivorUI_RegisterPopup, hooksecurefunc = nil, nil, nil, nil
+end
 local Load = loadstring or load
 local function Read(path)
 	local file = assert(io.open(path, "rb"))
@@ -17,9 +86,42 @@ local function Section(source, first, last)
 end
 
 local function Noop() end
+do
+	local source = Read("SurvivorUI/BossBars.lua")
+	local wanted = assert(Load(Section(source, "local KINDS =", "local function Settings()")
+		..Section(source, "local function Field(", "-- 950, 1.2k")
+		..Section(source, "local function Wanted(", "-- The kinds in their order")
+		.."return Wanted"))()
+	local shape = { kinds = { Boss = { on = true } } }
+	assert(wanted({ kind = "boss", hp = 100 }, shape))
+	assert(wanted({ kind = "rift", hp = 12270960 }, shape))
+	shape.kinds.Boss.on = false
+	assert(not wanted({ kind = "rift", hp = 12270960 }, shape))
+end
+do
+	local db = {}
+	local neither, game = assert(Load("local DB = ...\n" .. Section(Read("SurvivorUI/Options.lua"), "local GAME = {", "-- Ticked on:")
+		.. "return NeitherShown, GAME"))(function() return db end)
+	local off, on = function() return false end, function() return true end
+	assert(not neither(game.bosses, off), "the game's boss bars show by default")
+	db.noGameBosses = true
+	assert(neither(game.bosses, off) and not neither(game.bosses, on), "module off and the game's hidden: no boss bars")
+	db.trackerHealth = true
+	assert(not neither(game.bosses, off), "the run tracker's boss health stands in")
+	assert(db.noGameBosses and db.trackerHealth and db.bossBars == nil, "the warning changes no setting")
+	print("PASS: boss bars settings warn when neither SurvivorUI's nor the game's bars show")
+end
 local function Frame()
-	local self = { points = {}, shown = true, width = 268, height = 390, scripts = {}, registrations = {}, spacing = 3 }
+	-- Reborn 0.8.3 native Cards.lua: CARD_W, CARD_H = 238, 328 (0.8.2: 248, 342).
+	local self = { points = {}, shown = true, width = 238, height = 328, scripts = {}, registrations = {}, spacing = 3 }
 	function self:SetScript(event, fn) self.scripts[event] = fn end
+	function self:HookScript(event, after)
+		local before = self.scripts[event]
+		self.scripts[event] = function(...)
+			if before then before(...) end
+			after(...)
+		end
+	end
 	function self:RegisterEvent(event) self.registrations[event] = true end
 	function self:Show() self.shown = true end
 	function self:Hide() self.shown = false end
@@ -40,7 +142,15 @@ local function Frame()
 	function self:GetSpacing() return self.spacing end
 	function self:SetSpacing(value) self.spacing = value end
 	function self:GetStringHeight() return self.text and self.text ~= "" and (self.stringHeight or 16) or 0 end
+	function self:GetStringWidth() return #(self.text or "") * 6 end
 	function self:GetTextColor() return 0.7, 0.3, 0.9 end
+	function self:SetTextColor() end
+	function self:GetJustifyH() return self.justify or "CENTER" end
+	function self:SetJustifyH(value) self.justify = value end
+	function self:SetTexture() end
+	function self:SetVertexColor() end
+	function self:CreateFontString() local node = Frame(); table.insert(self, node); return node end
+	function self:CreateTexture() local node = Frame(); table.insert(self, node); return node end
 	function self:GetFrameLevel() return 2 end
 	function self:SetFrameLevel() end
 	function self:SetBackdrop() end
@@ -58,6 +168,11 @@ function CreateFrame()
 end
 
 function getglobal(key) return _G[key] end
+function SurvivorUI_T(key) return key end
+function SurvivorUI_TF(key, ...)
+	local values = { ... }
+	return (key:gsub("{(%d)}", function(index) return tostring(values[tonumber(index)]) end))
+end
 function hooksecurefunc(object, key, after)
 	local before = object[key]
 	object[key] = function(...) before(...); after(...) end
@@ -78,8 +193,13 @@ for slot = 1, 4 do
 		card[key]:SetPoint("CENTER", card, "CENTER", 0, 0)
 	end
 	card.rim, card.rimGlow = { Frame() }, { Frame() }
-	card.texts = { [10] = Frame() }
+	card.texts = {}
+	-- Reborn 0.8.8 lists ten text regions; Banish fades separately.
+	for index = 1, 10 do card.texts[index] = Frame() end
+	card.texts[1]:SetPoint("CENTER", card.pennant, "CENTER", 0, 5)
 	card.banish, card.scripts.OnClick, card.scripts.OnKeyDown = Frame(), Noop, Noop
+	card.banish:SetHeight(24)
+	card.banish:SetPoint("TOP", card, "BOTTOM", 0, -5)
 	card.icon:SetWidth(60)
 	card.icon:SetHeight(60)
 	card.Fit = function()
@@ -97,6 +217,7 @@ for slot = 1, 4 do
 end
 
 dofile("SurvivorUI/RebornAnalysisModel.lua")
+SurvivorUI_RebornAnalysis = { WantsCardHints = function() return false end }
 dofile("SurvivorUI/CardsNotice.lua")
 local card = AZSCard1
 local function Hand(kind, count, label, detail, offer)
@@ -119,18 +240,47 @@ end
 
 local spellLabel = "+65% damage\n+2 targets"
 Hand("spell", 3, spellLabel, "Native first-acquisition description", { lines = "d65:0:65t2:0:2", new = 1 })
-assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 40)
-assert(card.label:GetText():find("0% » 65%", 1, true) and card.label:GetText():find("0 » 2", 1, true))
-assert(card.detail:GetText() == "Native first-acquisition description" and card.label:GetFont() == "Addon font")
-assert(not AZSCard4:IsShown() and card:GetWidth() == 268 and card:GetHeight() == 390)
+assert(SurvivorUI_ClassicCardsOn() and not card.art:IsShown() and card.icon:GetWidth() == 38)
+assert(card.texts[1]:GetPoint(1) == "TOPRIGHT" and card.banish:GetPoint(1) == "BOTTOM")
+local function Skin(button) return button.texts[table.getn(button.texts)] end
+local function VisibleCardText(button, fragment)
+	for _, region in ipairs(Skin(button)) do
+		if Skin(button):IsShown() and region:IsShown()
+			and (region:GetText() or ""):find(fragment, 1, true) then return region end
+	end
+end
+assert(VisibleCardText(card, "Damage +65%") and VisibleCardText(card, "Targets +2"))
+assert(not VisibleCardText(card, "0% → 65%"), "a newly acquired spell's total repeats its bonus and is omitted")
+assert(VisibleCardText(card, "Damage +65%"):GetJustifyH() == "LEFT")
+assert(card.detail:GetText() == "Native first-acquisition description" and card.detail:GetFont() == "Addon font")
+assert(not AZSCard4:IsShown() and card:GetWidth() == 238 and card:GetHeight() == 328)
+assert(card.banish:GetWidth() == 238 - 32, "the Classic layout follows the native 0.8.3 card width")
 card.Fit()
-assert(select(2, card.label:GetText():gsub("»", "")) == 2, "repeated Fit must not duplicate the terms")
+local regionCount = #Skin(card)
+card.Fit()
+assert(card.label:GetText() == spellLabel and #Skin(card) == regionCount, "repeated Fit must reuse the same rows")
+local hiddenLabel = not card.label:IsShown()
+for _, region in ipairs(card.texts) do region:Hide() end
+for _, region in ipairs(card.texts) do region:Show() end
+card.Fit()
+assert(Skin(card):IsShown() and card.label:IsShown() == not hiddenLabel and VisibleCardText(card, "Damage +65%"),
+	"a native 0.8.8 fade-in followed by its pending Fit restores the Classic skin's own visibility")
 SurvivorUI_ToggleClassicCards()
 assert(not SurvivorUI_ClassicCardsOn() and SurvivorUIDB.rebornClassicCards == false and card.art:IsShown())
 assert(card.label:GetText() == spellLabel and card.label:GetFont() == "Game font" and card.icon:GetWidth() == 60)
 assert(card.crystalGlow:IsShown() and card.scripts.OnClick == Noop and card.scripts.OnKeyDown == Noop)
+assert(card.texts[1]:GetPoint(1) == "CENTER" and card.banish:GetPoint(1) == "TOP")
+-- Reborn 0.8.8 FadeCardText hides every b.texts region at alpha 0 and shows them all as the
+-- card fades in, then runs the pending Fit: the switched-off skin must not come back with them.
+local function FadeIn(button)
+	for _, region in ipairs(button.texts) do region:Hide() end
+	for _, region in ipairs(button.texts) do region:Show() end
+	button.Fit()
+end
+FadeIn(card)
+assert(not Skin(card):IsShown() and card.label:IsShown(), "a native fade-in keeps the switched-off Classic skin hidden")
 
-Hand("jewel", 4, "Luck +75.6%\nGold +63%", "Luck 20% » 75.6%", { mode = "grow" })
+Hand("jewel", 4, "Luck +75.6%\nGold +63%", "Luck 20% » 75.6%", { mode = "grow", detail = "Luck 20% » 75.6%" })
 assert(card.art:IsShown() and AZSCard4:IsShown() and not card.crystalGlow:IsShown())
 SurvivorUI_ToggleClassicCards()
 assert(not card.art:IsShown() and not AZSCard4.art:IsShown())
@@ -192,6 +342,108 @@ do
 	NativeChrome(true, spellLabel, 15, -8)
 	assert(card.detail:GetText() == "Next spell description" and not card.saved and picks == 2)
 	print("PASS: successive spell and jewelry hands restore their own native fit after selection in both directions")
+end
+
+do
+	local forecast = { unit = "projectile", before = 608, after = 815 }
+	SurvivorUI_RebornDamage = { Preview = function()
+		if SurvivorUIDB.rebornDamagePreview ~= false then return forecast end
+	end }
+	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
+	SurvivorUI_ToggleClassicCards()
+	assert(VisibleCardText(card, "65%") and not VisibleCardText(card, "815") and not VisibleCardText(card, "34.05%"),
+		"a skill card's own percent is its damage gain; the forecast stays off the card")
+	forecast = { unit = "direct", gain = 2.93, stat = "dmg", statBefore = 251, statAfter = 261.3 }
+	Hand("jewel", 3, "Damage +10.3%", "Native damage text", { mode = "new", rarity = 2 })
+	assert(VisibleCardText(card, "+2.93%") and VisibleCardText(card, "Est. direct damage gain"))
+	assert(card.detail:GetText() == "Native damage text")
+	GameTooltip = Frame()
+	function GameTooltip:SetOwner(owner) self.owner = owner end
+	function GameTooltip:IsOwned(owner) return self.owner == owner end
+	function GameTooltip:AddLine() end
+	local nativeIcon = Frame()
+	GameTooltip:SetOwner(nativeIcon)
+	GameTooltip:SetText("Original native spell description")
+	card.scripts.OnEnter()
+	assert(GameTooltip:IsOwned(nativeIcon) and GameTooltip:GetText() == "Original native spell description")
+	GameTooltip:Hide()
+	card.scripts.OnEnter()
+	assert(GameTooltip:IsShown() and GameTooltip:IsOwned(card))
+	local _, _, _, _, metricY = VisibleCardText(card, "+2.93%"):GetPoint(1)
+	local _, _, _, _, rowY = VisibleCardText(card, "10.3%"):GetPoint(1)
+	card.Fit()
+	assert(VisibleCardText(card, "+2.93%"):GetText():find("|cff85e8a8+2.93%", 1, true))
+	card.saved = { card.detail:GetText() }
+	card.detail:SetText("Native Shift comparison")
+	card.Fit()
+	assert(not GameTooltip:IsShown(), "Shift dismisses the card's supplemental hover")
+	SurvivorUIDB.rebornDamagePreview = false
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(card.detail:GetText() == "Native Shift comparison")
+	card.detail:SetText(card.saved[1])
+	card.saved = nil
+	card.Fit()
+	assert(card.detail:GetText() == "Native damage text")
+	assert(not VisibleCardText(card, "+2.93%"))
+	SurvivorUIDB.rebornDamagePreview = true
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(VisibleCardText(card, "+2.93%") and select(5, VisibleCardText(card, "+2.93%"):GetPoint(1)) == metricY)
+	assert(select(5, VisibleCardText(card, "10.3%"):GetPoint(1)) == rowY)
+	card.scripts.OnEnter()
+	SurvivorUIDB.rebornDamagePreview = false
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(not GameTooltip:IsShown() and not VisibleCardText(card, "+2.93%"), "invalidation dismisses a visible forecast")
+	SurvivorUIDB.rebornDamagePreview = true
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	card.scripts.OnEnter()
+	AZS_CARDS = { kind = "none" }
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(not GameTooltip:IsShown(), "a new wire hand invalidates the outgoing hover even before the hand animates")
+	Hand("spell", 3, spellLabel, "Native damage text", { lines = "d65:0:65t2:0:2" })
+	card.detail.stringHeight = 1000
+	card.Fit()
+	assert(card.art:IsShown() and card.detail:GetText() == "Native damage text" and not VisibleCardText(card, "65%"),
+		"the native overflow fallback omits Classic-only text")
+	card.detail.stringHeight = nil
+	SurvivorUI_ToggleClassicCards()
+	assert(card.detail:GetText() == "Native damage text")
+	GameTooltip, SurvivorUI_RebornDamage = nil, nil
+end
+
+do
+	local translate = SurvivorUI_T
+	function SurvivorUI_Language() return "zh" end
+	function SurvivorUI_T(text) return text == "Rare" and "稀有" or text end
+	card.note:SetText("占用一个饰品栏位 · 1 2")
+	card.rarityText:SetText("稀 有")
+	Hand("jewel", 3, "Luck +8.4%", "", { mode = "new", rarity = 2 })
+	SurvivorUI_ToggleClassicCards()
+	assert(VisibleCardText(card, "稀有") and not card.rarityText:IsShown())
+	assert(VisibleCardText(card, "1/2") and not card.note:IsShown())
+	assert(card.note:GetText() == "占用一个饰品栏位 · 1 2" and card.rarityText:GetText() == "稀 有")
+	card.saved = { "", card.note:GetText() }
+	card.note:SetText("原生对比")
+	card.Fit()
+	assert(not card.note:IsShown() and VisibleCardText(card, "1/2"), "Shift keeps the offer's occupancy in Classic")
+	SurvivorUI_ToggleClassicCards()
+	assert(card.rarityText:IsShown() and card.note:IsShown() and card.note:GetText() == "原生对比")
+
+	SurvivorUI_RebornDamage = { Preview = function()
+		if SurvivorUIDB.rebornDamagePreview ~= false then return { unit = "demon", before = 227, after = 245 } end
+	end }
+	Hand("spell", 3, "Damage +18%\nCooldown −10%", "", { key = "demonic_knowledge", lines = "d18:227:245 c10:11:20" })
+	SurvivorUI_ToggleClassicCards()
+	assert(VisibleCardText(card, "Demon damage +18%") and not VisibleCardText(card, "227%")
+		and VisibleCardText(card, "Skill damage gain") and VisibleCardText(card, "+5.5"),
+		"Reborn 0.8.9: a demon damage card shows the damage its additive total adds, 345 / 327, not the total")
+	assert(VisibleCardText(card, "11% → 20%"), "other totals remain visible")
+	SurvivorUIDB.rebornDamagePreview = false
+	SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+	assert(VisibleCardText(card, "Demon damage +18%") and VisibleCardText(card, "Skill damage gain"),
+		"the gain comes from the native totals, not from the damage preview")
+	SurvivorUI_ToggleClassicCards()
+	SurvivorUIDB.rebornDamagePreview, SurvivorUI_RebornDamage, SurvivorUI_Language, SurvivorUI_TF = nil, nil, nil, nil
+	SurvivorUI_T = translate
 end
 
 do
@@ -261,6 +513,66 @@ do
 	assert(Kind("guardian") == "normal")
 	assert(resolve({ plate = names.plateOne, baseKind = "elite" }, "Known fallback name", false, 100) == "elite")
 	print("PASS: non-targeted elite, mixed names, late boss and guardian classification, normal suppression and frame reuse")
+end
+
+do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local function Bar(low, high, value)
+		return { GetMinMaxValues = function() return low, high end, GetValue = function() return value end }
+	end
+	local function Plate(kind, name, health, extra)
+		local overlay = { kind = kind, plate = Frame(), stock = { health = health, name = { GetText = function() return name end } } }
+		for key, value in pairs(extra or {}) do overlay[key] = value end
+		return overlay
+	end
+	SurvivorPlatesDB = { targetPlate = false, show = { normal = false, elite = false, guardian = false, boss = false } }
+	SurvivorUI_BossBarsWantElites = nil
+	local elites, wanted, place = assert(Load("local function Settings() return SurvivorPlatesDB end\nlocal FRIEND_KINDS = {}\n"
+		.. Section(source, "local overlays =", "-- Each anchor")
+		.. Section(source, "function SurvivorPlates_Elites()", "local function ApplyShown()")
+		.. "return SurvivorPlates_Elites, EnemiesWanted, function(list) for i, v in ipairs(list) do visible[i] = v end shownCount = table.getn(list) end"))()
+	place({
+		Plate("elite", "Scourge Abomination", Bar(0, 120000, 81234), { claimName = "Scourge Abomination", unit = "3001" }),
+		Plate("normal", "Ghoul", Bar(0, 100, 50)),
+		Plate("elite", "Frostwyrm Whelp", Bar(0, 100, 42), { claimName = "Another name", unit = "3002" }),
+		Plate("guardian", "Frostbrood Guardian", Bar(0, 4800000, 3150000)),
+	})
+	local list = elites()
+	assert(table.getn(list) == 2, "only the elites' plates are listed")
+	assert(list[1].id == "3001" and list[1].hp == 81234 and list[1].hpm == 120000 and list[1].order < list[2].order,
+		"an elite's plate with its real health keeps it, and its claimed unit's id")
+	assert(list[2].id == nil and list[2].hp == nil and math.abs(list[2].share - 0.42) < 1e-9,
+		"a plate of 100 gives only its share, and a claim for another name is not its id")
+	assert(not wanted(), "no enemy kind shown and no boss bars wanting elites: no client plates")
+	SurvivorUI_BossBarsWantElites = function() return true end
+	assert(wanted(), "the boss bars' elites keep the client's plates")
+	SurvivorPlatesDB.hidden = true
+	assert(not wanted(), "plates turned off altogether stay off")
+	SurvivorUI_BossBarsWantElites, SurvivorPlates_Elites, SurvivorPlatesDB = nil, nil, nil
+	print("PASS: Survivor Plates lists the elites on its plates for the boss bars and keeps the plates they need")
+end
+
+do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local settings = assert(Load(Section(source, "local function ShowNone", "local overlays =") .. "return Settings"))()
+	local kinds = { "normal", "elite", "guardian", "boss", "pet", "totem", "party" }
+	local function NoneShown(db)
+		for _, kind in ipairs(kinds) do
+			if db.show[kind] ~= false then return false end
+		end
+		return true
+	end
+	SurvivorPlatesDB = nil
+	local fresh = settings()
+	assert(NoneShown(fresh) and not fresh.hidden and fresh.defaults == 5, "a new install shows no plates")
+	SurvivorPlatesDB = { defaults = 4, show = { normal = false, elite = true, guardian = true, boss = true,
+		pet = true, totem = true, party = true }, names = true, scale = 1.2 }
+	local earlier = settings()
+	assert(NoneShown(earlier) and earlier.names and earlier.scale == 1.2, "earlier defaults turn every kind off once, the rest kept")
+	earlier.show.elite = true
+	assert(settings().show.elite, "a kind turned on afterwards stays on")
+	SurvivorPlatesDB = nil
+	print("PASS: Survivor Plates shows no plates by default, once for earlier installs")
 end
 
 do

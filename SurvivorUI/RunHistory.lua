@@ -283,11 +283,15 @@ local function Snapshot(phase, observations)
 		crit.icon = SurvivorUI_MeterIcon and SurvivorUI_MeterIcon(crit.ability) or nil
 	end
 	record.build = {}
+	local progress = SurvivorUI_RebornProgression
+	if progress and record.rebornRunId and not observations then
+		record.progression = progress.Snapshot(record.rebornRunId, tonumber(run.endless) == 1)
+	end
 	if SurvivorUI_BuildSnapshot then
 		record.build, record.buildComplete = SurvivorUI_BuildSnapshot()
 	end
 	if SurvivorUI_GearSnapshot then
-		record.gear, record.gearStatus = SurvivorUI_GearSnapshot(observations)
+		record.gear, record.gearStatus = SurvivorUI_GearSnapshot(observations, record.progression)
 	end
 	if SurvivorUI_ArmorSnapshot then
 		record.armor, record.armorSet, record.armorStatus = SurvivorUI_ArmorSnapshot(observations)
@@ -579,6 +583,17 @@ local function SettleReborn(summary, id, endless, ending)
 	local result = END_RESULTS[summary.result] or "dead"
 	local observations = ending and ending.equipment
 	local entry = RebornHistory(id)
+	local wipe = Num(summary.bosswipe) == 1
+	-- Reborn 0.8.6 ends a campaign finale's wipe with bosswipe=1 and can restart the boss in the
+	-- same run: a later end of that run replaces the wipe's provisional record.
+	if entry and entry.rebornWipe and not endless
+		and (not wipe or (summary.t ~= nil and Num(summary.t) ~= entry.rebornEndTime)) then
+		local history = History()
+		for index = table.getn(history), 1, -1 do
+			if history[index] == entry then table.remove(history, index) end
+		end
+		entry = nil
+	end
 	if endless and not (entry and entry.result == "victory") then return false end
 	local moment = entry
 	if endless then moment = entry.endless end
@@ -607,6 +622,9 @@ local function SettleReborn(summary, id, endless, ending)
 
 	if moment.rebornSettled and (moment.result ~= result or (summary.t ~= nil and moment.rebornEndTime ~= nil
 		and Num(summary.t) ~= moment.rebornEndTime)) then return false end
+	if ending and ending.progression and not moment.rebornSettled then
+		moment.progression = ending.progression
+	end
 	if observations then
 		-- At the first native end, an explicit empty or a partial observation
 		-- also supersedes an earlier complete snapshot. Repeat ends can only
@@ -617,7 +635,7 @@ local function SettleReborn(summary, id, endless, ending)
 			return status ~= "unavailable" and status ~= nil
 				and (not moment.rebornSettled or BetterObservation(old, status))
 		end
-		local gear, gearStatus = SurvivorUI_GearSnapshot(observations)
+		local gear, gearStatus = SurvivorUI_GearSnapshot(observations, moment.progression)
 		local armor, armorSet, armorStatus = SurvivorUI_ArmorSnapshot(observations)
 		local loot, lootStatus = SurvivorUI_RebornFinalLootSnapshot(observations)
 		if Accept("gear", gearStatus) then moment.gear, moment.gearStatus = gear, gearStatus end
@@ -629,6 +647,7 @@ local function SettleReborn(summary, id, endless, ending)
 	if summary.caches ~= nil then moment.caches = Num(summary.caches) end
 	if summary.txp ~= nil then moment.talentXp = Num(summary.txp) end
 	moment.rebornSettled = true
+	moment.rebornWipe = wipe and not endless or nil
 	if summary.t ~= nil then moment.rebornEndTime = Num(summary.t) end
 end
 
@@ -714,6 +733,9 @@ function rebornWatch.Update(phase, which, step)
 		elseif phase == "victory" or which ~= "victories" then
 			Keep(Snapshot(phase))
 		end
+	elseif not endless and phase == "playing" and rebornWatch.captured then
+		local entry = RebornHistory(id)
+		if entry and entry.rebornWipe then rebornWatch.captured = nil end
 	elseif endless and (phase == "playing" or phase == "choosing" or phase == "paused") then
 		rebornWatch.wait = rebornWatch.wait - step
 		if rebornWatch.wait <= 0 then
@@ -878,6 +900,7 @@ window:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUILastRuns")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 
 local function Font(parent, size, color, flags, justify)
 	local text = parent:CreateFontString(nil, "OVERLAY")
@@ -1183,7 +1206,7 @@ local function PhotoDone(result)
 	photo:UnregisterAllEvents()
 	shade:Hide()
 	PutBack()
-	window:SetFrameStrata("DIALOG")
+	window:SetFrameStrata(photo.strata or "DIALOG")
 	UIParent:Show()
 	for _, part in pairs(photo.hud) do
 		AZS_SetHudShown(part, true)
@@ -1219,6 +1242,7 @@ local function TakePhoto()
 	GameTooltip:Hide()
 	camera:Hide()
 	Enlarge()
+	photo.strata = window:GetFrameStrata()
 	window:SetFrameStrata("TOOLTIP")
 	window:Raise()
 	shade:Show()
@@ -1529,6 +1553,17 @@ careerButton:SetScript("OnClick", function()
 		SurvivorUI_ShowCareer(window)
 	end
 end)
+
+window.progression = SurvivorUI_GoldButton(window, 109,
+	"Interface\\AddOns\\SurvivorUI\\Art\\HistoryIconWhite", nil, "Skill upgrades")
+window.progression:SetPoint("LEFT", careerButton, "RIGHT", 6, 0)
+window.progression:SetScript("OnClick", function()
+	local progress = SurvivorUI_RebornProgression
+	local run = History()[shown]
+	local moment = run and view ~= "victory" and run.endless or run
+	if moment and progress and progress.ShowHistory then progress.ShowHistory(moment, run) end
+end)
+window.progression:Hide()
 
 local footer = Font(window, 9, MUTED, "", "CENTER")
 footer:SetPoint("BOTTOM", window, "BOTTOM", 0, 12)
@@ -2729,9 +2764,10 @@ local function DrawTracker(shot, result)
 	if shot.endlessSlain then
 		used = used + 1
 		local line = BossLine(used)
-		line.name:SetText(SurvivorUI_T("Endless bosses slain"))
+		line.name:SetText(SurvivorUI_T(shot.endlessMinis and "Endless slain" or "Endless bosses slain"))
 		line.name:SetTextColor(0.82, 0.50, 1.00)
-		line.time:SetText(shot.endlessSlain)
+		line.time:SetText(shot.endlessMinis and SurvivorUI_TF("Bosses {1} · minibosses {2}", shot.endlessSlain, shot.endlessMinis)
+			or shot.endlessSlain)
 		line.time:SetTextColor(1, 1, 1)
 		line.name:SetWidth(INNER - line.time:GetStringWidth() - 8)
 		At(line, tracker, x, y)
@@ -4314,6 +4350,7 @@ local function DrawEmpty()
 	pageButton:Hide()
 	deleteButton:Hide()
 	pinButton:Hide()
+	window.progression:Hide()
 	footer:SetText("")
 	before:Disable()
 	after:Disable()
@@ -4496,7 +4533,18 @@ Draw = function()
 		moment, base = final, run
 	end
 	DrawHeader(run, final, moment)
+	local progress = SurvivorUI_RebornProgression
+	if progress and progress.Enabled and progress.Enabled() then
+		window.progression.text:SetText(SurvivorUI_T("Skill upgrades"))
+		window.progression:Show()
+	else
+		window.progression:Hide()
+	end
 	DrawPanels(moment, base)
+end
+
+function SurvivorUI_RefreshHistoryProgression()
+	if window:IsShown() then Draw() end
 end
 
 -- Once more on the next frame: a text not drawn yet measures nothing, and

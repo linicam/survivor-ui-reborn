@@ -99,7 +99,7 @@ for i = 1, table.getn(events) do
 			eq("seq " .. tostring(e.seq) .. " racial remaining", (SurvivorUI_RebornRacialCooldown(20549)), e.data.expectRacialRemaining)
 		end
 	elseif e.type == "jewelry_update" and e.data then
-		local items, duplicates = SurvivorUI_RebornDedupJewelry(e.data.preDedup or {})
+		local items, duplicates = SurvivorUI_RebornDedupJewelry(e.data.preDedup or e.data.items or {})
 		eq("seq " .. tostring(e.seq) .. " jewelry rows", table.getn(items), table.getn(e.data.items or {}))
 		eq("seq " .. tostring(e.seq) .. " jewelry duplicates", duplicates, e.data.duplicates or 0)
 	elseif e.type == "curse_banner" and e.data and e.data.raw then

@@ -663,9 +663,12 @@ local critHovered = nil
 -- The spell's live entry in the game's list (AZS_SPELLS): its rank and its
 -- cooldown. The list names spells by key ("holy_wrath"), the meter and the
 -- combat log by name ("Holy Wrath").
+-- Reborn 0.8.11 names five spells as the combat log does; their keys keep the old names.
 local SPELL_KEYS = {
 	["shadow word: pain"] = "sw_pain", ["power word: shield"] = "pw_shield",
 	["demoralizing shout"] = "demo_shout", ["hunter's mark"] = "hunters_mark", ["rockbiter weapon"] = "rockbiter",
+	["judgement of light"] = "judgement", ["freezing trap"] = "frost_trap", ["deterrence"] = "aspect_of_the_turtle",
+	["swipe (bear)"] = "swipe", ["mangle (bear)"] = "mangle",
 }
 
 -- Buffs: the game lists each one with its spell id and the seconds it has left

@@ -20,6 +20,49 @@ The legacy Gear Analyzer and Equipment Simulator are suspended following the
 Reborn 0.8.0 random-loot overhaul. No client loads the legacy planner through
 the addon manifest. See the [historical equipment model](docs/REBORN_GEAR.md).
 
+### Reborn 0.8.6 to 0.8.8 native contract changes
+
+Reborn 0.8.8 is release serial 1796315237. It was compared with 0.8.5 (serial 1796045131) by full content hash: 64 changed Lua, TOC or XML files, one new script and both executables. No `AzerothSurvivorsAPI` or `!AzerothSurvivorsCompat` file changed. The `Data` packs were not compared. [Private 0.8.8 evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/39cc233cf40c7b98515ef189ec438b445170f146/research/PR-011-088) · [PR #11 review](docs/reviews/PR-011.md)
+
+| Native change | SurvivorUI consequence |
+| --- | --- |
+| `Cards.lua`: an `AZSCARDS` hand is shown on the next frame; each offered card's `Fit` waits for its fade-in; `FadeCardText` hides every `b.texts` region at text alpha 0 and shows them all as the card fades in; a late spell description is written only when it differs; Banish leaves `b.texts`. Geometry and `Fit` are unchanged. | The Classic skin keeps its frame in `b.texts` for the fade, so the fade-in also showed it after Classic cards were switched off. The skin now hides itself whenever its layout is off. The card stand-in follows the 0.8.8 fill and fade (`tests/support/native_cards.lua`) and matches the 0.8.8 geometry. |
+| `Spoils.lua`: `AZSEND` can carry `bosswipe=1` and `restartboss`. A campaign finale's wipe shows the death screen with Restart Boss, and the same run continues with the build intact. | Run History records the wipe as a provisional death and replaces it with the run's later end; a run left after a wipe stays a death (`tests/test_run_history.lua`). |
+| Combat amounts print exactly with digit grouping, and feeds keep raw strings (`rawHp`, `rawAmount`, `rawDealt`, …) beside the numbers for values past double precision. Endless totals can pass a trillion. | SurvivorUI reads the numeric fields, which keep their meaning. Its shared abbreviation adds Qa and Qi above T. |
+| `Banner.lua` adds an objective cue at the top centre, 108 px down. `PetRecall.lua` adds a button left of the Dash button. `Dash.lua` replaces the named `AZSDashCooldown` frame. | SurvivorUI references none of these. Overlap with moved HUD frames needs an in-game look. |
+| Content: campaign item level by difficulty, one Normal health curve for every expansion, steeper Heroic II–V, 6-piece set bonuses, bags of 500 and a bank of 1,000, rolling talent and set bleeds, and Paragon caps. | Documentation, and the Guide's DoT page. See the [loot note](docs/research/reborn-loot-and-luck.md#reborn-086-to-088) and the [damage model](docs/research/damage-model.md#all-talent-and-set-bleeds-roll-086-to-088). |
+
+### Reborn 0.8.4 native contract changes
+
+Reborn 0.8.4 is release serial 1795979932 (2026-11-29 19:18:52 UTC). The update host still serves every 0.8.3 object by its full hash, so all 56 changed Interface files and both executables were compared with their 0.8.3 versions; none was unavailable. Code was compared with comment lines ignored. The 37 changed `Data` packs were not compared. [Private 0.8.4 evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/6664cf63451996ffadb19c16cc6b262a541e4925/research/PR-011-084) · [PR #11 review](docs/reviews/PR-011.md)
+
+| Native change | SurvivorUI consequence |
+| --- | --- |
+| All seven `AzerothSurvivorsAPI` files, `!AzerothSurvivorsCompat` and `AzerothSurvivorsUI/Core/Conflicts.lua` change comments only. | None. Packet parsing, the combat text feed, HUD switches, anchors and the meter API are code-identical to 0.8.3. |
+| `Cards.lua`, `Run.lua`, `Lairs.lua`, `Meter.lua`, `Revive.lua` and `Spoils.lua` change comments only. | Card size, controls, run and Endless timers are unchanged. |
+| Not a native change: in Sessions 038 and 039 combat text went empty and its lines read "for 0" exactly while `/sui perf` ran. The monitor's script wrapper passed nine arguments, and the combat log's amount is the twelfth: the native combat text feed and `Shims.lua` lines saw a missing amount. Session 039: 21,248 feed hits and amounts at argument 12 before the monitor started, then no new hit and 567 lines a minute without an amount. | The wrapper forwards every argument on Reborn's Lua 5.1 (`tests/test_perf.lua`). Combat text still drops zero amounts, and recordings count them (`zero_hit`). |
+| Observed at runtime in Session 038: `AZS_RUN.hunt` is absent in Endless, while `gk` keeps counting. `gk` equalled the Hunt count at all 19 Campaign observations in the retained sessions. | The Campaign Hunt stays as its final value; the Endless kill line adds the minibosses slain since Endless began. |
+| `Spells.lua` and `Inspect.lua` show a friend's spell tooltip in the inspect window from the new `AZSPEERTIP` line. `Bag.lua` counts used places from the server's `n=`. `Chests.lua`, `LootBags.lua`, `ProvingBuild.lua` and `Generated/Content.lua` change presentation and cosmetics. | None. SurvivorUI reads none of these. `AZS_GEN.cardLines`, `rarityColor`, races and the account tree are unchanged. |
+| Content: an equipment cooldown cap of 40, halved shoulder and off-hand implicit cooldown, doubled cooldown affixes, set chances × 1.5 on four sources, an amulet empowering threshold, rolling set damage over time on three set bonuses and Pyroblast 315. | Documentation only. See the [0.8.4 sections](docs/research/combat-scheduling.md#reborn-084-cooldown-changes) of the research notes. |
+| The launcher's install record (`.azs\installed.json`) keeps its `version` and `serial` fields. | The upload helper's installation evidence is unchanged. |
+
+### Reborn 0.8.3 native contract changes
+
+Reborn 0.8.3 is release serial 1795892367. The 0.8.3 release manifest marks 175 files of the three native interface addons as changed, each with the hash of its earlier version. The update host still serves 72 of those earlier versions, and the table below compares them. Every change found matches the 0.8.3 changelog. The other 103 files, including every `AzerothSurvivorsAPI` file, could not be compared. The documented addon API is the reference for them. [Private release evidence](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/cebdeab1c4363456370bcfe1ff6e0acf37ac1838/research/PR-011-083) · [PR #11 review](docs/reviews/PR-011.md)
+
+| Native change | SurvivorUI consequence |
+| --- | --- |
+| `Run.lua` counts the Endless boss down to `AZS_RUN.nbat` on the run clock. Whole-second `nb` stepped back up between lines. | Tracker, Dial and the Reborn next-boss reader use `nbat - AZS_GetRunTime()` when `nbat` is present and `nb` otherwise. `nb` is the `AzerothSurvivorsAPI` copy of the server's `nbin`. SurvivorUI never extrapolated `nb`, so nothing is corrected twice. `tests/test_reborn_tracker.lua` drives the production Tracker and Dial through lines, pauses, a boss arrival, Campaign to Endless and the `nb` fallback. |
+| `Cards.lua`: cards are 238×328 (were 248×342), the crystal glow is 100×104 (was 104×108), and rarity edges are more opaque. The rarity palette is unchanged. | The Classic card skin sizes itself from the native button at runtime. Regressions now use the 0.8.3 size. |
+| `Units.lua` appends `ilvl`, `kind`, `implicit`, `affixes`, `setTier`, `setCount`, `setTwo` and `setFour` to `AZSARMOR` rows. `AZSLOOT` carries item details, and `AZSENDITEM` adds each end-screen drop's tooltip. | Equipment observations copy every scalar row field. No addon feature reads the new fields. |
+| `RunStats.lua` reads `AZS_RUNSTATS` instead of `AZS_STATS`, without `%d` truncation. | The damage forecast already reads `AZS_RUNSTATS` as numbers. Whether the server now sends fractional values is unverified. |
+| `Tracker.lua` frames the Torghast and Random Dungeon keys like auras. `LootBags.lua` rims ground sacks in their rarity color when `AZS_RUN.sackglow` is 1. `Inspect.lua` and `Spoils.lua` show item level, affixes, set counts and class eligibility. `Spells.lua` describes racial buffs. | Presentation only. SurvivorUI does not replace these native parts. |
+| The hero menu's Run History and zone list show each class's highest cleared difficulty. | No 0.8.3 in-world interface file implements them, and the documented addon API has no field for them. SurvivorUI cannot read them. |
+
+Diagnostic sessions now carry the server handshake build (`AZSHELLO`). The upload helper separately reads `<game root>\.azs\installed.json` as the installation at upload time. It attributes that serial to a session only when the manifest has not changed since the session began. See [Diagnostics](DIAGNOSTICS.md).
+
+The Reborn Luck odds use the 0.8.3 card weights. The [0.8.3 loot and Luck research](docs/research/reborn-loot-and-luck.md) covers drop sources, set chances, Campaign Hunt rewards, Torghast floors, class bags and salvage.
+
 ### Current jewelry and history contract
 
 Reborn's worn panel and history use scoped native `AZSGEAR` observations.
@@ -35,6 +78,32 @@ with a matching end. An `AZSENDLOOT` line without an accompanying end cannot
 identify its recipient. Generated equipment capabilities do not enable old
 Reborn card projections, advice or static map references. Native card changes,
 caps and measured trends remain available. See the [PR #9 review](docs/reviews/PR-009.md).
+
+### Build progression in Reborn 0.8.0
+
+Open **Skill picks** in Build, **Skill upgrades** in Run History, or use
+`/sui upgrades`. The viewer opens grouped by skill. **Order by time**
+shows the latest confirmed skill choices first. The Modules switch
+controls the viewer. The Build hover and worn jewelry rows still use
+the same observations when the viewer is disabled.
+
+The shared store starts on the native run-state event and uses the
+existing `AZSCARDS` and `AZSCMD` observation path. A pick records intent.
+A matching learned rank or a matching change to native jewelry confirms it.
+The card gain, offered totals and verified applied totals remain distinct.
+The tooltip's current damage and cooldown come from native descriptions
+and cooldown fields. Native effective values can also reflect changes in
+character stats and buffs.
+
+The store keeps up to 512 confirmed choices in memory and freezes a copy
+with each kept run phase. Campaign victory and Endless get separate
+snapshots, and Endless carries the live Campaign build forward. A late
+start or mid-run reload shows partial history. Existing runs remain
+readable and show progression as unavailable. Jewelry counts follow
+unique native slot-plus-bonus observations. A new piece starts at zero
+after acquisition is confirmed. A missing baseline or ambiguous identity
+can make the count unavailable. This path sends no extra game requests
+and runs with diagnostics disabled.
 
 ### Earlier compatibility work
 
@@ -56,7 +125,7 @@ localization, SurvivorPlates — is untouched.
 | Install path | `benilla-config\AddOns` | `Interface\AddOns` (players install SurvivorUI themselves; Reborn does not ship it). |
 | Boss spawning | `AZS_SCHEDULE` is a complete fixed list of `{at, name, final, state}`; `AZS_RUN.nb` is only read in Endless mode | `AZS_RUN.nbs` (`known`/`unknown`/`up`/`none`), `nbm` (`rift`/`time`), `nb` (countdown, or the latest minute in rift mode, else −1), `nbc` (boss number), `nbn` (name, empty in Endless), `rift` (0–100). In Endless `nbm` is `time`, `nbn` is empty, `left` is −1. A missing field is missing, never 0; never derive a rift percent from the clock or from `nb`. |
 | Abilities | `AZS_SPELLS` is the full learned list: 6 slotted actives + racial last, every row's icon/tooltip from the action-bar button at the same index | `AZS_SPELLS` keeps its action-bar layout only. The full list — including passives and selected racials — is the *requested* snapshot `AZS_ABILITIES` (`{key, spell, rank, passive, kind, cd, cdmax, name, icon, text}`, `kind` = `class`/`racial`, `spell` = 0 when none). It starts empty, clears on `AZSZONE`/reload, and no request is sent automatically. |
-| Jewelry | Run jewelry occupies real WoW inventory slots 2/11/12/13/14 with real item links, Roman-numeral ranks, and tooltip lines to scrape | Live jewelry is exposed through `AZS_GetMeterLoadout()` (data include `AZSGEAR`); the `AZSGEAR` row shape is **not published** in the docs. Static `jewelry.json` has only `{key, name, icon, slot}` — no rarity, level, or effects. `AZS_STATS` `g*` fields are **aggregate** jewelry contributions, never per-item effects. |
+| Jewelry | Run jewelry occupies real WoW inventory slots 2/11/12/13/14 with real item links, Roman-numeral ranks, and tooltip lines to scrape | The 0.8.0 native `AZSGEAR` feed provides per-item effects through `AZS_GEAR`. Static `jewelry.json` supplies identity and art. `AZS_STATS` `g*` fields describe aggregate jewelry contributions. |
 | Run identity | Run resets detected by the run clock rewinding > 3 s (or a chat line) | `AZS_ZONE.run` is the run id (`azs:r<hex>`), stable across reload and host handover, new for each run. |
 | Tables | Read once, keep a reference | The game replaces each `AZS_*` table on every line: re-read the global each time; each table has a `<TABLE>_UPDATED` stamp. After `/reload` tables start empty and are re-sent by `sync` on `PLAYER_ENTERING_WORLD`. |
 
@@ -79,7 +148,7 @@ History records preserve each row and its localized effect. An explicit empty
 snapshot is authoritative. A missing or partial snapshot is shown as such.
 Native item identifiers use slot plus bonus, which is also the tuple used by
 the native Meter loadout. Meter source ranks can encode effect amounts.
-Enhancement counts are omitted until there is an authoritative count source.
+Enhancement counts come from observed and confirmed growth choices.
 The following notes describe the earlier Meter-based implementation.
 Zero AZS integration. Both jewelry surfaces read WoW inventory slots
 via `GetInventoryItemLink` + `GameTooltip:SetInventoryItem` scraping,
@@ -108,7 +177,9 @@ about it is hardcoded.
 |---|---|---|
 | `AZS_RUN.nbs / nbm / nb / nbc / nbn / rift` | Next-boss mode, Rift %, countdown | Missing ≠ 0. See `SurvivorUI_RebornNextBoss()` |
 | `AZS_SCHEDULE`, `AZS_GetUpcomingBosses()`, `AZS_GetBosses()` | Schedule rows (fallback), live bosses | Schedule still shown when it has real `at` values |
-| `AZS_UNITS` | Boss health (unchanged) | By name, as before |
+| `AZS_UNITS` | Boss health (unchanged) | By name, as before. Reborn lists only bosses here (the bundled `AzerothSurvivorsAPI` says so); no guardian or elite rows |
+| `AZS_API.GuardianUnits()` (from `AZS_LAIRS` `hp`, `hpm`) | Boss bars: lair guardians | Whole-map health and awake state; read at use time, deduplicated by id against `AZS_UNITS` |
+| `SurvivorPlates_Elites()` (nameplate health bars, world anchors) | Boss bars: elites | The game sends no elite health; only elites with a client nameplate (about 20 yards) are listed, by plate order. Needs Survivor Plates' own presentation; while boss bar elites are on it keeps the client's enemy plates up |
 | `AZS_RequestAbilities()` + `AZS.On("AZSABILITIES", …)` | Learned abilities incl. passives/racials | Snapshot; throttled to ≤ 1 request / 5 s; re-requested on entering the world |
 | `AZS_ABILITIES`, `AZS_SPELLS` | Merged ability list (dedup by key) | Abilities win on conflicts; spells fill gaps while the snapshot is pending |
 | `AZS_GetMeterLoadout({apiVersion=1, runId, ownerId})` | In-run jewelry | Returns answer+nil or nil+`{code, message, retryable, …}`; never raises. Refreshed ≤ 1× / 2 s. Row shape probed defensively. |
@@ -155,8 +226,10 @@ about it is hardcoded.
   carry upgrade sections (as the original game's did) is under
   investigation: `/sui reborn probe` now dumps raw native action and
   spell tooltip lines per ability for a before/after comparison. No
-  stacking assumption (additive vs multiplicative) is made anywhere,
-  and no upgrade effect text is invented.
+  stacking assumption (additive vs multiplicative) is made for these
+  rank-only records, and no upgrade effect text is invented. Card
+  previews carry the server's totals; since Reborn 0.8.9 a skill's card
+  lines add up (see `docs/research/damage-model.md`).
 - **Jewelry effects and tooltips — as far as the API allows.** Name,
   icon, slot, rank, and rarity are shown where the loadout gives them;
   per-item effect text and numeric bonuses are *not* shown, because
@@ -176,6 +249,14 @@ about it is hardcoded.
   effects show as a plain curse, with the raw banner captured by
   `/sui reborn probe`. Banners are not retold after a reload, so
   curses taken before a reload cannot be reconstructed.
+  Since Session 038 the Tracker counts each curse down from its native
+  hex (`AZS_HEXES`: `key`, `until` on the run clock, `secs`, `pct`;
+  keys `frenzy`, `surge`, `frailty`, `wither`), which also restores a
+  running curse after a reload. A curse with no duration and no hex,
+  such as "诅咒降临：怪潮蜂拥而至！", is a ten-second notice. The Russian
+  raid-warning text is translated before `RaidNotice_AddMessage` shows
+  it; rewriting the shown slot lost to the native slot shuffle when the
+  next banner arrived.
 
 ## Static data corrections (2026-11-25, from azreborn.com/data/v1)
 
@@ -402,7 +483,8 @@ unchanged in substance); the full audit is in the research notes
   stable row correspondence are verified across reload and replacement.
 - **Other native observations.** `AzerothSurvivors/Spells.lua` stores
   current tooltip text by spell key, `Cards.lua` handles `AZSCARDTIP`,
-  and `Units.lua` builds `AZS_HEXES` from `AZSHEX`. Establish the
+  and `Units.lua` builds `AZS_HEXES` from `AZSHEX` (now read for curse
+  countdowns, see Curses above). Establish the
   lifecycle and identity of each feed before incorporating it into
   tooltips or history. Static spell and amulet values describe base
   data. [Reborn Data files](https://azreborn.com/guides/data-api)
@@ -413,8 +495,9 @@ unchanged in substance); the full audit is in the research notes
   values, and whether `AZS_ABILITIES` includes every passive for every
   class. The code is written defensively for all of these, but only a
   real run can confirm them. See the checklist below.
-- **Ability upgrades**: rank only (above). No per-upgrade identity,
-  counts beyond rank rises, or cumulative bonuses.
+- **Ability upgrades**: choice history starts with the addon's first
+  run-scoped observation. A rank jump can reveal a gap. Unreconciled
+  modifiers remain unavailable and their card previews remain visible.
 - **Curses**: not exposed (above).
 - **Jewelry per-item effects**: not exposed (above).
 - **Treasure Goblin tracking, jewelry classifications, automation**:
@@ -503,15 +586,17 @@ run `/sui reborn probe` in that run and keep the output.
 - [ ] `/sui reborn abilities`: `source=abilities`, `complete=true`,
       and the listed passives/racials match what you see in the list.
 - [ ] Level an ability up: `/sui reborn upgrades` records one rank
-      increase for it. The tooltip does *not* claim a specific upgrade
-      was picked.
+      increase for diagnostics. Build's **Skill picks** shows the
+      confirmed choice and distinguishes the card preview from the applied
+      total. Compare the Build tooltip with the matching native tooltip.
 
 ### Jewelry
 - [ ] Pick an item and upgrade it. The worn row shows its name, icon and
       current effects once the native feed updates. Each native row stays
       separate even when two names match.
 - [ ] Hover live and saved rows. Both show the full native name and effects,
-      including decimals and special effects. The enhancement count is omitted.
+      including decimals and special effects. Check the enhancement count
+      after a new acquisition, a confirmed upgrade, and a replacement.
 - [ ] Compare `/sui reborn jewelry` before and after a fresh native observation.
       Expect `source=none` before receipt and `source=gear` after receipt,
       including when the game sends an empty list.

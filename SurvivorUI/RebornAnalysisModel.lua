@@ -10,6 +10,47 @@ function Model.Number(value)
 	if number and number > -math.huge and number < math.huge then return number end
 end
 
+local chineseUnits = { { 1e20, "垓" }, { 1e16, "京" }, { 1e12, "万亿" }, { 1e8, "亿" }, { 1e4, "万" } }
+local englishUnits = { { 1e21, "Sx" }, { 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+function Model.FormatNumber(value, language, compact, decimals)
+	local number = Model.Number(value)
+	if not number then return "—" end
+	decimals = decimals or 2
+	local function Print(n) return string.format("%."..decimals.."f", n) end
+	local scale, suffix = 1, ""
+	if compact then
+		local units = language == "zh" and chineseUnits or englishUnits
+		local function Pick(n)
+			for _, unit in ipairs(units) do
+				if math.abs(n) >= unit[1] then return unit end
+			end
+		end
+		-- A value that rounds up to the next unit takes it: 999,995 is 1M, not 1000K.
+		local unit = Pick(number)
+		local rounded = tonumber(Print(number / (unit and unit[1] or 1))) * (unit and unit[1] or 1)
+		if math.abs(rounded) >= 1e24 then
+			local mantissa, exponent = string.match(string.format("%.2e", number), "^(.-)e%+?(%d+)$")
+			return (string.gsub(mantissa, "%.?0+$", "")).."e"..exponent
+		end
+		unit = Pick(rounded) or unit
+		if unit then scale, suffix = unit[1], unit[2] end
+	end
+	local formatted = Print(number / scale)
+	if decimals > 0 then formatted = string.gsub(string.gsub(formatted, "0+$", ""), "%.$", "") end
+	if tonumber(formatted) == 0 then formatted = "0" end
+	return formatted..suffix
+end
+
+-- Sheet and offer inputs here are whole percentages. Convert critical
+-- damage bonus to the multiplier contribution above a normal hit.
+function Model.DamageRatio(before, after)
+	if before > -100 and after > -100 then return (100 + after) / (100 + before) end
+end
+
+function Model.ExpectedHitRatio(directRatio, beforeChance, beforeBonus, afterChance, afterBonus)
+	return directRatio * (1 + afterChance * afterBonus / 10000) / (1 + beforeChance * beforeBonus / 10000)
+end
+
 -- The native card renderer consumes a letter, amount and optional before/after totals.
 -- Keep the totals as server preview fields. Their multiplier semantics vary by line.
 function Model.Boosts(wire)
@@ -33,6 +74,16 @@ function Model.Boosts(wire)
 		nextAt = last + 1
 	end
 	if table.getn(boosts) > 0 then return boosts end
+end
+
+-- A skill's own cap on its upgrade lines, by card line letter. Reborn 0.8.3
+-- spells.toml gives Demonic Knowledge `haste_cap = 20`: its cooldown lines
+-- shorten the demons' attack interval by 20% at most in all. Other abilities
+-- and buffs can shorten the interval further; this caps only the skill's share.
+local skillCaps = { demonic_knowledge = { c = 20 } }
+
+function Model.SkillCap(key, code)
+	return skillCaps[key] and skillCaps[key][code]
 end
 
 -- Derived from the standard rank-card configuration in Reborn 0.7.4.
@@ -78,20 +129,29 @@ function Model.Skill(card, current, share)
 	return result
 end
 
-function Model.Jewelry(card, statKey, readCap)
-	if type(card.detail) ~= "string" or card.detail == "" or string.len(card.detail) > 2048 then return nil end
-	local result = { kind = "jewel", changes = {} }
-	for wire in string.gmatch(card.detail, "[^%^]+") do
+function Model.JewelryChanges(detail)
+	if type(detail) ~= "string" or detail == "" or string.len(detail) > 2048 then return nil end
+	local changes = {}
+	for wire in string.gmatch(detail, "[^%^]+") do
 		local label, before, after, way = string.match(wire, "^(.-)=(.-)=(.-)=(.)$")
 		if not label or label == "" or (way ~= "+" and way ~= "-" and way ~= "=")
-			or table.getn(result.changes) >= 8 then return nil end
+			or table.getn(changes) >= 8 then return nil end
+		table.insert(changes, { label = label, before = before, after = after, way = way })
+	end
+	if table.getn(changes) > 0 then return changes end
+end
+
+function Model.Jewelry(card, statKey, readCap)
+	local changes = Model.JewelryChanges(card.detail)
+	if not changes then return nil end
+	for _, change in ipairs(changes) do
+		local label, before, after, way = change.label, change.before, change.after, change.way
 		local from = Model.Number(string.match(before, "^%+?([%d%.]+)%%$"))
 		local to = Model.Number(string.match(after, "^%+?([%d%.]+)%%$"))
 		if not from then from = Model.Number(before) end
 		if not to then to = Model.Number(after) end
 		local percent = string.sub(before, -1) == "%" and string.sub(after, -1) == "%"
 		local flat = not string.find(before, "%%") and not string.find(after, "%%")
-		local change = { label = label, before = before, after = after, way = way }
 		if from and to and (percent or flat) and way ~= "=" then
 			change.delta = to - from
 			change.percent = percent
@@ -102,14 +162,16 @@ function Model.Jewelry(card, statKey, readCap)
 			change.stat = key
 			change.cap, change.room = readCap(key)
 		end
-		table.insert(result.changes, change)
 	end
-	if table.getn(result.changes) > 0 then return result end
+	return { kind = "jewel", changes = changes }
 end
 
--- Standard Campaign tier factors in 0.7.4. They do not include challenges, affixes or boss scripts.
-local HEALTH = { [0] = 1, 1.79, 1.97, 2.16, 2.45, 2.72 }
-local HIT = { [0] = 1, 1.65, 1.77, 1.88, 2.01, 2.16 }
+-- Campaign tier factors, Normal to Heroic V, from the Reborn 0.8.9 [difficulty] table: enemy
+-- health over the share of damage enemies still take (enemy_damage_reduction 0-10% and
+-- boss_damage_reduction 0-28%), and enemy damage. They do not include challenges, affixes or boss scripts.
+local HEALTH = { [0] = 1, 1.79 / 0.98, 2.2 / 0.96, 2.7 / 0.94, 3.3 / 0.92, 4.0 / 0.90 }
+local BOSS_HEALTH = { [0] = 1, 1.79 / 0.94, 2.2 / 0.89, 2.7 / 0.84, 3.3 / 0.79, 4.0 / 0.72 }
+local HIT = { [0] = 1, 1.65, 1.9, 2.15, 2.45, 2.8 }
 
 function Model.GearDemand(entry, tier)
 	if not entry or not HEALTH[tier] then return end
@@ -125,9 +187,9 @@ function Model.Map(reference, zone, tier)
 	return {
 		health = 100 * entry[1] / base[1] * HEALTH[tier],
 		late = entry[2],
-		bossHealth = 100 * entry[3] / base[3] * HEALTH[tier],
+		bossHealth = 100 * entry[3] / base[3] * BOSS_HEALTH[tier],
 		bossHit = 100 * entry[4] / base[4] * HIT[tier],
-		firstBossHealth = 100 * entry[5] / base[5] * HEALTH[tier],
+		firstBossHealth = 100 * entry[5] / base[5] * BOSS_HEALTH[tier],
 		firstBossHit = 100 * entry[6] / base[6] * HIT[tier],
 	}
 end

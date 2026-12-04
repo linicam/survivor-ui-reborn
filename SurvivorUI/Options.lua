@@ -173,6 +173,7 @@ panel:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUIOptions")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(panel) end
 
 local function Text(parent, size, color, flags)
 	local text = parent:CreateFontString(nil, "OVERLAY")
@@ -1769,6 +1770,12 @@ local function GameShown(game, oursOn)
 	return not oursOn() and not DB()[game.key] and not (game.also and DB()[game.also])
 end
 
+-- Both unticked: nothing stands in for the part (Sessions 036 and 037 had no boss bars this way).
+local function NeitherShown(game, oursOn)
+	return not game.paired and not oursOn() and not GameShown(game, oursOn) and not (game.also and DB()[game.also])
+end
+local NEITHER_SHOWN = "Neither shows now: tick SurvivorUI's or the game's to bring one back."
+
 -- Ticked on: SurvivorUI's goes (and what else stood in), the Default comes;
 -- ticked off: it goes, and with SurvivorUI's off, neither shows.
 local function GameToggle(game, oursOn, oursToggle)
@@ -1826,6 +1833,7 @@ local function GameTick(page, x, y, width, label, game, oursOn, oursToggle, relo
 			and "The game's own {1}, shown while SurvivorUI's is off. Ticked, SurvivorUI's goes (and the run tracker's boss health); untick both for neither."
 			or "The game's own {1}, shown while SurvivorUI's is off. Ticked, SurvivorUI's goes; untick both for neither.",
 			SurvivorUI_OT(game.name)), 1, 1, 1, 1)
+		if NeitherShown(game, oursOn) then GameTooltip:AddLine(SurvivorUI_OT(NEITHER_SHOWN), 1, 0.45, 0.4, 1) end
 		if reload then GameTooltip:AddLine(SurvivorUI_OT("Takes hold after a reload."), 0.6, 0.6, 0.65, 1) end
 		GameTooltip:Show()
 	end)
@@ -1882,6 +1890,9 @@ local function ModuleCheck(page, x, y, item)
 		GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
 		GameTooltip:SetText(SurvivorUI_OT(label), color[1], color[2], color[3])
 		GameTooltip:AddLine(SurvivorUI_OT(tip), 1, 1, 1, 1)
+		if game and NeitherShown(game, isOn) then
+			GameTooltip:AddLine(SurvivorUI_OT(NEITHER_SHOWN), 1, 0.45, 0.4, 1)
+		end
 		if usable and not usable() then
 			GameTooltip:AddLine(SurvivorUI_OT("Not installed: it comes in the same download."), 1, 0.45, 0.4, 1)
 		elseif reload then
@@ -2022,10 +2033,21 @@ if SurvivorUI_ClassicCardsAvailable and SurvivorUI_ClassicCardsAvailable() then
 	table.insert(MODULES[4][2], { "Classic upgrade cards", SurvivorUI_ClassicCardsOn, SurvivorUI_ToggleClassicCards,
 		"Use SurvivorUI's compact spell and jewelry card layout. The game's controls stay in place.",
 		nil, nil, { name = "upgrade cards", paired = true } })
+	table.insert(MODULES[4][2], { "Card damage estimates", OnUnlessOff("rebornDamagePreview"), function()
+		Flip("rebornDamagePreview")()
+		if SurvivorUI_RebornAnalysis and SurvivorUI_RebornAnalysis.RefreshCardDisplay then
+			SurvivorUI_RebornAnalysis.RefreshCardDisplay()
+		end
+	end,
+		"Show damage estimates on supported Classic upgrade cards." })
 end
 if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
 	table.insert(MODULES[4][2], { "Translate curse warnings", OnUnlessOff("rebornCurseWarnings"), Flip("rebornCurseWarnings"),
 		"Translate recognized curse warnings. Off uses the game's original warning text." })
+	if SurvivorUI_RebornProgression then
+		table.insert(MODULES[3][2], { "Skill upgrades", SurvivorUI_RebornProgression.Enabled, SurvivorUI_RebornProgression.Toggle,
+			"Open skill upgrades from Build or Run History." })
+	end
 end
 
 for group = 1, table.getn(MODULES) do
@@ -4607,7 +4629,7 @@ do
 		KINDS = {
 			{ group = "Boss", name = "Bosses", key = "bossBarsBosses", help = "A bar for each boss alive, the final boss on top." },
 			{ group = "Guardian", name = "Guardians", key = "bossBarsGuardians", help = "A bar for each lair guardian once awake (or hurt)." },
-			{ group = "Elite", name = "Elites", key = "bossBarsElites", only = true, help = "The elites alive get a bar too, under the bosses and guardians." },
+			{ group = "Elite", name = "Elites", key = "bossBarsElites", only = true, help = "The elites alive get a bar too, under the bosses and guardians. In Reborn, only those near enough for a nameplate (about 20 yards), read from Survivor Plates." },
 		},
 		-- Sample debuffs in the game's order: yours (a warrior's) and a
 		-- friend's mixed, each part gone and seconds left.
@@ -4878,7 +4900,8 @@ do
 		self:Begin()
 		local look = SurvivorUI_BossBarsLook
 		if DB().bossBars == false or not look then
-			BB.Note(self, "No boss bars")
+			BB.Note(self, NeitherShown(GAME.bosses, OnUnlessOff("bossBars")) and "No boss bars: SurvivorUI's are off and the game's are hidden"
+				or "No boss bars")
 			return
 		end
 		local shape = look.Shape()
@@ -4962,7 +4985,7 @@ do
 	----------------------------------------------------------------------------
 	-- Each kind: on or off, and how its health reads.
 
-	Kit.Section(tab, "Bars", "Each kind on its own, with how its health reads (Off: the name alone). Bosses: every boss alive, the final boss on top. Guardians: the lair guardians once awake. Elites: the elites alive. The game sends no debuffs for elites: an elite's show while it is your target or under the mouse, all as yours. Each kind's size is under Advanced.")
+	Kit.Section(tab, "Bars", "Each kind on its own, with how its health reads (Off: the name alone). Bosses: every boss alive, the final boss on top. Guardians: the lair guardians once awake. Elites: the elites alive (in Reborn, those within nameplate range). The game sends no debuffs for elites: an elite's show while it is your target or under the mouse, all as yours. Each kind's size is under Advanced.")
 	for index = 1, table.getn(BB.KINDS) do
 		local kind = BB.KINDS[index]
 		local top = tab.y
@@ -10853,7 +10876,7 @@ do
 		Kit.Join(tab)
 
 		Kit.Foot(tab, { reset = Asked("Nameplates back to default?",
-			"The plates on: the elites', guardians', bosses' and every friend's, not the rank and file's, your target's only with its kind; a name on every plate, the debuffs inside, overlapping, clicks through, V and Shift+V ignored, the first size. The key stays.", "Back to default",
+			"No plates: every kind off, the enemies' and the friends'; your target's only with its kind; a name on every plate, the debuffs inside, overlapping, clicks through, V and Shift+V ignored, the first size. The key stays.", "Back to default",
 			function()
 				if SurvivorPlates_Defaults then
 					SurvivorPlates_Defaults()
@@ -11623,14 +11646,14 @@ do
 				-- Added 2026-11-25 from the official data (range as there):
 				{ "battle_shout", "Battle Shout", 30 }, { "bladestorm", "Bladestorm", 8 }, { "heroic_throw", "Heroic Throw", 30 }, { "shield_wall", "Shield Wall", 0 }, { "shockwave", "Shockwave", 10 }, { "victory_rush", "Victory Rush", 10 } },
 			PALADIN = { { "consecration", "Consecration", 8, "radius" }, { "exorcism", "Exorcism", 25 }, { "hammer_of_wrath", "Hammer of Wrath", 28 },
-				{ "holy_shock", "Holy Shock", 22 }, { "holy_wrath", "Holy Wrath", 12, "radius" }, { "judgement", "Judgement", 12 },
+				{ "holy_shock", "Holy Shock", 22 }, { "holy_wrath", "Holy Wrath", 12, "radius" }, { "judgement", "Judgement of Light", 12 },
 				{ "hammer_of_justice", "Hammer of Justice", 12 }, { "redemption", "Redemption", 8, "radius" },
 				-- Added 2026-11-25 from the official data (range as there):
 				{ "avengers_shield", "Avenger's Shield", 30 }, { "avenging_wrath", "Avenging Wrath", 30 }, { "crusader_strike", "Crusader Strike", 10 }, { "divine_shield", "Divine Shield", 0 }, { "divine_storm", "Divine Storm", 8 }, { "hammer_of_the_righteous", "Hammer of the Righteous", 10 }, { "holy_light", "Holy Light", 0 }, { "holy_shield", "Holy Shield", 30 }, { "sacred_shield", "Sacred Shield", 0 } },
 			HUNTER = { { "auto_shot", "Auto Shot", 32 }, { "arcane_shot", "Arcane Shot", 32 }, { "multi_shot", "Multi-Shot", 30 },
 				{ "serpent_sting", "Serpent Sting", 30 }, { "volley", "Volley", 28 }, { "kill_command", "Kill Command", 30 },
 				{ "concussive_shot", "Concussive Shot", 30 }, { "aimed_shot", "Aimed Shot", 35 }, { "immolation_trap", "Immolation Trap", 7, "radius" },
-				{ "frost_trap", "Frost Trap", 10, "radius" }, { "hunters_mark", "Hunter's Mark", 8, "radius" },
+				{ "frost_trap", "Freezing Trap", 10, "radius" }, { "hunters_mark", "Hunter's Mark", 8, "radius" },
 				-- Added 2026-11-25 from the official data (range as there):
 				{ "black_arrow", "Black Arrow", 30 }, { "chimera_shot", "Chimera Shot", 35 }, { "explosive_shot", "Explosive Shot", 30 }, { "explosive_trap", "Explosive Trap", 9 }, { "kill_shot", "Kill Shot", 35 }, { "rapid_fire", "Rapid Fire", 30 }, { "steady_shot", "Steady Shot", 32 } },
 			ROGUE = { { "sinister_strike", "Sinister Strike", 8 }, { "eviscerate", "Eviscerate", 8 }, { "blade_flurry", "Blade Flurry", 7, "radius" },
@@ -11658,14 +11681,14 @@ do
 			WARLOCK = { { "shadow_bolt", "Shadow Bolt", 30 }, { "corruption", "Corruption", 30 }, { "immolate", "Immolate", 30 },
 				{ "curse_of_agony", "Curse of Agony", 30 }, { "rain_of_fire", "Rain of Fire", 30 }, { "hellfire", "Hellfire", 7, "radius" },
 				{ "death_coil", "Death Coil", 25 }, { "searing_pain", "Searing Pain", 26 }, { "drain_life", "Drain Life", 22 }, { "fear", "Fear", 20 },
-				{ "soul_fire", "Soulfire", 35 },
+				{ "soul_fire", "Soul Fire", 35 },
 				-- Added 2026-11-25 from the official data (range as there):
 				{ "chaos_bolt", "Chaos Bolt", 35 }, { "demonic_empowerment", "Demonic Empowerment", 0 }, { "demonic_knowledge", "Demonic Knowledge", 0 }, { "haunt", "Haunt", 30 }, { "metamorphosis", "Metamorphosis", 30 }, { "shadowflame", "Shadowflame", 10 }, { "shadowfury", "Shadowfury", 30 }, { "unstable_affliction", "Unstable Affliction", 30 } },
 			DRUID = { { "wrath", "Wrath", 30 }, { "moonfire", "Moonfire", 30 }, { "starfire", "Starfire", 32 }, { "hurricane", "Hurricane", 28 },
-				{ "insect_swarm", "Insect Swarm", 28 }, { "entangling_roots", "Entangling Roots", 25 }, { "swipe", "Swipe", 7, "radius" },
+				{ "insect_swarm", "Insect Swarm", 28 }, { "entangling_roots", "Entangling Roots", 25 }, { "swipe", "Swipe (Bear)", 7, "radius" },
 				{ "faerie_fire", "Faerie Fire", 8, "radius" }, { "shred", "Shred", 7 },
 				-- Added 2026-11-25 from the official data (range as there):
-				{ "barkskin", "Barkskin", 0 }, { "berserk", "Berserk", 30 }, { "lacerate", "Lacerate", 10 }, { "mangle", "Mangle", 10 }, { "regrowth", "Regrowth", 0 }, { "rejuvenation", "Rejuvenation", 0 }, { "starfall", "Starfall", 30 }, { "thorns", "Thorns", 30 }, { "typhoon", "Typhoon", 12 }, { "wild_growth", "Wild Growth", 0 } },
+				{ "barkskin", "Barkskin", 0 }, { "berserk", "Berserk", 30 }, { "lacerate", "Lacerate", 10 }, { "mangle", "Mangle (Bear)", 10 }, { "regrowth", "Regrowth", 0 }, { "rejuvenation", "Rejuvenation", 0 }, { "starfall", "Starfall", 30 }, { "thorns", "Thorns", 30 }, { "typhoon", "Typhoon", 12 }, { "wild_growth", "Wild Growth", 0 } },
 			DEATHKNIGHT = { { "anti_magic_shell", "Anti-Magic Shell", 0 }, { "blood_boil", "Blood Boil", 10 }, { "chains_of_ice", "Chains of Ice", 20 }, { "death_and_decay", "Death and Decay", 30 }, { "death_strike", "Death Strike", 10 }, { "dk_death_coil", "Death Coil", 30 }, { "frost_strike", "Frost Strike", 10 }, { "heart_strike", "Heart Strike", 10 }, { "horn_of_winter", "Horn of Winter", 30 }, { "howling_blast", "Howling Blast", 10 }, { "icebound_fortitude", "Icebound Fortitude", 0 }, { "icy_touch", "Icy Touch", 10 }, { "obliterate", "Obliterate", 10 }, { "pestilence", "Pestilence", 10 }, { "plague_strike", "Plague Strike", 10 }, { "scourge_strike", "Scourge Strike", 10 }, { "summon_gargoyle", "Summon Gargoyle", 30 }, { "unholy_blight", "Unholy Blight", 10 } },
 			MONK = { { "black_ox_statue", "Summon Black Ox Statue", 10 }, { "blackout_kick", "Blackout Kick", 10 }, { "breath_of_fire", "Breath of Fire", 10 }, { "charging_ox_wave", "Charging Ox Wave", 16 }, { "chi_burst", "Chi Burst", 18 }, { "chi_explosion", "Chi Explosion", 10 }, { "chi_orbit", "Chi Orbit", 0 }, { "chi_wave", "Chi Wave", 25 }, { "crackling_jade_lightning", "Crackling Jade Lightning", 25 }, { "expel_harm", "Expel Harm", 0 }, { "exploding_keg", "Exploding Keg", 30 }, { "fists_of_fury", "Fists of Fury", 9 }, { "fortifying_brew", "Fortifying Brew", 0 }, { "healing_sphere", "Healing Sphere", 0 }, { "hundred_hand_slap", "Hundred-Hand Slap", 10 }, { "invoke_xuen", "Invoke Xuen, the White Tiger", 30 }, { "jab", "Jab", 10 }, { "keg_smash", "Keg Smash", 10 }, { "leg_sweep", "Leg Sweep", 6 }, { "mana_tea", "Mana Tea", 0 }, { "renewing_mist", "Renewing Mist", 0 }, { "ring_of_peace", "Ring of Peace", 0 }, { "rising_sun_kick", "Rising Sun Kick", 10 }, { "rushing_jade_wind", "Rushing Jade Wind", 0 }, { "song_of_chiji", "Song of Chi-Ji", 14 }, { "spinning_crane_kick", "Spinning Crane Kick", 0 }, { "storm_earth_and_fire", "Storm, Earth, and Fire", 30 }, { "strike_of_the_windlord", "Strike of the Windlord", 10 }, { "tiger_palm", "Tiger Palm", 10 }, { "tigereye_brew", "Tigereye Brew", 30 }, { "touch_of_death", "Touch of Death", 10 }, { "whirling_dragon_punch", "Whirling Dragon Punch", 11 } },
 			DEMONHUNTER = { { "blade_dance", "Blade Dance", 8 }, { "blur", "Blur", 0 }, { "chaos_nova", "Chaos Nova", 8 }, { "chaos_strike", "Chaos Strike", 10 }, { "collapsing_star", "Collapsing Star", 25 }, { "consume", "Consume", 25 }, { "darkness", "Darkness", 0 }, { "demon_spikes", "Demon Spikes", 0 }, { "demons_bite", "Demon's Bite", 10 }, { "dh_metamorphosis", "Metamorphosis", 30 }, { "eye_beam", "Eye Beam", 20 }, { "fel_devastation", "Fel Devastation", 15 }, { "fel_rush", "Fel Rush", 14 }, { "felblade", "Felblade", 15 }, { "fiery_brand", "Fiery Brand", 20 }, { "immolation_aura", "Immolation Aura", 0 }, { "shear", "Shear", 10 }, { "sigil_of_flame", "Sigil of Flame", 25 }, { "sigil_of_misery", "Sigil of Misery", 25 }, { "soul_cleave", "Soul Cleave", 8 }, { "spectral_sight", "Spectral Sight", 40 }, { "spirit_bomb", "Spirit Bomb", 8 }, { "the_hunt", "The Hunt", 35 }, { "throw_glaive", "Throw Glaive", 25 }, { "vengeful_retreat", "Vengeful Retreat", 6 }, { "void_metamorphosis", "Void Metamorphosis", 25 }, { "void_ray", "Void Ray", 25 } },
@@ -12265,6 +12288,7 @@ mini:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUIOptionsMini")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(mini) end
 
 -- Closed for good (not put away to show the window again): move mode ends
 -- and the tab's pieces lock again, as when the window closes.

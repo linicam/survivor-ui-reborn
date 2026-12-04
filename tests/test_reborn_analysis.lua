@@ -4,6 +4,47 @@ dofile("SurvivorUI/RebornAnalysisModel.lua")
 dofile("SurvivorUI/RebornMapReference.lua")
 local model = SurvivorUI_RebornAnalysisModel
 local function near(a, b) assert(math.abs(a - b) < 0.000001, tostring(a) .. " ~= " .. tostring(b)) end
+do
+	local function formats(value, zh, en, plain, decimals)
+		local got = { model.FormatNumber(value, "zh", true, decimals), model.FormatNumber(value, "en", true, decimals),
+			model.FormatNumber(value, "en", false, decimals) }
+		local want = { zh, en, plain }
+		for index = 1, plain and 3 or 2 do
+			assert(got[index] == want[index], tostring(value) .. ": got " .. tostring(got[index]) .. " want " .. tostring(want[index]))
+		end
+	end
+	formats(0, "0", "0", "0")
+	formats(-0.001, "0", "0", "0")
+	formats(1.5, "1.5", "1.5", "1.5")
+	formats(2.10, "2.1", "2.1", "2.1")
+	formats(12.345678, "12.35", "12.35", "12.35")
+	formats(999.994, "999.99", "999.99", "999.99")
+	formats(999.995, "1000", "1K", "1000")
+	formats(9960, "9960", "9.96K", "9960")
+	formats(9999.994, "9999.99", "10K", "9999.99")
+	formats(9999.995, "1万", "10K", "10000")
+	formats(12345.678, "1.23万", "12.35K", "12345.68")
+	formats(999994, "100万", "999.99K", "999994")
+	formats(999995, "100万", "1M", "999995")
+	formats(-999995, "-100万", "-1M", "-999995")
+	formats(99995000, "9999.5万", "100M", "99995000")
+	formats(99999999.9, "1亿", "100M", "99999999.9")
+	formats(1e12, "1万亿", "1T", "1000000000000")
+	formats(9.999999e23, "1e24", "1e24")
+	formats(-1.5e30, "-1.5e30", "-1.5e30")
+	formats(999.6, "1000", "1K", "1000", 0)
+	formats(1234, "1234", "1K", "1234", 0)
+	for _, unknown in ipairs({ "n/a", {}, 0 / 0, math.huge, -math.huge }) do
+		assert(model.FormatNumber(unknown, "zh", true) == "—" and model.FormatNumber(unknown, "en", false) == "—")
+	end
+	print("PASS: shared number formatter rounds across unit boundaries in zhCN and enUS")
+end
+near(model.DamageRatio(84, 112.3), 2.123 / 1.84)
+near(model.DamageRatio(0, 34), 1.34)
+assert(not model.DamageRatio(-100, 0))
+near(model.ExpectedHitRatio(1, 30, 100, 40, 100), 1.4 / 1.3)
+near(model.ExpectedHitRatio(1, 30, 100, 30, 130), 1.39 / 1.3)
+near(model.ExpectedHitRatio(1.2, 30, 100, 40, 130), 1.2 * 1.52 / 1.3)
 local spell = { key = "shadow_bolt", spell = 686, rank = 1, cdmax = 1.4 }
 local card = { key = "shadow_bolt", spell = 686, rank = 2, new = 0, rarity = 4, lines = "d65:0:65c23:0:23" }
 local value = assert(model.Skill(card, spell, 0.45))
@@ -53,7 +94,11 @@ assert(maps == 48 and not model.Map(reference, "community", 0))
 assert(not model.Map(reference, "naxx", 6))
 local map = model.Map(reference, "naxx", 0)
 assert(map.health == 100 and map.bossHealth == 100 and map.bossHit == 100 and map.firstBossHealth == 100)
-near(model.Map(reference, "naxx", 5).bossHit, 216)
+local heroic = model.Map(reference, "naxx", 5)
+near(heroic.bossHit, 280)
+near(heroic.health, 400 / 0.9)
+near(heroic.bossHealth, 400 / 0.72)
+near(model.GearDemand(reference.naxx, 5).output, reference.naxx[1] * 4 / 0.9)
 
 local samples = {}
 for time = 0, 50, 5 do

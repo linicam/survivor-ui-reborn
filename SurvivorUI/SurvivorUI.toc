@@ -11,6 +11,7 @@
 Perf.lua
 SurvivorUI.lua
 RebornCompat.lua
+Popups.lua
 BuildInfo.lua
 RebornDiagnostics.lua
 LocaleData.lua
@@ -41,6 +42,8 @@ Marks.lua
 Affixes.lua
 RebornMapReference.lua
 RebornAnalysisModel.lua
+RebornProgression.lua
+RebornDamage.lua
 RebornAnalysis.lua
 Tracker.lua
 AbilityTooltip.lua
@@ -57,6 +60,7 @@ BuildList.lua
 JewelryData.lua
 Jewelry.lua
 RunHistory.lua
+RebornProgressionView.lua
 Career.lua
 Guide.lua
 Confirm.lua

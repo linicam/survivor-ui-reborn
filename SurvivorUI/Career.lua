@@ -99,6 +99,7 @@ window:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUICareer")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 
 local title = Font(window, 16, GOLD)
 title:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, -10)

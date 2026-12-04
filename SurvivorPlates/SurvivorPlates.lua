@@ -48,8 +48,8 @@
 -- leave that enemy to the plate (SurvivorPlates_PlateShows).
 --
 -- Each kind is chosen on its own (/splates, or Survivor UI's options): the
--- enemies' four, normal, elites, guardians and bosses (all but the rank and
--- file by default, as SurvivorUI Classic's; a kind left out shows as your
+-- enemies' four, normal, elites, guardians and bosses (all off by default
+-- in this Reborn edition, as are the friends'; a kind left out shows as your
 -- target only with /splates target: the game moves the target on its own,
 -- and with the rank and file left out its plate jumps from one to the next,
 -- asked for by Klopp), and the friends' three, your pets and summons and your
@@ -324,6 +324,13 @@ local function Classify(name, most)
 	return named or "normal"
 end
 
+-- Every kind off: no plate drawn, and none asked of the client unless your
+-- target's or Survivor UI's boss bars' elites need them (EnemiesWanted).
+local function ShowNone(show)
+	show.normal, show.elite, show.guardian, show.boss = false, false, false, false
+	show.pet, show.totem, show.party = false, false, false
+end
+
 local function Settings()
 	SurvivorPlatesDB = SurvivorPlatesDB or {}
 	local db = SurvivorPlatesDB
@@ -363,6 +370,14 @@ local function Settings()
 		db.names = true
 		db.targetPlate = false
 	end
+	-- SurvivorUI Reborn shows no plates by default (asked by its user,
+	-- 2026-12-03): the boss bars list the bosses, guardians and nearby elites.
+	-- Once for everyone; whoever wants plates turns their kinds on.
+	if db.defaults < 5 then
+		db.defaults = 5
+		ShowNone(db.show)
+		db.friendsChosen = true
+	end
 	db.scale = db.scale or 1
 	-- From v3.0.36 clicks go through the plates, as asked on Discord.
 	if db.clickThrough == nil then
@@ -378,6 +393,7 @@ local anchorUnits, plateUnits, unitPlates = {}, {}, {}
 local lit, litId, litOverlay     -- the enemy to line: its name, its unit's id, its plate
 local hovered                    -- the plate under the mouse
 local targetName, targetKind
+local plateSampleAt, plateSampleKey = 0, nil
 
 -- Other addons find the plates here: the art a plate is recognized by is
 -- blanked once it is skinned. Each entry has .plate and .stock.name.
@@ -436,10 +452,10 @@ if C_NamePlate and type(C_NamePlate.GetNamePlateForUnit) == "function" and AZS_U
 					plate = C_NamePlate.GetNamePlateForUnit(unit)
 					local guid = UnitGUID and UnitGUID(unit)
 					local id = guid and tonumber(string.sub(guid, -6), 16)
-					if plate and id then
+					if plate then
 						local previous = plateUnits[plate]
 						if previous then unitPlates[previous.token] = nil end
-						plateUnits[plate] = { token = unit, id = tostring(id), kind = KIND_OF[AZS_UnitKind(unit)] }
+						plateUnits[plate] = { token = unit, id = id and tostring(id), kind = KIND_OF[AZS_UnitKind(unit)] }
 						unitPlates[unit] = plate
 					end
 				end
@@ -448,11 +464,20 @@ if C_NamePlate and type(C_NamePlate.GetNamePlateForUnit) == "function" and AZS_U
 	end
 end
 
+-- Whether a plate's bar holds its unit's real health rather than a share of 100.
+local function RealHealth(low, high)
+	return low and high and high - low ~= 100 and high > 1
+end
+
 local function EnemyKind(overlay, name, isTarget, now)
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
 	local unit = plateUnits[overlay.plate]
 	if unit then
-		local kind = (isTarget and targetKind) or anchorUnits[unit.id] or unit.kind
+		if not unit.kind and now >= (unit.nextKind or 0) then
+			unit.kind = KIND_OF[AZS_UnitKind(unit.token)]
+			unit.nextKind = now + 0.5
+		end
+		local kind = (isTarget and targetKind) or (unit.id and anchorUnits[unit.id]) or unit.kind
 		if kind then return kind, claimed and kind == overlay.claim end
 	end
 	if claimed then return overlay.claim, true end
@@ -478,9 +503,11 @@ local function Claim()
 		return
 	end
 	local world, now, taken = WorldFrame:GetEffectiveScale(), GetTime(), {}
+	local eliteAnchors, eliteMisses = 0, 0
 	for index = 1, count do
 		local spot, anchor = entries[index], anchors[index]
 		if spot and spot.state == "onScreen" and spot.x then
+			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
 			local best, bestFar
 			for each = 1, shownCount do
 				local overlay = visible[each]
@@ -499,6 +526,19 @@ local function Claim()
 			if best then
 				taken[best] = true
 				best.claim, best.claimName, best.claimAt, best.unit = anchor.kind, anchor.name, now, anchor.unit
+			elseif anchor.kind == "elite" then
+				eliteMisses = eliteMisses + 1
+			end
+		end
+	end
+	if now >= plateSampleAt and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
+		plateSampleAt = now + 5
+		local run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
+		local key = tostring(run).."|"..eliteAnchors.."|"..eliteMisses
+		if key ~= plateSampleKey then
+			plateSampleKey = key
+			if eliteMisses > 0 then
+				SurvivorUI_RebornRecord("elite_plate_coverage", { anchors = eliteAnchors, unmatched = eliteMisses, frames = shownCount })
 			end
 		end
 	end
@@ -1025,7 +1065,7 @@ local function Update(overlay, settings, hasTarget, now)
 		overlay.lastName, overlay.lastFriend, overlay.lastHigh = name, friend, high
 		overlay.kindsVersion = kindsVersion
 		overlay.name:SetText(name)
-		local known = low and high and high - low ~= 100 and high > 1
+		local known = RealHealth(low, high)
 		overlay.baseKind = friend and FriendKind(name) or Classify(name, known and high or nil)
 		overlay.color = overlay.baseKind == "party" and ClassColor(PartyClass(name)) or nil
 		overlay.painted = nil
@@ -1379,6 +1419,28 @@ scanner:SetScript("OnUpdate", function()
 	end
 end)
 
+-- The elites whose plates are up, in their plates' order, for Survivor UI's
+-- boss bars in Reborn, whose game sends no elite health: hp and hpm where the
+-- plate holds the real health, else only its share.
+function SurvivorPlates_Elites()
+	local list = {}
+	for index = 1, shownCount do
+		local overlay = visible[index]
+		local stock = overlay.stock
+		local low, high = stock.health:GetMinMaxValues()
+		if overlay.kind == "elite" and low and high and high > low then
+			local name = stock.name:GetText()
+			local value = stock.health:GetValue() - low
+			local unit = plateUnits[overlay.plate]
+			local real = RealHealth(low, high)
+			table.insert(list, { kind = "elite", name = name, order = index, share = value / (high - low),
+				id = unit and unit.id or (overlay.claimName == name and overlay.unit) or nil,
+				hp = real and value or nil, hpm = real and high - low or nil })
+		end
+	end
+	return list
+end
+
 -- Whether any kind of the enemies' (friends false) or the friends' is on.
 local function AnyShown(friends)
 	for kind, on in pairs(Settings().show) do
@@ -1398,7 +1460,7 @@ local function EnemiesWanted()
 	if settings.hidden then
 		return false
 	end
-	if AnyShown(false) then
+	if AnyShown(false) or (SurvivorUI_BossBarsWantElites and SurvivorUI_BossBarsWantElites()) then
 		return true
 	end
 	return settings.targetPlate ~= false and UnitExists("target") and UnitCanAttack("player", "target") and true or false
@@ -1644,18 +1706,14 @@ function SurvivorPlates_Look(kind)
 		font = SurvivorUI_FONT or FONT, bump = FONT_BUMP, room = INSIDE_ROOM, debuffSize = DEBUFF_SIZE }
 end
 
--- Survivor UI's Reset this page: the plates as first installed, v3.0.53's
--- defaults, quietly: on; the rank and file off, the elites, guardians,
--- bosses and every friend on; a name on every plate; a target of a kind
--- left out without one; the debuffs inside; clicks through; V and Shift+V
--- ignored; overlapping; the first size. The key stays.
+-- Survivor UI's Reset this page: the plates as first installed, quietly:
+-- every kind off; a name on every plate; a target of a kind left out without
+-- one; the debuffs inside; clicks through; V and Shift+V ignored;
+-- overlapping; the first size. The key stays.
 function SurvivorPlates_Defaults()
 	local settings = Settings()
 	settings.hidden = nil
-	local show = settings.show
-	show.normal = false
-	show.elite, show.guardian, show.boss = true, true, true
-	show.pet, show.totem, show.party = true, true, true
+	ShowNone(settings.show)
 	settings.friendsChosen = true
 	settings.names = true
 	settings.targetPlate = false

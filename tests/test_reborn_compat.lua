@@ -70,13 +70,11 @@ end
 local scriptDir = arg and arg[0] or "tests/test_reborn_compat.lua"
 local repoRoot = string.gsub(scriptDir, "tests/test_reborn_compat%.lua$", "")
 if repoRoot == "" then repoRoot = "." end
-local raidNoticeHook
 local compatHandlers = {}
 AZS = { On = function(prefix, callback) compatHandlers[prefix] = callback end }
-RaidNotice_AddMessage = function() end
-hooksecurefunc = function(name, callback)
-	if name == "RaidNotice_AddMessage" then raidNoticeHook = callback end
-end
+-- The stock notice writes the text it is given into the first slot.
+RaidNotice_AddMessage = function(frame, text) if frame and frame.slot1 then frame.slot1:SetText(text) end end
+hooksecurefunc = function() end
 local chunk = assert(loadfile(repoRoot .. "/SurvivorUI/RebornCompat.lua"))
 chunk()
 
@@ -145,6 +143,26 @@ check("boss endless: mode time", nb and nb.mode == "time")
 eq("boss endless: countdown", nb and nb.countdown, 30)
 eq("boss endless: name is nil", nb and nb.name, nil)
 eq("boss endless: number", nb and nb.number, 9)
+eq("boss endless: no nbat keeps nb", SurvivorUI_RebornEndlessCountdown(), nil)
+
+-- Reborn 0.8.3: count down to `nbat` on the run clock. The next line's
+-- whole-second `nb` would step the count back up (1000 + 30 -> 1000.4 + 30).
+AZS_RUN.nbat = 1029.6
+AZS_GetRunTime = function() return 1012.35 end
+nb = SurvivorUI_RebornNextBoss()
+eq("boss endless nbat: countdown", nb and nb.countdown, 1029.6 - 1012.35)
+eq("boss endless nbat: text floors", SurvivorUI_RebornNextBossText(nb), "in 0:17")
+AZS_RUN.t, AZS_RUN.nb = 1012.4, 18
+eq("boss endless nbat: line does not move it", SurvivorUI_RebornEndlessCountdown(), 1029.6 - 1012.35)
+AZS_GetRunTime = function() return 1031 end
+eq("boss endless nbat: never negative", SurvivorUI_RebornEndlessCountdown(), 0)
+AZS_RUN.nbs = "up"
+eq("boss endless nbat: only while unknown", SurvivorUI_RebornEndlessCountdown(), nil)
+AZS_RUN.nbs, AZS_RUN.endless = "unknown", 0
+eq("boss endless nbat: Campaign ignores it", SurvivorUI_RebornEndlessCountdown(), nil)
+AZS_RUN.endless = 1
+AZS_GetRunTime = nil
+eq("boss endless nbat: no run clock", SurvivorUI_RebornEndlessCountdown(), nil)
 
 resetGame()
 AZS_RUN = { ph = "playing", nbs = "up", nbc = 2, nbn = "" }
@@ -531,6 +549,22 @@ SurvivorUI_RebornRecord("nested_payload", {
 local nested = sess.events[table.getn(sess.events)].data
 eq("diag: nested tooltip color preserved", nested.read.lines[1].color[2], 0.5)
 eq("diag: nested jewelry effect preserved", nested.jewelry.raw.sources.s1.icon.meta.effect.value, 3)
+eq("diag: no handshake yet leaves the game build unknown", sess.gameBuild, nil)
+AZS.PROTO, AZS.ServerProto, AZS.ServerBuild = 1, 1, "0.8.3"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("diag: handshake stamps the session's game build", sess.gameBuild, "0.8.3")
+eq("diag: handshake stamps the server protocol", sess.gameProto, 1)
+eq("diag: handshake stamps the interface protocol", sess.interfaceProto, 1)
+eq("diag: handshake is recorded as an event", sess.events[table.getn(sess.events)].type, "native_hello")
+local helloEvents = table.getn(sess.events)
+nativeDiagnosticHandlers.AZSHELLO()
+eq("diag: a repeated handshake is recorded once", table.getn(sess.events), helloEvents)
+AZS.ServerBuild = "0.8.4"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("diag: a later build keeps the first observation", sess.gameBuild, "0.8.3")
+eq("diag: a later build marks the session", sess.gameBuildChanged, true)
+eq("diag: a later build is recorded", sess.events[table.getn(sess.events)].data.build, "0.8.4")
+AZS.ServerBuild = "0.8.3"
 eq("diag: stop completes session", SurvivorUI_RebornRecordStop(), sid)
 eq("diag: completed status", sess.status, "completed")
 SurvivorUI_RebornRecordAuto(true)
@@ -538,6 +572,20 @@ eq("diag: auto on starts recording", SurvivorUI_RebornRecordStatus().active, tru
 local _, autoStopped = SurvivorUI_RebornRecordAuto(false)
 eq("diag: auto off stops recording", autoStopped, true)
 eq("diag: auto off inactive", SurvivorUI_RebornRecordStatus().active, false)
+local said = {}
+local chatFrame = DEFAULT_CHAT_FRAME
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(said, msg) end }
+SurvivorUI_RebornSlash("record combat on")
+eq("diag: combat summaries opt in by command", SurvivorUIDB.rebornRecordCombat, true)
+check("diag: a client without the combat text feed is reported", string.find(said[1] or "", "no combat text feed", 1, true) ~= nil, said[1])
+AZS_GetCombatTextEvents = function() return { cursor = "ct:0", events = {} } end
+SurvivorUI_RebornSlash("record combat on")
+check("diag: the opt-in is confirmed", string.find(said[2] or "", "summaries on", 1, true) ~= nil, said[2])
+SurvivorUI_RebornSlash("record status")
+check("diag: status reports combat summaries", string.find(said[3] or "", "combat=true", 1, true) ~= nil, said[3])
+SurvivorUI_RebornSlash("record combat off")
+eq("diag: combat summaries opt out by command", SurvivorUIDB.rebornRecordCombat, false)
+AZS_GetCombatTextEvents, DEFAULT_CHAT_FRAME = nil, chatFrame
 -- Repeated identical extra-button updates record one transition.
 SurvivorUI_RebornRecordStart()
 local db3 = SurvivorUIRebornDiagnostics
@@ -620,6 +668,47 @@ AZS_BANNERS = { { 57, "curse", nil, "", "诅咒降临：精英正在伏击你！
 local ambush = SurvivorUI_RebornCurses()
 eq("curse: elite ambush recognized", ambush.items[table.getn(ambush.items)].effectId, "elite_ambush")
 eq("curse: elite ambush has no invented countdown", ambush.items[table.getn(ambush.items)].left, nil)
+-- Session 038 seq 558: an instant horde with no duration, then a hex-backed curse.
+AZS_RUN = { id = "run-hex-test" }
+SurvivorUI_RebornCheckRun()
+AZS_GetRunTime = function() return 500 end
+AZS_BANNERS = { { 165, "curse", nil, "", "诅咒降临：怪潮蜂拥而至！", 2060 } }
+local rush = SurvivorUI_RebornCurses().items
+eq("curse: an instant horde is one notice", table.getn(rush), 1)
+eq("curse: the notice has no countdown", rush[1].left, nil)
+eq("curse: the notice drops the banner prefix", rush[1].text, "Horde rush")
+AZS_GetRunTime = function() return 511 end
+eq("curse: the notice leaves after ten seconds instead of staying for minutes", table.getn(SurvivorUI_RebornCurses().items), 0)
+AZS_BANNERS = { { 166, "curse", nil, "", "诅咒降临：某种新的诅咒！", 2070 } }
+local unknownNotice = SurvivorUI_RebornCurses().items
+eq("curse: an unknown curse without a duration is a notice", unknownNotice[1] and unknownNotice[1].event, true)
+eq("curse: its notice reads without the prefix", unknownNotice[1] and unknownNotice[1].text, "某种新的诅咒")
+AZS_BANNERS = { { 192, "curse", nil, "", "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!", 2269.95 } }
+AZS_HEXES = { { key = "frailty", ["until"] = 529, secs = 20, pct = 40 } }
+AZS_GetRunTime = function() return 513 end
+local frailty
+for _, item in ipairs(SurvivorUI_RebornCurses().items) do
+	if item.effectId == "damage_taken" then frailty = item end
+end
+eq("curse: the native hex sets the countdown", frailty and frailty.left, 16)
+AZS_HEXES = nil
+AZS_BANNERS = { { 197, "curse", nil, "", "你的脆弱消退了。", 2290 } }
+local function Lasting()
+	local found = {}
+	for _, item in ipairs(SurvivorUI_RebornCurses().items) do
+		if not item.event then table.insert(found, item) end
+	end
+	return found
+end
+eq("curse: the ending banner clears the hex-backed curse", table.getn(Lasting()), 0)
+AZS_HEXES = { { key = "wither", ["until"] = 530, secs = 25, pct = 60 } }
+local reloaded = Lasting()
+eq("curse: a hex alone shows its curse after a reload", reloaded[1] and reloaded[1].effectId, "healing_reduced")
+eq("curse: the hex-only curse keeps its percentage", reloaded[1] and reloaded[1].text, "Healing reduced 60%")
+eq("curse: the hex-only curse counts down", reloaded[1] and reloaded[1].left, 17)
+AZS_HEXES = { { key = "surge", ["until"] = 510, secs = 20, pct = 0 } }
+eq("curse: an ended hex is gone", table.getn(Lasting()), 0)
+AZS_HEXES = nil
 -- Racial cooldown interpolates from the Reborn cd sample.
 AZS_GetRunTime = function() return 100 end
 AZS_ABILITIES = { { key = "war_stomp", spell = 20549, rank = 1, passive = false, kind = "racial", cd = 10, cdmax = 15, name = "War Stomp", icon = "i", text = "t" } }
@@ -890,12 +979,12 @@ RaidWarningFrame = {
 	slot1 = { GetText = function() return warningText end, SetText = function(_, value) warningText = value end },
 	slot2 = { GetText = function() return bossText end, SetText = function(_, value) bossText = value end },
 }
-raidNoticeHook(RaidWarningFrame, warningText)
+RaidNotice_AddMessage(RaidWarningFrame, warningText)
 eq("curse: native raid warning in Chinese", warningText, "诅咒降临：敌人移动速度提高50%（20秒）！")
 eq("curse: adjacent warning stays intact", bossText, "Rift boss appeared")
 locale, localeTime = "en", 1008
 warningText = AZS_BANNERS[1].text
-raidNoticeHook(RaidWarningFrame, warningText)
+RaidNotice_AddMessage(RaidWarningFrame, warningText)
 eq("curse: native raid warning in English", warningText, "Curse: Enemy speed increased 50% (20 sec)!")
 curseClock = 320
 eq("curse: enemy movement expires", EnemySpeedCurse(), nil)
@@ -904,27 +993,41 @@ do
 	local damage = "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!"
 	local unknown = "Проклятие тяготеет над тобой: орда уходит (20 с)!"
 	warningText = horde
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: native horde warning translated", warningText, "Curse: Horde surges (20 sec)!")
 	warningText = damage
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: native damage warning translated", warningText, "Curse: Damage taken increased 40% (20 sec)!")
 	warningText = unknown
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: unknown Russian warning stays visible", warningText, unknown)
 	SurvivorUIDB.rebornCurseWarnings = false
 	warningText = horde
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("curse: native warning mode reads original text", warningText, horde)
 	SurvivorUIDB.rebornCurseWarnings = nil
 	locale, localeTime = "zh", 1010
 	warningText = horde
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	check("curse: Chinese horde warning keeps duration", warningText ~= horde and warningText:find("20秒", 1, true))
 	warningText = damage
-	raidNoticeHook(RaidWarningFrame, warningText)
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	check("curse: Chinese damage warning keeps percentage and duration",
 		warningText ~= damage and warningText:find("40%", 1, true) and warningText:find("20秒", 1, true))
+	warningText = "Проклятие тяготеет над тобой: исцеление снижено на 60% (25 с)!"
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	check("curse: screenshot healing warning is translated", warningText:find("60%", 1, true)
+		and warningText:find("25秒", 1, true))
+	warningText = "Проклятие тяготеет над тобой: твоё исцеление снижено на 60% (25 с)!"
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("curse: Session 038 healing warning with the possessive is translated", warningText, "诅咒降临：受到的治疗降低60%（25秒）！")
+	local passed
+	local stock = RaidNotice_AddMessage
+	RaidWarningFrame.slot1.SetText = function(_, value) passed = value end
+	stock(RaidWarningFrame, horde)
+	check("curse: the native call receives the translated text, so a later slot shuffle keeps it",
+		passed ~= horde and passed:find("20秒", 1, true))
+	RaidWarningFrame.slot1.SetText = function(_, value) warningText = value end
 	locale, localeTime, curseClock = "en", 1012, 360
 	local first = { id = 71, kind = "curse", text = AZS_BANNERS[1].text, time = localeTime }
 	AZS_BANNERS = { first }
@@ -933,11 +1036,16 @@ do
 	AZS_BANNERS = { first, { id = 72, kind = "curse", text = "狂乱消退了。", time = localeTime + 1 } }
 	eq("curse: verified frenzy ending clears speed early", EnemySpeedCurse(), nil)
 	eq("curse: ending replay retains raw message", AZS_BANNERS[2].text, "狂乱消退了。")
+	local priorZone = AZS_ZONE
+	AZS_ZONE = { run = "azs:r12345678" }
 	local objectives = SurvivorUI_RebornObjectiveText({ fin = 1200, target = 1320, hunt = "4,15", gk = 13 }, 1200)
 	eq("objectives: native target and hunt remain distinct", objectives, "Target time 22:00  ·  Minibosses 4/15")
 	eq("objectives: missing fields do not substitute boss data", SurvivorUI_RebornObjectiveText({ fin = 1200, bk = 4 }), nil)
 	eq("objectives: malformed hunt does not invent progress", SurvivorUI_RebornObjectiveText({ hunt = "4,0" }), nil)
 	eq("objectives: zero progress is observed", SurvivorUI_RebornObjectiveText({ hunt = "0,15" }), "Minibosses 0/15")
+	eq("objectives: campaign progress stays frozen in Endless",
+		SurvivorUI_RebornObjectiveText({ endless = 1, hunt = "15,15" }), "Campaign minibosses 0/15")
+	AZS_ZONE = priorZone
 end
 
 AZS_SPELLTIPS = {}
@@ -1104,6 +1212,98 @@ eq("native jewelry: replacement in next run accepted", #SurvivorUI_RebornJewelry
 SurvivorUI_RebornForgetRun()
 eq("native jewelry: reinitialization waits for fresh native snapshot", SurvivorUI_RebornJewelry().source, "none")
 AZS_GEN, AZS_GEAR, AZS_ARMOR, AZS_END_LOOT = nil, nil, nil, nil
+
+SurvivorUI_RebornRecordClear()
+AZS = { On = function() end, PROTO = 1, ServerProto = 1, ServerBuild = "0.8.3" }
+local capture = SurvivorUI_RebornRecordStart()
+eq("long diagnostic: a known handshake stamps the start", SurvivorUIRebornDiagnostics.sessions[capture].gameBuild, "0.8.3")
+for index = 1, 6100 do SurvivorUI_RebornRecord("stress_sample", { order = index }) end
+SurvivorUI_RebornRecord("native_revive", { down = 1 })
+SurvivorUI_RebornRecord("native_end", { result = "victory" })
+local last = SurvivorUI_RebornRecordStop()
+local lastSegment = SurvivorUIRebornDiagnostics.sessions[last]
+eq("long diagnostic: capture spans three ordered segments", #SurvivorUIRebornDiagnostics.order, 3)
+eq("long diagnostic: combined capture identity persists", lastSegment.captureId, capture)
+eq("long diagnostic: cumulative offset matches both sealed segments", lastSegment.seqBase, 5400)
+eq("long diagnostic: native result survives the old cap", lastSegment.events[#lastSegment.events - 1].type, "native_end")
+eq("long diagnostic: segment ends cleanly", lastSegment.status, "completed")
+eq("long diagnostic: segments keep the game build", lastSegment.gameBuild, "0.8.3")
+eq("long diagnostic: segments keep the interface protocol", lastSegment.interfaceProto, 1)
+
+-- One long capture: build changes across segments, a terminal event at a full
+-- segment, Campaign into Endless, the segment cap, eviction and an exit
+-- without stop.
+SurvivorUI_RebornRecordClear()
+local segs = SurvivorUIRebornDiagnostics
+local function fillUntilSegments(count)
+	local guard = 0
+	while (segs.sessions[segs.order[table.getn(segs.order)]].segment or 1) < count and guard < 40000 do
+		guard = guard + 1
+		SurvivorUI_RebornRecord("stress_sample", { order = guard })
+	end
+end
+AZS = { On = function() end, PROTO = 1, ServerProto = 1 }
+fakeTime = 2000
+local longCapture = SurvivorUI_RebornRecordStart()
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: a handshake without a build records none", segs.sessions[longCapture].gameBuild, nil)
+AZS.ServerBuild = "0.8.3"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: the first build is listed", segs.sessions[longCapture].gameBuilds and segs.sessions[longCapture].gameBuilds[1], "0.8.3")
+AZS.ServerBuild = nil
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: a later handshake without a build is not a change", segs.sessions[longCapture].gameBuildChanged, nil)
+AZS.ServerBuild = "0.8.3"
+fakeTime = 2100
+fillUntilSegments(2)
+local firstPart, secondPart = segs.sessions[segs.order[1]], segs.sessions[segs.order[2]]
+eq("segment start: a later part keeps the capture start", secondPart.captureStartedAt, 2000)
+eq("segment start: a later part starts when the previous one sealed", secondPart.startedAt, 2100)
+AZS.ServerBuild = "0.8.4"
+nativeDiagnosticHandlers.AZSHELLO()
+AZS.ServerBuild = "0.8.3"
+nativeDiagnosticHandlers.AZSHELLO()
+eq("build list: the first observation stays", secondPart.gameBuild, "0.8.3")
+eq("build list: the later build is kept", secondPart.gameBuilds and secondPart.gameBuilds[2], "0.8.4")
+eq("build list: a returning build is listed once", secondPart.gameBuilds and table.getn(secondPart.gameBuilds), 2)
+eq("build list: the change is flagged", secondPart.gameBuildChanged, true)
+eq("build list: a sealed part keeps only its own build", firstPart.gameBuilds and table.getn(firstPart.gameBuilds), 1)
+eq("build list: a sealed part is not flagged by a later build", firstPart.gameBuildChanged, nil)
+while table.getn(secondPart.events) < 3000 do SurvivorUI_RebornRecord("mark", { text = "terminal reserve" }) end
+SurvivorUI_RebornRecord("native_end", { result = "victory", endless = 0 })
+local thirdPart = segs.sessions[segs.order[3]]
+eq("full segment: a terminal event opens the next part", thirdPart and thirdPart.events[1].type, "native_end")
+eq("full segment: the next part continues the offsets", thirdPart and thirdPart.seqBase, firstPart.seq + 3000)
+eq("full segment: the sealed part is complete, not truncated", secondPart.status, "completed")
+SurvivorUI_RebornRecord("damage_context", { event = "run", run = "azs:r12345678", endless = 1, phase = "playing" })
+eq("Campaign to Endless: the Endless run follows the end in one capture", thirdPart.events[2].data.endless, 1)
+eq("Campaign to Endless: the capture identity is shared", thirdPart.captureId, longCapture)
+fillUntilSegments(10)
+local finalPart = segs.sessions[segs.order[10]]
+eq("segment cap: ten parts are stored", finalPart.segment, 10)
+while not finalPart.dropped.stress_sample do SurvivorUI_RebornRecord("stress_sample", { order = 0 }) end
+SurvivorUI_RebornRecord("boss_transition", { nextBoss = { mode = "endless", state = "arrived", number = 7 } })
+eq("segment cap: a boss phase transition survives low-priority drops", finalPart.events[table.getn(finalPart.events)].type, "boss_transition")
+while not finalPart.dropped.card_offer do SurvivorUI_RebornRecord("card_offer", { hand = {} }) end
+SurvivorUI_RebornRecord("native_end", { result = "defeat", endless = 1 })
+eq("segment cap: the terminal result survives critical drops", finalPart.events[table.getn(finalPart.events)].type, "native_end")
+eq("segment cap: no eleventh part is created", table.getn(segs.order), 10)
+SurvivorUI_RebornRecordStop()
+eq("segment cap: the final part ends truncated", finalPart.status, "truncated")
+eq("segment cap: the stop survives in the reserve", finalPart.events[table.getn(finalPart.events)].type, "session_stop")
+local nextCapture = SurvivorUI_RebornRecordStart()
+eq("eviction: a new capture discards the oldest part", segs.sessions[longCapture], nil)
+eq("eviction: the discard is counted", segs.droppedSessions, 1)
+eq("eviction: the next part still names the discarded predecessor", segs.sessions[secondPart.id].previous, longCapture)
+fillUntilSegments(3)
+eq("eviction: older parts give way to the recording capture", segs.sessions[secondPart.id], nil)
+check("eviction: the new capture's first part is retained while it records", segs.sessions[nextCapture] ~= nil)
+local activePart = segs.sessions[segs.order[table.getn(segs.order)]]
+dofile("SurvivorUI/RebornDiagnostics.lua")
+SurvivorUI_RebornRecordInitialize()
+eq("exit without stop: the active part is interrupted", activePart.status, "interrupted")
+eq("exit without stop: sealed parts stay complete", segs.sessions[nextCapture].status, "completed")
+eq("exit without stop: no new session starts without auto", segs.order[table.getn(segs.order)], activePart.id)
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

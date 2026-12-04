@@ -16,6 +16,11 @@
 -- or put after yours when a bar has more than it shows; the game does not say
 -- whose a debuff is, so one of your own spells counts as yours.
 --
+-- Reborn's AZS_UNITS lists only the bosses (AzerothSurvivorsAPI's
+-- GuardianUnits says so): there the guardians come from its lairs, whole-map,
+-- and the elites from Survivor Plates' nameplates, since the game sends no
+-- elite health and the client gives a plate only within 20 yards.
+--
 -- Click a bar to target that enemy. Hold Alt and drag a bar to move the column.
 -- The game's own boss bars are put away while these are on, and come back with
 -- /sui bosses. Needs the game's addon API (AZS_UNITS); without it nothing shows.
@@ -35,6 +40,7 @@ local MAX_BARS = 8              -- the most bars at once, unless chosen (bossBar
 local KINDS = {
 	final    = { order = 1, color = { 0.95, 0.25, 0.55 }, tag = "Final", group = "Boss" },
 	boss     = { order = 2, color = { 0.72, 0.32, 1.00 }, group = "Boss" },
+	rift     = { order = 2, color = { 0.72, 0.32, 1.00 }, group = "Boss" },
 	guardian = { order = 3, color = { 0.20, 0.75, 0.95 }, tag = "Guardian", group = "Guardian" },
 	-- The item qualities' order, each a little lighter: epic, rare, uncommon.
 	elite    = { order = 4, color = { 0.35, 1.00, 0.20 }, group = "Elite" },
@@ -683,7 +689,7 @@ local function FillDebuffs(bar, shape, group, id)
 	bar.name:SetWidth(BAR_WIDTH - (bar.valueRoom or VALUE_ROOM) - 8 - (bar.markRoom or 0) - inside)
 end
 
-local KIND_LABELS = { final = "Final boss", boss = "Boss", guardian = "Lair guardian", elite = "Elite" }
+local KIND_LABELS = { final = "Final boss", boss = "Boss", rift = "Boss", guardian = "Lair guardian", elite = "Elite" }
 
 local function Fill(bar, unit, shape)
 	local kind = Field(unit, "kind", 1) or "elite"
@@ -693,7 +699,8 @@ local function Fill(bar, unit, shape)
 	local hp = tonumber(Field(unit, "hp", 4)) or 0
 	local hpm = tonumber(Field(unit, "hpm", 5)) or 0
 	local state = tonumber(Field(unit, "state", 6)) or 0
-	local share = hpm > 0 and hp / hpm or 0
+	-- A plate that does not hold its enemy's real health gives only its share.
+	local share = hpm > 0 and hp / hpm or tonumber(unit.share) or 0
 
 	bar.unitName, bar.hp, bar.hpm = name, hp, hpm
 	bar.unitId = Field(unit, "id", 2)
@@ -724,7 +731,7 @@ local function Fill(bar, unit, shape)
 
 	-- An enraged boss (state 1) wears its name in red.
 	bar.name:SetText(name)
-	if state == 1 and (kind == "boss" or kind == "final") then
+	if state == 1 and style.group == "Boss" then
 		bar.name:SetTextColor(1, 0.35, 0.35)
 	else
 		bar.name:SetTextColor(1, 1, 1)
@@ -735,7 +742,7 @@ local function Fill(bar, unit, shape)
 		bar.value:SetText("")
 		bar.valueRoom = 4
 	else
-		if SurvivorUI_HealthText then
+		if SurvivorUI_HealthText and hpm > 0 then
 			bar.value:SetText(SurvivorUI_HealthText(hp, hpm, own.health))
 		else
 			bar.value:SetText(math.floor(share * 100 + 0.5).."%")
@@ -768,14 +775,56 @@ local function Wanted(unit, shape)
 	return true
 end
 
--- The kinds in their order; two of a kind by their ids, so they keep their places.
+-- The kinds in their order; two of a kind by their plates' order (Reborn's
+-- elites, whose ids a plate may not know), then their ids, so they keep their places.
 local function Before(a, b)
 	local ka = KINDS[Field(a, "kind", 1) or ""] or KINDS.elite
 	local kb = KINDS[Field(b, "kind", 1) or ""] or KINDS.elite
 	if ka.order ~= kb.order then
 		return ka.order < kb.order
 	end
+	if (a.order or 0) ~= (b.order or 0) then
+		return (a.order or 0) < (b.order or 0)
+	end
 	return (tonumber(Field(a, "id", 2)) or 0) < (tonumber(Field(b, "id", 2)) or 0)
+end
+
+-- The game's units; in Reborn (AZS_RequestAbilities is its own) also the
+-- guardians of its lairs and the elites on Survivor Plates' plates, each once.
+local function Units(shape)
+	local list, seen = {}, {}
+	for index = 1, table.getn(AZS_UNITS) do
+		table.insert(list, AZS_UNITS[index])
+		seen[tostring(Field(AZS_UNITS[index], "id", 2))] = true
+	end
+	if not AZS_RequestAbilities then
+		return list
+	end
+	local sources = {}
+	if shape.kinds.Guardian.on and AZS_API and AZS_API.GuardianUnits then
+		local ok, guardians = pcall(AZS_API.GuardianUnits)
+		if ok and type(guardians) == "table" then
+			table.insert(sources, guardians)
+		end
+	end
+	if shape.kinds.Elite.on and SurvivorPlates_Elites then
+		table.insert(sources, SurvivorPlates_Elites())
+	end
+	for _, units in ipairs(sources) do
+		for _, unit in ipairs(units) do
+			if not (unit.id and seen[tostring(unit.id)]) then
+				table.insert(list, unit)
+				if unit.id then seen[tostring(unit.id)] = true end
+			end
+		end
+	end
+	return list
+end
+
+-- Survivor Plates keeps the client's plates up while the elites' bars read them.
+function SurvivorUI_BossBarsWantElites()
+	local settings = Settings()
+	return settings.bossBars and settings.bossBarsElites and true or false
 end
 
 local SHAPE = { kinds = { Boss = {}, Guardian = {}, Elite = {} } }
@@ -788,8 +837,7 @@ local function Update()
 	if settings.bossBars and Playing() then
 		local shape = Shape(SHAPE)
 		local picked = {}
-		for index = 1, table.getn(AZS_UNITS) do
-			local unit = AZS_UNITS[index]
+		for _, unit in ipairs(Units(shape)) do
 			if Wanted(unit, shape) then
 				table.insert(picked, unit)
 			end

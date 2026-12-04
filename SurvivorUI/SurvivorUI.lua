@@ -876,9 +876,9 @@ local function Hide(name)
 end
 
 -- One way to write a big number, everywhere in the addon: thousands k,
--- millions M, billions B, trillions T, three figures where they fit, the
--- trailing zeros dropped: 950, 4.9k, 12k, 282.7k, 1.11M, 9.27B, 10.3B, 1.5T.
-local SIZES = { { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "k" } }
+-- millions M, billions B, trillions T, then Qa and Qi, three figures where
+-- they fit, the trailing zeros dropped: 950, 4.9k, 12k, 282.7k, 1.11M, 9.27B, 10.3B, 1.5T.
+local SIZES = { { 1e18, "Qi" }, { 1e15, "Qa" }, { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "k" } }
 
 local function Figures(scaled, decimals)
 	local text = string.format("%."..decimals.."f", scaled)
@@ -1002,7 +1002,8 @@ do
 		-- The cooldown sweep must refresh in combat too, when the
 		-- secure attribute may not change: poll the spell's cooldown.
 		frame:SetScript("OnUpdate", function(self, elapsed)
-			self.cdElapsed = (self.cdElapsed or 0) + (elapsed or 0)
+			self = self or this
+			self.cdElapsed = (self.cdElapsed or 0) + (elapsed or arg1 or 0)
 			if self.cdElapsed < 0.1 or not self.spell then
 				return
 			end
@@ -1024,6 +1025,54 @@ end
 do
 local extraButtonsReady = false
 local lastExtraButtonState = nil
+local passiveIcon
+-- The account passive takes the bar's seventh cell, Reborn's account-active
+-- button 7, while that button holds nothing; otherwise it sits under the bar.
+local function PlacePassive()
+	local inCell = not (HasAction and HasAction(7))
+	if passiveIcon.inCell == inCell then return end
+	passiveIcon.inCell = inCell
+	local size = inCell and BUTTON_SIZE or math.floor(BUTTON_SIZE * 0.72)
+	passiveIcon:ClearAllPoints()
+	if inCell then
+		passiveIcon:SetPoint("LEFT", row, "LEFT", 6 * (BUTTON_SIZE + BUTTON_GAP), 0)
+	else
+		passiveIcon:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 0, -4)
+	end
+	passiveIcon:SetWidth(size)
+	passiveIcon:SetHeight(size)
+end
+function SurvivorUI_SetRacialPassive(ability)
+	if not (ability and ability.icon) then
+		if passiveIcon then passiveIcon:Hide() end
+		return
+	end
+	if not passiveIcon then
+		passiveIcon = CreateFrame("Frame", nil, row)
+		passiveIcon:SetFrameLevel(row:GetFrameLevel() + 6)
+		passiveIcon:EnableMouse(true)
+		passiveIcon:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+		passiveIcon:SetScript("OnEvent", PlacePassive)
+		passiveIcon.icon = passiveIcon:CreateTexture(nil, "ARTWORK")
+		passiveIcon.icon:SetAllPoints(passiveIcon)
+		passiveIcon:SetScript("OnEnter", function()
+			local value = passiveIcon.ability
+			if not (value and GameTooltip) then return end
+			GameTooltip:SetOwner(passiveIcon, "ANCHOR_RIGHT")
+			GameTooltip:SetText(value.name or value.key)
+			if value.text and value.text ~= "" then GameTooltip:AddLine(value.text, 0.9, 0.9, 0.9, true) end
+			GameTooltip:Show()
+		end)
+		passiveIcon:SetScript("OnLeave", function()
+			if GameTooltip and GameTooltip:IsOwned(passiveIcon) then GameTooltip:Hide() end
+		end)
+	end
+	passiveIcon.ability = ability
+	passiveIcon.icon:SetTexture(ability.icon)
+	PlacePassive()
+	passiveIcon:Show()
+end
+
 local function RecordExtraButton(state, data)
 	if state == lastExtraButtonState then
 		return
@@ -4173,6 +4222,11 @@ function storm.Rest(line)
 		periodic, key = true, "dealt~"
 	end
 	amount = tonumber(amount)
+	-- A native line without its amount reads "for 0" (Session 038, late in the run): nothing to show.
+	if amount == 0 then
+		if SurvivorUI_RebornZeroHit then SurvivorUI_RebornZeroHit(line) end
+		return false
+	end
 	if crit and amount > SurvivorUI_CritFloor() then
 		return true
 	end
@@ -4211,7 +4265,9 @@ damageEvents:SetScript("OnEvent", function()
 		return
 	end
 	local target, amount, crit, periodic, source = ParseDamage(arg1 or "")
-	if target then
+	-- A zero amount is a native line without its number (Session 038), not a hit to show.
+	if target and tonumber(amount) == 0 and SurvivorUI_RebornZeroHit then SurvivorUI_RebornZeroHit(arg1) end
+	if target and tonumber(amount) ~= 0 then
 		-- A crit that beats its ability's best, or the run's biggest, as
 		-- chosen: its moment, held still.
 		if crit and not periodic then
@@ -4560,6 +4616,8 @@ SlashCmdList["SURVIVORUI"] = function(msg)
 		if SurvivorUI_ToggleBuild then
 			SurvivorUI_ToggleBuild()
 		end
+	elseif msg == "upgrades" and SurvivorUI_RebornProgression and SurvivorUI_RebornProgression.Show then
+		SurvivorUI_RebornProgression.Show()
 	elseif msg == "crits" then
 		if SurvivorUI_ToggleCrits then
 			SurvivorUI_ToggleCrits()
@@ -4658,7 +4716,7 @@ SlashCmdList["SURVIVORUI"] = function(msg)
 		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Survivor UI: /sui crits  shows or hides the Biggest Crits box (off by default)"))
 		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Survivor UI: /sui hover  switches the white outline around what the mouse is on"))
 		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Survivor UI: /sui scale 0.85  sizes the panels, 0.6 to 1.4, for smaller screens"))
-		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Reborn diagnostics: /sui reborn probe | record status | record auto on/off"))
+		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Reborn diagnostics: /sui reborn probe | record status | record auto on/off | record combat on/off"))
 		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Survivor UI: /sui meter  switches between SurvivorUI's damage meter, with the crits, and Default"))
 		DEFAULT_CHAT_FRAME:AddMessage(SurvivorUI_T("Survivor UI: /sui meter now  opens or closes the meter now: the last 30 seconds, since its Reset or the boss fight"))
 	end

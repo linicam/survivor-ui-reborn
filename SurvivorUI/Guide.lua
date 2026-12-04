@@ -7,7 +7,7 @@
 -- SurvivorUI_T, the game's names through SurvivorUI_Native (Locale.lua).
 --
 -- The rules, read in the game's 0.131 exe (game\mod.rs, game\upgrades.rs):
---   Luck: as in XpBar.lua. At m = 1 the weights add up to 100.
+--   Luck: XpBar.lua's SurvivorUI_CardOdds. At m = 1 the weights add up to 100.
 --   A hit = the spell's own number x Damage x Crit Dmg if it crits x the
 --     enemy's bonuses. Inside each, added; from one to the next, multiplied.
 --   Damage adds level, gear, jewelry, talents and the buffs that last a while
@@ -80,7 +80,7 @@ local YELLOW = { 1, 0.85, 0.3 }
 local TEAL = { 0.3, 0.9, 0.85 }
 local ORANGE = { 1, 0.5, 0.15 }
 local GREY = { 0.55, 0.55, 0.55 }
--- Common to Legendary, as CardOdds gives them.
+-- Common to Legendary, as SurvivorUI_CardOdds gives them.
 local RARITIES = {
 	{ "Common", { 0.62, 0.62, 0.62 } },
 	{ "Uncommon", { 0.12, 1, 0 } },
@@ -135,7 +135,7 @@ local GROUND = {
 	{ "Hurricane", "Spell_Nature_Cyclone", "DRUID", "Druid spell", GROUP, 28, 10, "1", "11", 9, "Slows them by 40% for 1.5 sec." },
 	{ "Volley", "Ability_Marksmanship", "HUNTER", "Hunter spell", GROUP, 28, 8, "1", "8.4", 8 },
 	{ "Immolation Trap", "Spell_Fire_FlameShock", "HUNTER", "Hunter spell", FEET, 7, 7, "1.9", "11", 9 },
-	{ "Frost Trap", "Spell_Frost_FreezingBreath", "HUNTER", "Hunter spell", FEET, 10, 10, "2.1", "8.4", 10, "Roots them for 1.5 sec; bosses for a quarter as long." },
+	{ "Freezing Trap", "Spell_Frost_FreezingBreath", "HUNTER", "Hunter spell", FEET, 10, 10, "2.1", "8.4", 10, "Roots them for 1.5 sec; bosses for a quarter as long." },
 }
 -- What touches the cap.
 local CAP_TALENTS = {
@@ -586,20 +586,6 @@ local function Rule(parent)
 	return rule
 end
 
--- Common to Legendary, 0 to 1, and their weights, for a roll with the given m.
-local function CardOdds(m)
-	local weights = { 60, 25 * m, 10 * m * m, 4 * m * m * m, m * m * m * m }
-	local total = 0
-	for index = 1, 5 do
-		total = total + weights[index]
-	end
-	local odds = {}
-	for index = 1, 5 do
-		odds[index] = weights[index] / total
-	end
-	return odds, weights
-end
-
 local function FlatButton(parent, label, width)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetWidth(width)
@@ -651,6 +637,7 @@ window:Hide()
 if UISpecialFrames then
 	table.insert(UISpecialFrames, "SurvivorUIGuide")
 end
+if SurvivorUI_RegisterPopup then SurvivorUI_RegisterPopup(window) end
 local heading = Text(window, "GameFontNormalLarge")
 heading:SetPoint("TOP", window, "TOP", 0, -10)
 heading:SetText(SurvivorUI_T("Guide"))
@@ -969,7 +956,7 @@ end
 
 -- A card's legendary at a Luck, level 30 and up, as the page writes a share.
 function LADDER.Legendary(luck)
-	local odds = CardOdds(1.3 + luck)
+	local odds = SurvivorUI_CardOdds(30, luck)
 	return string.format("%.0f%%", odds[5] * 100)
 end
 
@@ -986,6 +973,10 @@ function LADDER.Tip()
 		1, 1, 1, 1)
 	GameTooltip:AddLine(SurvivorUI_TF("That is why Legendary grows fastest: {1} a card at +0% Luck, {2} at +100%, {3} at +300%.",
 		LADDER.Legendary(0), LADDER.Legendary(1), LADDER.Legendary(3)), 1, 1, 1, 1)
+	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		GameTooltip:AddLine(SurvivorUI_T("|cffff8000A Legendary spell upgrade|r can carry a second line of another kind. The page's average counts one damage line."),
+			1, 1, 1, 1)
+	end
 	GameTooltip:Show()
 	SolidTip()
 end
@@ -1057,7 +1048,7 @@ end
 -- A row's numbers for a Luck, at level 30 and up (m = 1.3 + Luck). A count
 -- shows on its color from 5 cards.
 function LADDER.Fill(row, luck, label)
-	local odds = CardOdds(1.3 + luck)
+	local odds = SurvivorUI_CardOdds(30, luck)
 	local counts = Hundred(odds)
 	row.luck:SetText(label)
 	local done, x = 0, 16 + LADDER.label
@@ -1121,8 +1112,26 @@ local function BuildLuck(page)
 	local luck = Try(page, 8, page.y, 360, SurvivorUI_T("Your Luck"), 0, 3, 0.05, Signed, function(value) try.luck = value end)
 	MyHero(page, 400, page.y + 4)
 	page.y = page.y - 34
-	Tip(page, SurvivorUI_T("|cffffd100Level|r counts as 1% Luck a level, up to 30%. |cffffd100Luck has no cap.|r"))
-	Tip(page, SurvivorUI_T("|cffffd100Amulets|r roll with +50% Luck. |cffffd100A guardian's hoard|r adds +25%."))
+	Tip(page, SurvivorUI_T("|cffffd100Level|r adds 1% a level to the roll, up to 30% at level 30, apart from your Luck. |cffffd100Luck has no cap.|r"))
+	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
+	-- The shared outlook at a Luck, level 30 and up as the ladder is.
+	local function Outlook(luck)
+		local three, four = SurvivorUI_LuckOutlook(luck, 30, 3), SurvivorUI_LuckOutlook(luck, 30, 4)
+		return SurvivorUI_TF("At {1} Luck, level 30 and up: Legendary {2} a card, {3} in a hand of 3, {4} in Opening Hand's 4.",
+			Signed(luck), string.format("|cffff8000%.1f%%|r", three.legendary * 100),
+			string.format("|cffff8000%.1f%%|r", three.legendaryHand * 100), string.format("|cffff8000%.1f%%|r", four.legendaryHand * 100))
+			.."\n"..SurvivorUI_TF("A spell upgrade's damage line averages {1} (+18% to +65%). A ring or trinket pick averages {2} a Common one. {3}",
+			string.format("|cffffd100+%.1f%%|r", three.skillDamage), string.format("|cffffd100x%.2f|r", three.jewelryGrowth),
+			"|cffaaaaaa"..SurvivorUI_T("Rarity-weighted averages, not DPS.").."|r")
+	end
+	if reborn then
+		-- Room for the widest numbers the slider gives.
+		page.outlook = Words(page, 0, page.y, PAGE_WIDTH, Outlook(3), SMALL + 1)
+		page.y = page.y - page.outlook:GetHeight() - 6
+		Tip(page, SurvivorUI_T("Reborn 0.8.3: upgrade, ring and trinket cards; new spells roll one rarity lower. Amulets have fixed rarities; a hoard's bonus is excluded. Luck's effect on gear drops is not established."))
+	else
+		Tip(page, SurvivorUI_T("|cffffd100Amulets|r roll with +50% Luck. |cffffd100A guardian's hoard|r adds +25%."))
+	end
 
 	-- The hero's row in its place on the ladder, over a step of the same Luck.
 	local function Place(row, slot)
@@ -1134,6 +1143,7 @@ local function BuildLuck(page)
 	function page.Draw()
 		luck.Read(try.luck)
 		LADDER.Fill(mine, try.luck, SurvivorUI_TF("You {1}", Signed(try.luck)))
+		if page.outlook then page.outlook:SetText(Outlook(try.luck)) end
 		local slot, placed = 0, false
 		for index = 1, 6 do
 			local step = LADDER.steps[index]
@@ -3008,23 +3018,171 @@ local function BuildJewels(page)
 end
 
 ------------------------------------------------------------------------------
--- The window: the pages' names down its left, as the options' tabs.
+-- Reborn 0.8.3: short pages of what its configuration, client and guides
+-- establish, in place of the original game's calculators. Keep each
+-- statement in step with docs/research/reborn-guide-audit.md.
 
-local PAGES = {
-	{ "Luck", "luckladder", BuildLuck },  -- a new key: the page made over (2026-11-09) shows as unread
-	{ "Damage", "damage", BuildDamage },
-	{ "Crit", "crit", BuildCrit },
-	{ "Haste", "haste", BuildHaste },
-	{ "DoTs", "dots", BuildDots },
-	{ "Not DoTs", "ground", BuildGround },
-	{ "Reduction", "armor", BuildArmor },
-	{ "Speed", "reach", BuildReach },
+local REBORN = { MUTED = { 0.75, 0.75, 0.78 } }  -- what the pages leave out: lighter than GREY to read on its band
+
+function REBORN.Sheet(field, sign)
+	local value = AZS_RUNSTATS and tonumber(AZS_RUNSTATS[field])
+	return value and string.format(sign and "%+.0f%%" or "%.0f%%", value), value
+end
+
+function REBORN.Cap(field)
+	local value = AZS_CAPS and tonumber(AZS_CAPS[field])
+	return value and string.format("%.0f%%", value) or "?"
+end
+
+-- An eligible hit's average factor from critical hits, sheet points in.
+function REBORN.CritFactor(crit, bonus)
+	return 1 + crit / 100 * bonus / 100
+end
+
+REBORN.damage = {
+	title = "Damage: what multiplies",
+	intro = "A spell's hit is its own number, grown by its rank and upgrade cards, times the Damage on your character sheet. A critical hit multiplies it again.",
+	facts = {
+		{ GREEN, "Character sheet Damage", "Jewelry and passives add their points into one Damage number. +28 points on +84% turns 1.84 into 2.12: about 15% harder, not 28%." },
+		{ BLUE, "Upgrade cards", "A damage line grows that one spell, on top of the sheet: +34% turned a 370 hit into 495." },
+		{ PEACH, "Critical hits", "An eligible hit averages 1 + Crit x the Crit Dmg bonus: Crit 30% at +100% gives x1.3." },
+		{ REBORN.MUTED, "Not calculated here", "How temporary buffs, enemy conditions and permanent gear combine with these is not established for Reborn 0.8.3." },
+	},
+	hero = function()
+		local damage, dmg = REBORN.Sheet("dmg", true)
+		local crit, chance = REBORN.Sheet("crit")
+		local bonusText, bonus = REBORN.Sheet("critd", true)
+		if not (dmg and chance and bonus) then return end
+		return SurvivorUI_TF("Your sheet: Damage {1}, Crit {2}, Crit Dmg {3}. An eligible hit averages {4} of the same hit with no sheet Damage and no Crit.",
+			damage, crit, bonusText, string.format(GOLD.."x%.2f|r", (1 + dmg / 100) * REBORN.CritFactor(chance, bonus)))
+	end,
 }
 
-if not SurvivorUI_RebornActive() then
-	table.insert(PAGES, { "Marks", "marks", BuildMarks })
-	table.insert(PAGES, { "Sets", "sets", BuildSets })
-	table.insert(PAGES, { "Jewels", "jewels", BuildJewels })
+REBORN.crit = {
+	title = "Crit: how often, how hard",
+	intro = "Crit is the chance that an eligible hit is critical. Crit Dmg is how much more a critical hit deals: at +80% it deals 1.8 times a normal hit.",
+	facts = {
+		{ PEACH, "A cap of 100%", "The sheet shows Crit already held to its cap, 100% in Reborn 0.8.3. Reborn documents no conversion of Crit past the cap into Crit Dmg." },
+		{ YELLOW, "Points add up", "Jewelry adds its points to the sheet: +4 Crit took 40% to 44%, and +35.5 Crit Dmg took +221% to +256%." },
+		{ GREEN, "Each feeds the other", "At Crit 30% and Crit Dmg +100%, +10 Crit makes an average hit 7.7% stronger and +30 Crit Dmg 6.9%." },
+		{ TEAL, "Which hits", "Your spells' hits, DoT spells' ticks and DoTs that talents add to a hit roll Crit. Ground beats, summons and other effects are not covered here." },
+	},
+	hero = function()
+		local crit, chance = REBORN.Sheet("crit")
+		local bonusText, bonus = REBORN.Sheet("critd", true)
+		if not (chance and bonus) then return end
+		return SurvivorUI_TF("Your sheet: Crit {1} of a {2} cap, Crit Dmg {3}. Crits make an eligible hit {4} on average.",
+			crit, REBORN.Cap("crit"), bonusText, string.format(GOLD.."x%.2f|r", REBORN.CritFactor(chance, bonus)))
+	end,
+}
+
+REBORN.cooldown = {
+	title = "Cooldown and Echo: how often",
+	intro = "Cooldown reduction brings every spell back sooner. Echo is the chance that a spell casts twice. Reborn 0.8.3 caps both.",
+	facts = {
+		{ TEAL, "Cooldown reduction", "The sheet shows how much sooner, at most 80%: a cooldown keeps at least 20% of its base." },
+		{ BLUE, "Haste buffs", "What a haste buff takes off a cooldown is capped too, at 60%." },
+		{ YELLOW, "Echo", "At most 100%: at 100% every cast happens twice. Echo alone never adds a third; the Mage capstone's cascade is a talent of its own." },
+		{ REBORN.MUTED, "Not calculated here", "Some spells keep a shortest time between casts of their own. How several cooldown bonuses combine and when casts land is left out." },
+	},
+	hero = function()
+		local cooldown = REBORN.Sheet("cdr")
+		local echo = REBORN.Sheet("echo")
+		if not (cooldown and echo) then return end
+		return SurvivorUI_TF("Your sheet: Cooldown reduction {1} of {2} at most, Echo {3} of {4} at most.",
+			cooldown, REBORN.Cap("cdr"), echo, REBORN.Cap("echo"))
+	end,
+}
+
+REBORN.dots = {
+	title = "DoTs: damage that keeps biting",
+	intro = "A DoT sticks to an enemy and deals its damage in ticks over its duration.",
+	facts = {
+		{ PEACH, "Ticks can crit", "The ticks of DoT spells, such as Corruption and Drain Life, roll Crit and Crit Dmg, and so do DoTs that talents add to a hit. Spells set never to crit and some set effects are exceptions." },
+		{ PURPLE, "Copies", "Each DoT spell sets how many copies one enemy carries: Corruption 3, Lacerate 5, most others 1. One that does not stack is refreshed." },
+		{ GREEN, "Reapplying", "Casting a DoT again on an enemy that has it no longer delays its next tick. From 0.8.6 a DoT that a talent or set adds to a hit, such as Ignite, Deep Wounds or Nightfall, adds what it still had to deal to the new one, over a fresh duration." },
+		{ TEAL, "Targets", "A cast picks enemies without it first, then the nearest, as many as its targets allow." },
+	},
+	tips = {
+		"|cff4de6d9Damage over time|r on the character sheet: DoT ticks come this much faster, as the game words it.",
+		"Ground spells' beats and summons' attacks follow rules of their own, not covered here.",
+		"From 0.8.6, in a solo run, choosing a card or pausing no longer shifts when DoTs tick.",
+	},
+}
+
+REBORN.ground = {
+	title = "Ground spells: areas that keep striking",
+	intro = "A ground spell lays an area that strikes every enemy inside it on each beat while it lasts.",
+	facts = {
+		{ GREEN, "Areas add up", "Each cast lays its own area on its own beat, so an enemy inside two areas is struck by both." },
+		{ YELLOW, "48 at most", "One spell keeps up to 48 areas. Past that, the area that fades soonest hands the damage it still had to the new one." },
+		{ TEAL, "Area of effect", "Larger areas for every spell that has one, ground spells too." },
+		{ REBORN.MUTED, "Not calculated here", "Whether each beat rolls Crit, and each spell's beat and size, are not established here for Reborn 0.8.3." },
+	},
+}
+
+-- A page of facts two to a row, each row as tall as its longer one, then
+-- the character sheet's numbers on a strip and the tips.
+function REBORN.Page(spec)
+	return function(page)
+		Title(page, SurvivorUI_T(spec.title))
+		Para(page, SurvivorUI_T(spec.intro), 2)
+		local width = math.floor((PAGE_WIDTH - CARD_GAP) / 2)
+		for index = 1, table.getn(spec.facts), 2 do
+			local one, two = spec.facts[index], spec.facts[index + 1]
+			local left = Fact(page, one[1], 0, page.y, width, SurvivorUI_T(one[2]), SurvivorUI_T(one[3]))
+			local right = Fact(page, two[1], width + CARD_GAP, page.y, width, SurvivorUI_T(two[2]), SurvivorUI_T(two[3]))
+			local height = math.max(FACT_HEIGHT, math.max(left.need, right.need))
+			left:SetHeight(height)
+			right:SetHeight(height)
+			page.y = page.y - height - 6
+		end
+		if spec.hero then
+			page.y = page.y - 4
+			local strip = Tinted(page, YELLOW, 0, page.y, PAGE_WIDTH, 28)
+			page.hero = Words(strip, 8, -7, PAGE_WIDTH - 16, "")
+			function page.Draw()
+				page.hero:SetText(spec.hero() or SurvivorUI_T("Your character sheet is not available yet."))
+				strip:SetHeight(math.max(28, page.hero:GetHeight() + 14))
+			end
+			page.Draw()
+			page.y = page.y - strip:GetHeight() - 8
+		else
+			page.Draw = function() end
+		end
+		for _, tip in ipairs(spec.tips or {}) do
+			Tip(page, SurvivorUI_T(tip), 2)
+		end
+	end
+end
+
+------------------------------------------------------------------------------
+-- The window: the pages' names down its left, as the options' tabs.
+
+local PAGES
+if SurvivorUI_RebornActive() then
+	PAGES = {
+		{ "Luck", "rebornLuck", BuildLuck },
+		{ "Damage", "rebornDamage", REBORN.Page(REBORN.damage) },
+		{ "Crit", "rebornCrit", REBORN.Page(REBORN.crit) },
+		{ "Cooldown", "rebornCooldown", REBORN.Page(REBORN.cooldown) },
+		{ "DoTs", "rebornDots", REBORN.Page(REBORN.dots) },
+		{ "Ground", "rebornGround", REBORN.Page(REBORN.ground) },
+	}
+else
+	PAGES = {
+		{ "Luck", "luckladder", BuildLuck },  -- a new key: the page made over (2026-11-09) shows as unread
+		{ "Damage", "damage", BuildDamage },
+		{ "Crit", "crit", BuildCrit },
+		{ "Haste", "haste", BuildHaste },
+		{ "DoTs", "dots", BuildDots },
+		{ "Not DoTs", "ground", BuildGround },
+		{ "Reduction", "armor", BuildArmor },
+		{ "Speed", "reach", BuildReach },
+		{ "Marks", "marks", BuildMarks },
+		{ "Sets", "sets", BuildSets },
+		{ "Jewels", "jewels", BuildJewels },
+	}
 end
 
 local divider = window:CreateTexture(nil, "ARTWORK")

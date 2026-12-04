@@ -33,11 +33,11 @@
 --   * Tables are replaced on every line: re-read the global each time,
 --     never keep a reference; each table has a <TABLE>_UPDATED stamp.
 --
+-- RebornProgression correlates observed card commands with this file's
+-- learned ability and worn jewelry feeds. Rank changes alone remain
+-- diagnostic observations.
+--
 -- NOT documented, and therefore NOT invented here:
---   * Per-ability upgrade selections (which card/upgrade was picked, how
---     damage bonuses stack). Only `rank` is exposed. This file tracks
---     rank increases per ability per run and labels them exactly as that:
---     rank history, not upgrade identity.
 --   * Curses from cursed chests. The word "curse" does not appear in the
 --     official Addon API at all. SurvivorUI_RebornCurses() reports
 --     supported = false and the probe lists candidate globals without
@@ -81,10 +81,21 @@ local function FormatRunTime(seconds)
 end
 
 -- Adventure objectives are independent of run length and boss timing.
+local campaignHunt, huntRun
+local function ObserveCampaignHunt(run)
+	local identity = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
+	if identity ~= huntRun then campaignHunt, huntRun = nil, identity end
+	local endless = tonumber(run.endless) == 1 or tonumber(run.endl) == 1
+	if identity and not endless and type(run.hunt) == "string" then campaignHunt = run.hunt end
+	return endless
+end
 function SurvivorUI_RebornObjectiveText(run, seconds)
 	if not SurvivorUI_RebornActive() or type(run) ~= "table" then return nil end
+	local endless = ObserveCampaignHunt(run)
 	local target = tonumber(run.target)
-	local hunted, goal = string.match(tostring(run.hunt), "^(%d+),(%d+)$")
+	local value = run.hunt
+	if endless then value = campaignHunt end
+	local hunted, goal = string.match(tostring(value), "^(%d+),(%d+)$")
 	if not (target and target > 0 and target < math.huge) then target = nil end
 	hunted, goal = tonumber(hunted), tonumber(goal)
 	if not target and not (goal and goal > 0) then return nil end
@@ -94,7 +105,7 @@ function SurvivorUI_RebornObjectiveText(run, seconds)
 		if seconds and seconds >= target then clock = "|cffff7777"..clock.."|r" end
 	end
 	if goal and goal > 0 and goal < math.huge and hunted < math.huge then
-		hunt = string.format(T("Minibosses %d/%d"), hunted, goal)
+		hunt = string.format(T(endless and "Campaign minibosses %d/%d" or "Minibosses %d/%d"), hunted, goal)
 		if hunted >= goal then hunt = "|cff80df80"..hunt.."|r" end
 	end
 	if clock and hunt then return clock.."  ·  "..hunt end
@@ -313,6 +324,7 @@ local function ResetOwnCaches()
 	lastAbilityRequest = 0
 	nextRacialRenderCheck = 0
 	lastRequestSignature = nil
+	lastRecordedSignature, lastRecordedTexts = nil, {}
 	lastRequestCardsStamp = nil
 	requestRunId = nil
 	abilitiesRequested = false
@@ -425,7 +437,13 @@ local function ObserveEquipment(kind, rows)
 			end
 		end
 		equipment[kind] = snapshot
-		if kind == "jewelry" then jewelryCache = nil end
+		if kind == "jewelry" then
+			jewelryCache = nil
+			if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Gear(snapshot) end
+		end
+		if (kind == "jewelry" or kind == "armor") and SurvivorUI_RebornDamage then
+			SurvivorUI_RebornDamage.Equipment(kind, snapshot)
+		end
 	end
 end
 
@@ -478,7 +496,9 @@ local function ObserveEnd()
 		hero = UnitName and UnitName("player"), zone = AZS_ZONE.zname,
 		down = (repeatEnd and previous.down) or (SurvivorUI_InParty and SurvivorUI_InParty()
 			and SurvivorUI_IsDown and SurvivorUI_IsDown()),
-		equipment = { jewelry = rows.jewelry, armor = rows.armor, finalLoot = rewards } }
+		equipment = { jewelry = rows.jewelry, armor = rows.armor, finalLoot = rewards },
+		progression = repeatEnd and previous.progression or (SurvivorUI_RebornProgression
+			and SurvivorUI_RebornProgression.Snapshot(run, endless, copy.result == "victory")) }
 end
 
 ------------------------------------------------------------------------------
@@ -518,6 +538,22 @@ end
 -- rift is nil when the field is absent (missing is not 0); countdown is
 -- nil when nb is -1 / absent. Never derive a percent from the clock.
 
+-- Endless seconds to the next boss on the run clock, from `nbat` (Reborn
+-- 0.8.3). `nb` is whole seconds as of the last AZSRUN line, so `t + nb`
+-- steps back up between lines; the native Run Bar counts down to `nbat`
+-- instead. Nil without `nbat` (an older server) or a run clock.
+function SurvivorUI_RebornEndlessCountdown()
+	local run = AZS_RUN
+	if type(run) ~= "table" or Num(run.endless) ~= 1 or run.nbs ~= "unknown" then
+		return nil
+	end
+	local at = tonumber(run.nbat)
+	local now = AZS_GetRunTime and AZS_GetRunTime()
+	if at and now then
+		return math.max(0, at - now)
+	end
+end
+
 function SurvivorUI_RebornNextBoss()
 	local run = AZS_RUN
 	if type(run) ~= "table" then
@@ -555,18 +591,21 @@ function SurvivorUI_RebornNextBoss()
 		end
 		return out
 	end
+	local endless = SurvivorUI_RebornEndlessCountdown()
 	if nbm == "time" then
 		out.mode = "time"
-		if run.nb ~= nil and Num(run.nb) >= 0 then
+		if endless then
+			out.countdown = endless
+		elseif run.nb ~= nil and Num(run.nb) >= 0 then
 			out.countdown = Num(run.nb)
 		end
 		return out
 	end
 	-- nbm empty / unknown but nb counts down: treat as time, as Endless
 	-- does; if nb is -1 / absent there is nothing to count down.
-	if run.nb ~= nil and Num(run.nb) >= 0 then
+	if endless or (run.nb ~= nil and Num(run.nb) >= 0) then
 		out.mode = "time"
-		out.countdown = Num(run.nb)
+		out.countdown = endless or Num(run.nb)
 		return out
 	end
 	-- Known boss with a name but no mode/countdown: the schedule row (if
@@ -593,13 +632,13 @@ function SurvivorUI_RebornNextBossText(nextBoss)
 	end
 	if nextBoss.mode == "time" then
 		if nextBoss.countdown ~= nil then
-			local s = nextBoss.countdown
-			return string.format("in %d:%02d", math.floor(s / 60), s - math.floor(s / 60) * 60), false
+			local s = math.floor(nextBoss.countdown)
+			return SurvivorUI_TF("in {1}", string.format("%d:%02d", math.floor(s / 60), s - math.floor(s / 60) * 60)), false
 		end
-		return "Next boss", false
+		return SurvivorUI_T("Next boss"), false
 	end
 	if nextBoss.mode == "up" then
-		return "Boss up", false
+		return SurvivorUI_T("Boss up"), false
 	end
 	if nextBoss.mode == "none" then
 		return nil, false
@@ -705,10 +744,12 @@ local function NormaliseAbility(entry, fromSpells)
 		}
 	end
 	local passive = Field(entry, "passive", 4)
+	local rank = Num(Field(entry, "rank", 3))
 	return {
 		key = key,
 		spell = Num(Field(entry, "spell", 2)),
-		rank = Num(Field(entry, "rank", 3)),
+		rank = rank,
+		snapshotRank = rank,
 		passive = passive == true or passive == 1,
 		kind = Field(entry, "kind", 5),
 		cd = Num(Field(entry, "cd", 6)),
@@ -745,14 +786,16 @@ local function CheckAbilityRun()
 	if lastRunId and run and run ~= lastRunId then SurvivorUI_RebornCheckRun() end
 end
 
-local function RefreshAbilitiesCache()
+local function RefreshAbilitiesCache(source)
 	local merged = {}
 	local byKey = {}
+	local observed = source and {} or nil
 	local function Add(entry, fromSpells)
 		local a = NormaliseAbility(entry, fromSpells)
 		if not a then
 			return
 		end
+		if observed and fromSpells == (source == "spells") then observed[a.key] = a.rank end
 		local keep = byKey[a.key]
 		if not keep then
 			byKey[a.key] = a
@@ -787,19 +830,21 @@ local function RefreshAbilitiesCache()
 	if SurvivorUI_RebornRecord and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
 		local parts = {}
 		local textChanges = {}
+		local unmatchedText
 		for i = 1, table.getn(merged) do
 			local a = merged[i]
 			parts[i] = tostring(a.key) .. "|" .. tostring(a.spell) .. "|" .. tostring(a.rank) ..
 				"|" .. tostring(a.passive) .. "|" .. tostring(a.kind) ..
-				"|" .. tostring(a.name) .. "|" .. tostring(a.text) ..
+				"|" .. tostring(a.name) ..
 				"|" .. tostring(a.cdmax) .. "|" .. tostring(a.icon)
 			if lastRecordedTexts[a.key] ~= nil and lastRecordedTexts[a.key] ~= a.text then
 				table.insert(textChanges, { key = a.key, from = lastRecordedTexts[a.key], to = a.text, rank = a.rank })
+				if not AZS_SPELLTIPS or AZS_SPELLTIPS[a.key] ~= a.text then unmatchedText = true end
 			end
 			lastRecordedTexts[a.key] = a.text
 		end
 		local signature = table.concat(parts, ";")
-		if signature ~= lastRecordedSignature then
+		if signature ~= lastRecordedSignature or unmatchedText then
 			lastRecordedSignature = signature
 			SurvivorUI_RebornRecord("abilities_update", {
 				rawAbilities = abilities, rawSpells = spells, normalized = merged,
@@ -808,20 +853,29 @@ local function RefreshAbilitiesCache()
 		end
 	end
 	TrackRanks(merged)
+	if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Abilities(merged) end
+	if SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.Abilities(merged, observed, source == "abilities" and abilities ~= nil) end
 	-- Only a genuinely new AZS_ABILITIES snapshot may move the
 	-- racial cooldown sample; AZS_SPELLS-only refreshes reuse the
 	-- same stale cd and must keep the original timestamp.
 	if abilities and AZS_ABILITIES_UPDATED ~= racialSampleStamp then
 		racialSampleStamp = AZS_ABILITIES_UPDATED
+		local preceding = racialCooldownSample
 		racialCooldownSample = nil
+		local passive
 		for i = 1, table.getn(merged) do
 			local a = merged[i]
+			if a.kind == "racial" and a.passive then passive = passive or a end
 			if a.kind == "racial" and not a.passive and a.spell and a.spell > 0 then
 				racialCooldownSample = {
 					spell = a.spell, cd = a.cd or 0, cdmax = a.cdmax or 0,
 					atRun = AZS_GetRunTime and AZS_GetRunTime() or 0,
 				}
-				if SurvivorUI_RebornRecord then
+				local sample = racialCooldownSample
+				local corrected = not preceding or preceding.spell ~= sample.spell or preceding.cdmax ~= sample.cdmax
+					or (preceding.cd > 0) ~= (sample.cd > 0)
+					or (sample.cd > 0 and math.abs(preceding.atRun + preceding.cd - sample.atRun - sample.cd) > 1.5)
+				if corrected and SurvivorUI_RebornRecord then
 					SurvivorUI_RebornRecord("racial_cooldown", {
 						spell = a.spell, cd = a.cd, cdmax = a.cdmax,
 						stamp = AZS_ABILITIES_UPDATED,
@@ -831,6 +885,7 @@ local function RefreshAbilitiesCache()
 				end
 			end
 		end
+		if SurvivorUI_SetRacialPassive then SurvivorUI_SetRacialPassive(passive) end
 	end
 	return merged
 end
@@ -845,8 +900,9 @@ end
 -- Classification order is deliberate: `passive` first (the boolean
 -- signal, cross-checked by cd == 0), then `kind`. Never hit == 0:
 -- Demonic Empowerment and Metamorphosis deal no direct hit yet are
--- active (cd 30 / 35). A passive never counts against the 6 active
--- slots; that is enforced by callers rendering passives separately.
+-- active (cd 30 / 35). A class passive takes one of the six class slots
+-- (every recorded full build is five actives and the passive); racial and
+-- account abilities take none.
 -- For a re-homed racial, "has a cooldown" is judged by cdmax (the
 -- cooldown the ability has), not cd (the cooldown remaining).
 function SurvivorUI_RebornAbilities()
@@ -1078,13 +1134,16 @@ end
 -- does not exist yet at load time, the stamp poll in
 -- SurvivorUI_RebornAbilities() still picks the snapshot up.
 local nativeSpellTips = {}
-SurvivorUI_RebornRegisterReset(function() nativeSpellTips = {} end)
+SurvivorUI_RebornRegisterReset(function()
+	nativeSpellTips = {}
+	if SurvivorUI_SetRacialPassive then SurvivorUI_SetRacialPassive(nil) end
+end)
 
 local function RegisterAbilitiesHandler()
 	if AZS and AZS.On then
 		local ok, err = pcall(AZS.On, "AZSABILITIES", function()
 			CheckAbilityRun()
-			RefreshAbilitiesCache()
+			RefreshAbilitiesCache("abilities")
 			SurvivorUI_RebornDebug("AZSABILITIES received:", AZS_ABILITIES and table.getn(AZS_ABILITIES) or 0, "abilities")
 		end)
 		if ok then
@@ -1098,12 +1157,20 @@ local function RegisterAbilitiesHandler()
 				end
 				equipmentRun, equipmentReady = run, run ~= nil
 				SurvivorUI_RebornCheckRun()
+				if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.Zone() end
+			end)
+			pcall(AZS.On, "AZSSPELLS", function()
+				if SurvivorUI_RebornProgression and SurvivorUI_RebornProgression.Live() then
+					CheckAbilityRun()
+					RefreshAbilitiesCache("spells")
+				end
 			end)
 			pcall(AZS.On, "AZSGEAR", function() ObserveEquipment("jewelry", AZS_GEAR) end)
 			pcall(AZS.On, "AZSARMOR", function() ObserveEquipment("armor", AZS_ARMOR) end)
 			pcall(AZS.On, "AZSENDLOOT", function() ObserveEquipment("pendingLoot", AZS_END_LOOT) end)
 			pcall(AZS.On, "AZSEND", ObserveEnd)
 			pcall(AZS.On, "AZSRUN", function()
+				if AZS_RUN and SurvivorUI_RebornActive() then ObserveCampaignHunt(AZS_RUN) end
 				if equipmentReady and equipmentRun == EquipmentRun() and AZS_RUN and not equipment.endless then
 					local endless = tonumber(AZS_RUN.endless) == 1
 					if endless and equipment.endless == false then
@@ -1119,6 +1186,7 @@ local function RegisterAbilitiesHandler()
 				local key, description = string.match(message, "^key=([^;]+);text=(.*)$")
 				local runId = SurvivorUI_RebornRunId()
 				if not key or not runId then return end
+				if SurvivorUI_RebornProgression then SurvivorUI_RebornProgression.SpellTip(key, description) end
 				local rank
 				for _, spell in ipairs((AZS_SPELLS ~= blockedSpellsTable and AZS_SPELLS) or {}) do
 					if Field(spell, "key", 1) == key then
@@ -1128,6 +1196,7 @@ local function RegisterAbilitiesHandler()
 				end
 				local known = abilitiesSeen[key]
 				if not rank and known and known.passive then rank = tonumber(known.rank) end
+				if SurvivorUI_RebornDamage then SurvivorUI_RebornDamage.SpellTip(key, rank, description) end
 				nativeSpellTips[key] = description ~= "" and { run = runId, rank = rank,
 					text = description, baseText = known and known.text } or nil
 			end)
@@ -1215,21 +1284,48 @@ function SurvivorUI_RebornRankEventsFor(key)
 	return out
 end
 
--- Lines for an ability tooltip: base text (from the API, when present),
--- passive flag, and rank. Rank-rise history is deliberately not shown:
--- without the concrete upgrade effects (which the API does not expose)
--- a list of rise timestamps is clutter, not information. The rises are
--- still recorded for diagnostics (SurvivorUI_RebornRankEvents).
+-- Build tooltip lines use the native description and confirmed progression.
 function SurvivorUI_RebornAbilityTooltipLines(ability)
 	local lines = {}
 	if not ability then
 		return lines
 	end
-	if ability.text and ability.text ~= "" then
+	local live = ability.key and nativeSpellTips[ability.key]
+	local progress = SurvivorUI_RebornProgression
+	local skill = progress and progress.Skill(ability.key)
+	local current = skill and skill.tipRank == tonumber(ability.rank) and skill.tip
+	if progress and progress.TooltipLines then
+		local rank = tonumber(ability.rank)
+		local text = current
+		if not text and live and live.run == SurvivorUI_RebornRunId() and live.rank == rank
+			and AZS_SPELLTIPS and AZS_SPELLTIPS[ability.key] == live.text then text = live.text end
+		if not text and (not ability.snapshotRank or ability.snapshotRank == rank) then text = ability.text end
+		local labels = TF("Rank {1}", ability.rank or 0)
+		if ability.passive then labels = labels.."  ·  "..T("Passive") end
+		table.insert(lines, { text = labels, kind = "rank" })
+		local effective = {}
+		if text and text ~= "" then table.insert(effective, { text = text, kind = "current" }) end
+		local cd = tonumber(ability.cdmax)
+		if cd and cd > 0 and not ability.passive then
+			local period = tonumber(string.match(text or "", "[Ee]very ([%d.]+) sec")
+				or string.match(text or "", "每([%d.]+)秒"))
+			if period ~= cd then
+				table.insert(effective, { text = TF("Current cooldown: {1} s", SurvivorUI_RebornAnalysisModel.FormatNumber(cd)), kind = "current" })
+			end
+		end
+		progress.TooltipLines(ability, lines, effective)
+		return lines
+	end
+	-- Reborn descriptions can contain live numbers. The ability-list
+	-- description can lag a rank behind the explicit current spell tip.
+	local olderBase = current and ability.snapshotRank and ability.snapshotRank < tonumber(ability.rank)
+	if ability.text and ability.text ~= "" and not olderBase then
 		table.insert(lines, { text = ability.text, kind = "base" })
 	end
-	local live = ability.key and nativeSpellTips[ability.key]
-	if live and live.run == SurvivorUI_RebornRunId() and type(AZS_SPELLTIPS) == "table"
+	if current and (current ~= ability.text or olderBase) then
+		table.insert(lines, { text = T("Current effect"), kind = "current_label" })
+		table.insert(lines, { text = current, kind = "current" })
+	elseif live and live.run == SurvivorUI_RebornRunId() and type(AZS_SPELLTIPS) == "table"
 		and AZS_SPELLTIPS[ability.key] == live.text then
 		if not live.rank and AZS_SPELLS ~= blockedSpellsTable then
 			for _, spell in ipairs(AZS_SPELLS or {}) do
@@ -1244,6 +1340,15 @@ function SurvivorUI_RebornAbilityTooltipLines(ability)
 			and live.rank == tonumber(ability.rank) and live.text ~= ability.text then
 			table.insert(lines, { text = T("Current effect"), kind = "current_label" })
 			table.insert(lines, { text = live.text, kind = "current" })
+		end
+	end
+	local cd = tonumber(ability.cdmax)
+	if cd and cd > 0 and not ability.passive and skill and skill.rank == tonumber(ability.rank) then
+		local description = skill.tip or ability.text or ""
+		local period = tonumber(string.match(description, "[Ee]very ([%d.]+) sec")
+			or string.match(description, "每([%d.]+)秒"))
+		if period ~= cd then
+			table.insert(lines, { text = TF("Current cooldown: {1} s", SurvivorUI_RebornAnalysisModel.FormatNumber(cd)), kind = "current" })
 		end
 	end
 	if ability.passive then
@@ -1283,7 +1388,7 @@ end
 local function SlotLabelOf(raw)
 	if raw and raw ~= "" then
 		local s = string.lower(tostring(raw))
-		if string.find(s, "neck") or string.find(s, "amulet") then return T("Neck") end
+		if string.find(s, "neck") or string.find(s, "amulet") then return T("Amulet") end
 		if string.find(s, "ring") then return T("Ring") end
 		if string.find(s, "trinket") then return T("Trinket") end
 	end
@@ -1340,6 +1445,13 @@ local function DedupJewelryItems(items)
 	return out, merged
 end
 
+function SurvivorUI_RebornJewelryIdentity(row)
+	local slot, bonus = row.slot, row.bonus
+	if type(slot) == "string" and slot ~= "" and type(bonus) == "string" and bonus ~= "" then
+		return "gear:" .. slot .. ":" .. bonus
+	end
+end
+
 local function NativeJewelry(rows)
 	local items, complete = {}, true
 	for _, row in ipairs(rows) do
@@ -1353,7 +1465,7 @@ local function NativeJewelry(rows)
 			end
 			-- Meter.lua constructs this item identity from the same two fields.
 			-- Multiple rows with the same identity remain separate observations.
-			local identity = slot and key and ("gear:" .. slot .. ":" .. key) or nil
+			local identity = SurvivorUI_RebornJewelryIdentity(row)
 			table.insert(items, {
 				key = key, slot = SlotLabelOf(slot), slotRaw = slot, instanceKey = identity,
 				name = type(row.name) == "string" and row.name ~= "" and row.name or nil,
@@ -1404,7 +1516,7 @@ function SurvivorUI_RebornJewelry(force, observations)
 		if signature ~= captureJewelrySignature then
 			captureJewelrySignature = signature
 			SurvivorUI_RebornRecord("jewelry_update", {
-				source = snapshot.source, gear = native, preDedup = items, items = items,
+				source = snapshot.source, items = items,
 				aggregate = snapshot.aggregate, duplicates = 0,
 			})
 		end
@@ -1433,9 +1545,28 @@ local function CurseEffectId(text)
 	if string.match(text, "^враги движутся на %d+%% быстрее$") then
 		return "enemy_speed", pct, false, true
 	end
+	-- Session 038 records the server text with the possessive: "твоё исцеление снижено на 60%".
+	if string.match(text, "^исцеление снижено на %d+%%$") or string.match(text, "^твоё исцеление снижено на %d+%%$") then
+		return "healing_reduced", pct, false, true
+	end
 	if string.find(text, "精英正在伏击", 1, true) then
 		return "elite_ambush", nil, true
 	end
+	-- Session 038 seq 558: an instant horde with no duration and no hex row.
+	if string.find(text, "怪潮蜂拥而至", 1, true) then
+		return "horde_rush", nil, true
+	end
+	-- The server's own zhCN curse texts, recorded in earlier sessions.
+	pct = string.match(text, "受到伤害增加(%d+)%%") or string.match(text, "受到的伤害提高(%d+)%%")
+	if pct then return "damage_taken", pct, false end
+	pct = string.match(text, "敌人移动速度提高(%d+)%%")
+	if pct then return "enemy_speed", pct, false end
+	pct = string.match(text, "受到的治疗降低(%d+)%%")
+	if pct then return "healing_reduced", pct, false end
+	if string.find(text, "潮涌动", 1, true) then
+		return "horde_surge", nil, false
+	end
+	pct = string.match(text, "(%d+)%%")
 	if string.find(text, "ты получаешь на", 1, true) and string.find(text, "больше урона", 1, true) then
 		return "damage_taken", pct, false
 	end
@@ -1476,7 +1607,11 @@ local CURSE_DISPLAY = {
 	movement_reduced = "Movement speed reduced ",
 	cooldown_increased = "Cooldowns increased ",
 	elite_ambush = "Elite ambush",
+	horde_rush = "Horde rush",
 }
+
+-- AZSHEX keys (native Tracker.lua HEX_NAME) and the curse effects they hold.
+local HEX_EFFECTS = { frenzy = "enemy_speed", surge = "horde_surge", frailty = "damage_taken", wither = "healing_reduced" }
 
 local function CurseEffectDisplay(id, pct)
 	local key = id and CURSE_DISPLAY[id] or nil
@@ -1486,31 +1621,33 @@ local function CurseEffectDisplay(id, pct)
 	return T(key) .. (pct and (pct .. "%") or "")
 end
 
--- Native banners are drawn before the public banner observer runs.
--- Translate the matching raid-warning text without changing the raw event.
-if hooksecurefunc and RaidNotice_AddMessage then
-	hooksecurefunc("RaidNotice_AddMessage", function(frame, text)
-		if not (frame and frame == RaidWarningFrame and type(text) == "string"
-			and SurvivorUI_RebornActive()) then return end
-		if SurvivorUIDB and SurvivorUIDB.rebornCurseWarnings == false then return end
-		local effect, seconds = string.match(text, "^Проклятие тяготеет над тобой: (.-) %((%d+) с%)!$")
-		if not seconds then return end
-		local id, pct, _, verified = CurseEffectId(effect)
-		if not verified then return end
-		local label = string.gsub(CurseEffectDisplay(id, pct), "%s+$", "")
-		local localized = string.format(T("Curse: %s (%d sec)!"), label, tonumber(seconds))
-		local changed
-		for index = 1, 2 do
-			local slot = getglobal("RaidWarningFrameSlot" .. index) or frame["slot" .. index]
-			if slot and slot.GetText and slot:GetText() == text then
-				slot:SetText(localized)
-				changed = true
-			end
+-- Native Banner.lua shows the server's Russian curse text through
+-- RaidNotice_AddMessage. Rewriting a slot after it was shown lost to the
+-- native slot shuffle on the next banner (images 11 and 18 of the 2026-11-30
+-- feedback), so the text is translated before the native call. The raw
+-- banner event keeps the server text.
+local function LocalizedCurseWarning(text)
+	if type(text) ~= "string" or not SurvivorUI_RebornActive() then return end
+	if SurvivorUIDB and SurvivorUIDB.rebornCurseWarnings == false then return end
+	local plain = string.gsub(string.gsub(text, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+	local effect, seconds = string.match(plain, "^Проклятие тяготеет над тобой: (.-) %((%d+) с%)!$")
+	if not seconds then return end
+	local id, pct, _, verified = CurseEffectId(effect)
+	if not verified then return end
+	local label = string.gsub(CurseEffectDisplay(id, pct), "%s+$", "")
+	return string.format(T("Curse: %s (%d sec)!"), label, tonumber(seconds)), id
+end
+
+if RaidNotice_AddMessage then
+	local ShowNotice = RaidNotice_AddMessage
+	RaidNotice_AddMessage = function(frame, text, ...)
+		local localized, id
+		if frame and frame == RaidWarningFrame then localized, id = LocalizedCurseWarning(text) end
+		if localized and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
+			SurvivorUI_RebornRecord("curse_warning", { effectId = id, displayed = true, text = localized })
 		end
-		if SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
-			SurvivorUI_RebornRecord("curse_warning", { effectId = id, displayed = changed == true, text = localized })
-		end
-	end)
+		return ShowNotice(frame, localized or text, ...)
+	end
 end
 
 -- Explicit ending banners observed in game: "涌动平息了。" ends the
@@ -1538,7 +1675,7 @@ local function CurseDuration(text)
 	if minutes then
 		return minutes * 60
 	end
-	return tonumber(string.match(text, "%((%d+)")) or 0
+	return tonumber(string.match(text, "%((%d+)") or string.match(text, "（(%d+)秒")) or 0
 end
 
 local function DumpBannerValue(value, depth)
@@ -1615,8 +1752,9 @@ local function LatchCurseBanner(banner, fromHistory)
 	end
 	seenCurseIds[key] = true
 	local duration = CurseDuration(text)
-	if eventBased then
-		duration = nil
+	-- An unrecognized curse with no duration is a notice, not a lasting effect.
+	if eventBased or (not effectId and duration == 0) then
+		eventBased, duration = true, nil
 	end
 	local runNow = AZS_GetRunTime and AZS_GetRunTime() or nil
 	local left0 = duration
@@ -1720,12 +1858,24 @@ function SurvivorUI_RebornCurses()
 			end
 		end
 		if now then
+			-- The native hexes carry each running curse's end on the run clock;
+			-- they outlast a reload, which the banners do not.
+			local hexLeft, hexPct, covered = {}, {}, {}
+			for _, hex in ipairs(type(AZS_HEXES) == "table" and AZS_HEXES or {}) do
+				local id = HEX_EFFECTS[Field(hex, "key", 1)]
+				local ends = tonumber(Field(hex, "until", 2))
+				if id and ends and ends > now then
+					hexLeft[id], hexPct[id] = ends - now, tonumber(Field(hex, "pct", 4))
+				end
+			end
 			local alive = {}
 			for i = 1, table.getn(activeCurses) do
 				local curse = activeCurses[i]
 				local left = nil
 				local expired = false
-				if curse.uncertain then
+				if curse.effectId and hexLeft[curse.effectId] then
+					left, covered[curse.effectId] = hexLeft[curse.effectId], true
+				elseif curse.uncertain then
 					if now - (curse.atRun or now) > 300 then
 						expired = true
 					end
@@ -1751,11 +1901,18 @@ function SurvivorUI_RebornCurses()
 				end
 			end
 			activeCurses = alive
+			for id, left in pairs(hexLeft) do
+				if not covered[id] then
+					local pct = hexPct[id] and hexPct[id] > 0 and hexPct[id] or nil
+					table.insert(items, { text = CurseEffectDisplay(id, pct), left = left, effectId = id })
+				end
+			end
 			local aliveEvents = {}
 			for i = 1, table.getn(eventCurses) do
 				if now < eventCurses[i].shownUntilRun then
 					table.insert(aliveEvents, eventCurses[i])
-					table.insert(items, { text = CurseEffectDisplay(eventCurses[i].effectId, eventCurses[i].pct) or eventCurses[i].text, left = nil, raw = eventCurses[i].text, effectId = eventCurses[i].effectId, event = true })
+					local notice = string.gsub(string.gsub(eventCurses[i].text, "^诅咒降临：", ""), "！$", "")
+					table.insert(items, { text = CurseEffectDisplay(eventCurses[i].effectId, eventCurses[i].pct) or notice, left = nil, raw = eventCurses[i].text, effectId = eventCurses[i].effectId, event = true })
 				end
 			end
 			eventCurses = aliveEvents
@@ -2657,8 +2814,19 @@ function SurvivorUI_RebornSlash(argument)
 		return
 	elseif arg == "record status" then
 		local st = SurvivorUI_RebornRecordStatus and SurvivorUI_RebornRecordStatus() or {}
-		Say(string.format("Survivor UI (Reborn): recording=%s session=%s events=%s runs=%s truncated=%s stored=%s",
-			tostring(st.active), tostring(st.sessionId), tostring(st.events), tostring(st.runs), tostring(st.truncated), tostring(st.storedSessions)))
+		Say(string.format("Survivor UI (Reborn): recording=%s session=%s events=%s runs=%s truncated=%s stored=%s combat=%s",
+			tostring(st.active), tostring(st.sessionId), tostring(st.events), tostring(st.runs), tostring(st.truncated), tostring(st.storedSessions),
+			tostring(st.combatText)))
+		return
+	elseif arg == "record combat on" or arg == "record combat off" then
+		local on, available = false, false
+		if SurvivorUI_RebornRecordCombat then on, available = SurvivorUI_RebornRecordCombat(arg == "record combat on") end
+		if on and not available then
+			Say(T("Reborn diagnostics: combat damage summaries are on, but this client has no combat text feed."))
+		else
+			Say(T(on and "Reborn diagnostics: combat damage summaries on. Recordings keep bounded damage totals around card picks, rank changes, buff edges and long cooldowns."
+				or "Reborn diagnostics: combat damage summaries off."))
+		end
 		return
 	elseif arg == "record auto on" then
 		if SurvivorUI_RebornRecordAuto then SurvivorUI_RebornRecordAuto(true) end
@@ -2685,7 +2853,7 @@ function SurvivorUI_RebornSlash(argument)
 		Say("Survivor UI (Reborn): curses supported=" .. tostring(curses.supported) .. ". " .. curses.reason)
 		return
 	end
-	Say(T("Reborn diagnostics: /sui reborn probe | record status | record auto on/off"))
+	Say(T("Reborn diagnostics: /sui reborn probe | record status | record auto on/off | record combat on/off"))
 	Say(T("Manual checks: boss | abilities | jewelry raw | upgrades | curses | tooltip <key-or-slot>"))
 	Say("Survivor UI (Reborn): active=" .. tostring(SurvivorUI_RebornActive()) .. " runId=" .. tostring(SurvivorUI_RebornRunId()))
 end

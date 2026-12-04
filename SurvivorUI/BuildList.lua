@@ -72,15 +72,17 @@ local function Slot(index, count)
 	return index == count and RACIAL_SLOT or index
 end
 
--- "holy_wrath" as the meter and the cards name it: "Holy Wrath". The game
--- spells soul_fire "Soulfire" (its 0.110), as the meter does (Meter.lua).
--- The 12 keys whose names the key alone cannot spell (hyphens, apostrophes,
--- commas, class prefixes, or dropped words), as the official data has them
--- (azreborn.com/data/v1/spells.json, 2026-11-25).
+-- "holy_wrath" as the meter and the cards name it: "Holy Wrath". The keys
+-- whose names the key alone cannot spell (hyphens, apostrophes, commas, class
+-- prefixes, or dropped words), as the official data has them
+-- (azreborn.com/data/v1/spells.json, 2026-11-25), with the Reborn 0.8.11
+-- renames (AZS_GEN.spells).
 local NAMES = {
 	sw_pain = "Shadow Word: Pain", pw_shield = "Power Word: Shield",
 	demo_shout = "Demoralizing Shout", hunters_mark = "Hunter's Mark",
-	soul_fire = "Soulfire", rockbiter = "Rockbiter Weapon",
+	soul_fire = "Soul Fire", rockbiter = "Rockbiter Weapon",
+	judgement = "Judgement of Light", frost_trap = "Freezing Trap",
+	aspect_of_the_turtle = "Deterrence", swipe = "Swipe (Bear)", mangle = "Mangle (Bear)",
 	avengers_shield = "Avenger's Shield", multi_shot = "Multi-Shot",
 	dk_death_coil = "Death Coil", anti_magic_shell = "Anti-Magic Shell",
 	dragons_breath = "Dragon's Breath",
@@ -406,6 +408,18 @@ local function Row(index)
 			return
 		end
 		local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
+		local function AddTooltipLine(line)
+			local kind = line.kind
+			if kind == "heading" then
+				GameTooltip:AddLine(line.text, 1, 0.82, 0, 1)
+			elseif kind == "modifier" then
+				GameTooltip:AddLine(line.text, 0.45, 0.92, 0.55, 1)
+			elseif kind == "current" or kind == "base" then
+				GameTooltip:AddLine(line.text, 1, 1, 1, 1)
+			else
+				GameTooltip:AddLine(line.text, 0.7, 0.7, 0.7, 1)
+			end
+		end
 		-- The ability's lines from the Reborn compat layer, when the
 		-- snapshot knows it: base description, passive flag, rank.
 		local function RebornLines()
@@ -430,8 +444,7 @@ local function Row(index)
 			for i = 1, table.getn(lines) do
 				local line = lines[i]
 				if not (skipBase and line.kind == "base") then
-					local grey = line.kind ~= "base" and line.kind ~= "current"
-					GameTooltip:AddLine(line.text, grey and 0.7 or 1, grey and 0.7 or 1, grey and 0.7 or 1, 1)
+					AddTooltipLine(line)
 				end
 			end
 			return true
@@ -492,8 +505,7 @@ local function Row(index)
 			if plan then
 				for i = 1, table.getn(plan.lines) do
 					local line = plan.lines[i]
-					local grey = line.kind ~= "base" and line.kind ~= "current"
-					GameTooltip:AddLine(line.text, grey and 0.7 or 1, grey and 0.7 or 1, grey and 0.7 or 1, 1)
+					AddTooltipLine(line)
 				end
 			else
 				if this.passive then
@@ -916,6 +928,10 @@ SurvivorUI_CooldownNumber = CooldownNumber
 -- 0.2 (FloorHourglass.lua, SurvivorUI_TrueCooldown, by the spell's key).
 local function CooldownText(entry)
 	local cd = tonumber(Field(entry, "cdmax", 5)) or 0
+	if entry.kind == "racial" and not entry.passive and SurvivorUI_RebornRacialCooldown then
+		local left, maximum = SurvivorUI_RebornRacialCooldown(entry.spell)
+		if left ~= nil then cd = left > 0 and left or maximum end
+	end
 	if cd <= 0 then
 		return ""
 	end
@@ -1607,6 +1623,8 @@ local function Draw()
 	if SurvivorUI_RebornCheckRun then
 		SurvivorUI_RebornCheckRun()
 	end
+	local progression = SurvivorUI_RebornProgression
+	if progression and progression.BuildEntry then progression.BuildEntry(list) end
 	-- The columns as chosen; changed, every row laid out again.
 	if Columns(Shows()) then
 		PlaceHead()
@@ -1723,16 +1741,15 @@ local function Draw()
 	-- The row under the actives: the racial in the original game, no
 	-- row at all in Reborn. Passives follow it (original: none) or
 	-- follow the actives directly (Reborn).
-	local racialRow = Row(SLOTS + 1)
-	racialRow.icon:SetVertexColor(1, 1, 1)
-	if rebornActives then
-		racialRow.base:Hide()
-		racialRow:Hide()
-	elseif racialEntry then
-		Fill(racialRow, racialEntry, Slot(count, count), true)
-	else
-		racialRow.base:Hide()
-		racialRow:Hide()
+	if not rebornActives then
+		local racialRow = Row(SLOTS + 1)
+		racialRow.icon:SetVertexColor(1, 1, 1)
+		if racialEntry then
+			Fill(racialRow, racialEntry, Slot(count, count), true)
+		else
+			racialRow.base:Hide()
+			racialRow:Hide()
+		end
 	end
 	-- Passives (Reborn only): one row each, snapshot order with
 	-- racial passives last, directly under the actives.
@@ -1758,8 +1775,13 @@ local function Draw()
 		list:SetHeight(LIST_HEIGHT)
 	end
 	if rebornActives then
-		local cap = math.max(SLOTS, math.min(table.getn(rebornActives), 8))
-		list.count:SetText((table.getn(rebornActives) >= cap and "|cffff8080" or "|cffd0d0d0")..math.min(table.getn(rebornActives), cap).." / "..cap.."|r")
+		-- A class passive takes one of the six class slots: every recorded full
+		-- build is five actives and the passive, with the card tray's slm=6.
+		local learned = 0
+		for _, ability in ipairs(rebornAll) do
+			if ability.kind == "class" then learned = learned + 1 end
+		end
+		list.count:SetText((learned >= SLOTS and "|cffff8080" or "|cffd0d0d0")..learned.." / "..SLOTS.."|r")
 	else
 		list.count:SetText((slotted >= activeSlots and "|cffff8080" or "|cffd0d0d0")..math.min(slotted, activeSlots).." / "..activeSlots.."|r")
 	end
@@ -2143,7 +2165,8 @@ local function FitTags(line, text)
 	local face, labelSize = line.label:GetFont()
 	face = face or SurvivorUI_FONT
 	local iconSpace = line.rebornItem and line.rebornItem.icon and GEAR_ROW or 0
-	local key = (line.label:GetText() or "").."|"..text.."|"..step.."|"..math.floor((labelSize or 0) + 0.5).."|"..face.."|"..iconSpace
+	local countSpace = line.rebornItem and line.countSpace or 0
+	local key = (line.label:GetText() or "").."|"..text.."|"..step.."|"..math.floor((labelSize or 0) + 0.5).."|"..face.."|"..iconSpace.."|"..countSpace
 	if line.tagText == key then
 		return
 	end
@@ -2151,7 +2174,7 @@ local function FitTags(line, text)
 	-- A label not drawn yet measures nothing: sized again next time (none,
 	-- the slot and rank both off, measures nothing too).
 	line.tagText = (labelWidth > 0 or (line.label:GetText() or "") == "") and key or nil
-	local room = WIDTH - 8 - labelWidth - 10 - iconSpace
+	local room = WIDTH - 8 - labelWidth - 10 - iconSpace - countSpace
 	-- Its size told to EditCard.lua's Dress as its own (base) and as the one
 	-- it is at, so the text size is not added twice.
 	local function Fits(size, words)
@@ -2332,6 +2355,7 @@ local function RarityColor(rarity, native)
 	end
 	return 0.5, 0.5, 0.55
 end
+SurvivorUI_RunRarityColor = RarityColor
 
 local JEWELRY_TAGS = {
 	["critical strike chance"] = "CRIT", ["crit chance"] = "CRIT", ["暴击几率"] = "CRIT", ["暴击率"] = "CRIT",
@@ -2361,6 +2385,9 @@ end
 function SurvivorUI_ShowRunJewelryTooltip(item)
 	GameTooltip:SetText(item.name or SurvivorUI_T("Jewelry"), 1, 0.82, 0)
 	GameTooltip:AddLine(item.effect or SurvivorUI_T("Effects unavailable"), 1, 1, 1, 1)
+	if SurvivorUI_RebornProgression and SurvivorUI_RebornProgression.EnhancementText then
+		GameTooltip:AddLine(SurvivorUI_RebornProgression.EnhancementText(item.enhancements, item.enhancementsComplete), 0.7, 0.7, 0.7, 1)
+	end
 	GameTooltip:Show()
 end
 
@@ -2397,6 +2424,8 @@ local function DrawGear()
 			local line = GearLine(index)
 			line.slot = nil
 			local item = rebornJewelry.items[index]
+			local progression = SurvivorUI_RebornProgression
+			if progression then item.enhancements, item.enhancementsComplete = progression.JewelryCount(item, progression.Live()) end
 			line.rebornItem = item
 			shown = shown + 1
 			PlaceGear(line, shown)
@@ -2416,14 +2445,43 @@ local function DrawGear()
 				line.label:ClearAllPoints()
 				line.label:SetPoint("LEFT", line, "LEFT", 4, 0)
 			end
-			if line.alone then
+			if progression and progression.EnhancementText then
+				if not line.enhancements then
+					line.enhancements = line:CreateFontString(nil, "OVERLAY")
+					line.enhancements:SetPoint("RIGHT", line, "RIGHT", -4, 0)
+					line.enhancements:SetTextColor(0.8, 0.8, 0.85)
+				end
+				local step = SurvivorUI_PieceTextStep and SurvivorUI_PieceTextStep("Jewelry worn") or 0
+				local face = line.label:GetFont()
+				line.enhancements:SetFont(face or SurvivorUI_FONT, math.max(7, 9 + FONT_BUMP + step), "OUTLINE")
+				local observed = item.enhancements
+				line.enhancements:SetText(item.enhancementsComplete and ("+"..observed)
+					or (observed and observed > 0 and ("≥"..observed) or "?"))
+				line.enhancements:Show()
+				local reserve = math.max(22, math.ceil(line.enhancements:GetStringWidth()) + 5)
+				if line.countSpace ~= reserve or line.alone then
+					line.countSpace = reserve
+					line.tags:ClearAllPoints()
+					line.tags:SetPoint("RIGHT", line, "RIGHT", -4 - reserve, 0)
+				end
+				line.alone = nil
+			elseif line.alone then
 				line.alone = nil
 				line.tags:ClearAllPoints()
 				line.tags:SetPoint("RIGHT", line, "RIGHT", -4, 0)
 			end
 			local name = item.name or item.slot
 			local summary = SurvivorUI_RunJewelrySummary(item)
-			FitName(line, name, math.floor(WIDTH * 0.48) + (item.icon and GEAR_ROW or 0))
+			-- The stats come before the name, which the icon and the hover also
+			-- tell: a two-stat ring's line is cut only below a short name.
+			local step = SurvivorUI_PieceTextStep and SurvivorUI_PieceTextStep("Jewelry worn") or 0
+			line.tags:SetFont(line.label:GetFont() or SurvivorUI_FONT, math.max(6, 8 + FONT_BUMP + step), "OUTLINE")
+			line.tags:SetText(summary)
+			local beside = (item.icon and GEAR_ROW or 0) + (line.countSpace or 0)
+			-- 44 units keep three or four characters of the name.
+			local tagRoom = math.min(WIDTH - 8 - 44 - beside, math.max(math.floor(WIDTH * 0.48), math.ceil(line.tags:GetStringWidth()) + 10))
+			line.tagText = nil
+			FitName(line, name, tagRoom + beside)
 			FitTags(line, summary)
 			if paint.plain then
 				PaintGear(line, PLAIN[1], PLAIN[2], PLAIN[3], paint.fill, paint.edge)
@@ -2465,6 +2523,12 @@ local function DrawGear()
 		local line = gearLines[index]
 		line.slot = slot
 		line.rebornItem = nil
+		if line.enhancements then
+			line.enhancements:Hide()
+			line.countSpace = nil
+			line.tags:ClearAllPoints()
+			line.tags:SetPoint("RIGHT", line, "RIGHT", -4, 0)
+		end
 		line.icon:Hide()
 		line.label:ClearAllPoints()
 		line.label:SetPoint("LEFT", line, "LEFT", 4, 0)
@@ -2900,12 +2964,15 @@ end
 
 -- For the last runs too: the jewelry lines as they read, one a slot: { label,
 -- tags, color, item, name, tip }, or { label, empty } for a slot with nothing.
-function SurvivorUI_GearSnapshot(observations)
+function SurvivorUI_GearSnapshot(observations, progression)
 	local rebornJewelry = SurvivorUI_RebornJewelry and SurvivorUI_RebornJewelry(false, observations) or nil
 	if rebornJewelry and (observations or SurvivorUI_RebornActive()) then
 		local gear = {}
 		for index = 1, table.getn(rebornJewelry.items) do
 			local item = rebornJewelry.items[index]
+			local progress = SurvivorUI_RebornProgression
+			local enhancements, enhancementsComplete
+			if progress then enhancements, enhancementsComplete = progress.JewelryCount(item, progression) end
 			local r, g, b = RarityColor(item.rarity, item.native)
 			table.insert(gear, {
 				label = item.name or item.slot,
@@ -2913,6 +2980,7 @@ function SurvivorUI_GearSnapshot(observations)
 				color = { r, g, b },
 				name = item.name, icon = item.icon, effect = item.effect,
 				jewelryKey = item.instanceKey or item.key, runJewelry = true,
+				enhancements = enhancements, enhancementsComplete = enhancementsComplete,
 			})
 		end
 		local status = rebornJewelry.source == "none" and "unavailable"

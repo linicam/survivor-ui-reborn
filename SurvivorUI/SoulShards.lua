@@ -240,7 +240,7 @@ end
 
 -- Dim, and the chat told once, while the count may be off.
 local function Report()
-	local why = reworded and "Soulfire's tooltip reads differently now."
+	local why = reworded and "Soul Fire's tooltip reads differently now."
 		or rival and (rival.." also speaks of soul shards.")
 	holder:SetAlpha(why and 0.45 or 1)
 	if why and not told[why] then
