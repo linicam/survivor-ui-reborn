@@ -49,7 +49,7 @@ for offset = 3, 10 do FOCUS_EDGES[offset] = 0.55 * ((11 - offset) / 8) ^ 2 end
 -- Sparks fly out from the focused card's border: how many, the seconds each lives, how far it
 -- flies and its largest size. The texture is the native card's own (0.8.11), so a card without
 -- native sparks gets none.
-local SPARKS, SPARK_LIFE, SPARK_FLIGHT, SPARK_SIZE = 18, 1.6, 26, 18
+local SPARKS, SPARK_LIFE, SPARK_FLIGHT, SPARK_SIZE = 44, 1.6, 26, 18
 local SPARK_TEXTURE = "Interface\\AddOns\\AzerothSurvivors\\Media\\card-spark"
 local rarities = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 -- Skill damage forecasts (projectile, hit, channel, demon) have no label and stay off the card:
