@@ -33,7 +33,7 @@ Reborn 0.8.8 is release serial 1796315237, compared with 0.8.5 (serial 179604513
 
 ### Reborn 0.8.9
 
-Reborn 0.8.9 is release serial 1796335842, compared with 0.8.8. `cards.toml` and the drop chances are unchanged, so the Luck odds above still hold. [0.8.9 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/c7dc9dfde7c07e422f78ca56df163304a94d2b3b/research/PR-011-089)
+Reborn 0.8.9 is release serial 1796335842, compared with 0.8.8. `cards.toml` and the drop chances are unchanged, so the Luck odds above still hold. [0.8.9 version delta](https://github.com/linicam/survivor-ui-reborn-diagnostics/tree/76148bfff1af55bc6ce6ce11d9581897e2778708/research/PR-011-089)
 
 - **Difficulty.** Health and damage factors are unchanged. `enemy_damage_reduction = [0, 2, 4, 6, 8, 10]` and `boss_damage_reduction = [0, 6, 11, 16, 21, 28]` cut the damage ordinary enemies and bosses take from Normal to Heroic V, so their effective health factor is `health / (1 − reduction)`: 4.44 and 5.56 at Heroic V. The gear planner's demand uses these factors.
 - **Heroic V drop floor.** `tier_minimum` (from tier 5) gives each item at least Uncommon from elites and Rare from bosses; the final boss's two items are at least Epic and Rare.

@@ -25,7 +25,7 @@ return function(locale)
 			{ unit = "projectile", before = 608, after = 719 },
 			{ unit = "channel", before = 3078, after = 3554 },
 			{ unit = "demon", code = "d", before = 227, after = 252, extras = { { unit = "interval_reduction", code = "c",
-				before = 13, after = 22, gain = 9, cap = { state = "overflow", value = 20, scope = "skill", effectiveBefore = 13,
+				before = 13, after = 22, gain = 7, rate = 8.75, cap = { state = "overflow", value = 20, scope = "skill", effectiveBefore = 13,
 				effectiveAfter = 20 } } } },
 		},
 	})
@@ -204,6 +204,19 @@ return function(locale)
 				effect = T("Your damage over time spells tick 36% faster", "你的持续伤害法术生效速度加快36%"),
 				note = T("Takes a ring slot · 0 2", "占用一个戒指栏位 · 0 2") },
 		} },
+	})
+	Scene({
+		name = "cooldown-cards", label = T("Cooldown cards and the floor", "冷却卡与冷却下限"), closeups = { 1, 2 },
+		sheet = { dmg = 120, cdr = 40 },
+		hand = { kind = "spell", bn = 0, cards = {
+			{ key = "searing_pain", name = T("Searing Pain", "灼热之痛"), spell = 1, rarity = 4, rank = 12, new = 0,
+				lines = "c23:31:47", icon = "Spell_Fire_SoulBurn" },
+			{ key = "searing_pain", name = T("Searing Pain", "灼热之痛"), spell = 1, rarity = 4, rank = 14, new = 0,
+				lines = "c23:60:69", icon = "Spell_Fire_SoulBurn" },
+			{ key = "metamorphosis", name = T("Metamorphosis", "恶魔变形"), spell = 47241, rarity = 2, rank = 4, new = 0,
+				lines = "c13:10:22", icon = "Spell_Shadow_DemonForm" },
+		} },
+		shares = { searing_pain = 0.5 },
 	})
 	Scene({
 		name = "large-values", label = T("Large Endless values", "无尽模式大数值"), closeups = { 1, 2 },

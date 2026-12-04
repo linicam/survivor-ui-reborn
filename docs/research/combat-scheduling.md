@@ -6,6 +6,10 @@ Sources: the native 0.8.3 client files (`AzerothSurvivorsAPI/Api.lua`, `CombatTe
 
 Evidence labels: **confirmed** is a native client or guide contract; **calibrated** is an observation in the captures, with its residual; **conditional** is a model valid only under the stated assumptions; **unknown** names the minimum observation that would settle it (see [Diagnostic observations needed](#diagnostic-observations-needed)).
 
+## Cooldown lines and skill damage since 0.8.9
+
+The 0.8.9 `cards.toml` says rank lines add damage, targets, area and duration to their totals and that "Cooldown reduces the remaining time" (0.8.8: every line compounded). A damage line's gain is `d / (100 + S)` on the skill's total S and shrinks as S grows. A cooldown line multiplies the remaining cooldown by `1 − c`, so the skill casts `1 / (1 − c)` times as often and deals that much more damage, the same for every card, until the final cooldown reaches 20% of the base. With the hero's reduction H assumed to multiply the skill's total C, the floor binds when `(1 − C)(1 − H) ≤ 0.2`. At equal rarity (damage 18, 25, 34, 46, 65; cooldown 7, 10, 13, 17, 23) the cooldown card overtakes the damage card once S passes about 140, 125, 128, 124 and 117%. Searing Pain's base cooldown is 1.6 s, so its floor is 0.32 s. **Conditional** on the multiplication of H and on no `min_cast_interval`; the Classic card shows this gain under a cooldown line.
+
 ## Caps
 
 | Cap | Value and unit | Scope | Evidence | Use |

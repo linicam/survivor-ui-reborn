@@ -63,7 +63,14 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 					Check(banish and banish.y + banish.h <= H, name .. ": Banish stays inside the card")
 				end
 				local hasForecast = spec.forecasts and spec.forecasts[slot]
-				local metric = Find(regions, scene.frames and (zh and "预计" or "Est.")) or Find(regions, zh and "伤害期望" or "Expected damage")
+				-- The total damage gain comes from the card's totals and the meter, not from a forecast.
+				local overall = zh and "预计总伤害提升" or "Est. total damage gain"
+				local metric
+				for _, region in ipairs(regions) do
+					local text = region.kind == "FontString" and Plain(region.text) or ""
+					if string.find(text, zh and "预计" or "Est.", 1, true) and not string.find(text, overall, 1, true) then metric = region end
+				end
+				metric = metric or Find(regions, zh and "伤害期望" or "Expected damage")
 					or Find(regions, zh and "恶魔伤害加成" or "Demon damage bonus")
 				if not hasForecast then Check(not metric, name .. ": no forecast panel without a forecast") end
 			end
@@ -89,17 +96,21 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(gain and Find(card, "+18.28%") and not Find(card, "86% → 120%") and not Find(card, "719"),
 			locale .. ": Reborn 0.8.9 adds skill lines, so a damage card shows the damage it adds, 220 / 186, without the total")
 		local overall = Find(card, zh and "预计总伤害提升" or "Est. total damage gain")
-		Check(overall and Find(card, "+7.68%"), locale .. ": the total gain weighs the skill's gain by its 42% damage share")
-		if gain and overall and primary then
-			Check(gain.y > primary.y and overall.y > gain.y and overall.y < cooldownRow.y,
-				locale .. ": the gains read under their damage total, before the next modifier")
+		local faster = Find(card, "+30.43%")
+		Check(faster and overall and Find(card, "+22.8%"),
+			locale .. ": a cooldown line's skill gain is its casts, 0.9 / 0.69; the card's total compounds both gains, 1.1828 × 1.3043, times its 42% share")
+		if gain and faster and overall and primary then
+			Check(gain.y > primary.y and gain.y < cooldownRow.y and faster.y > total.y and overall.y > faster.y,
+				locale .. ": each gain reads under its own line and the card's total under the last")
 		end
 		local knowledge = scene.frames.Dump(scene.native.buttons[3])
 		Check(Find(knowledge, zh and "自身上限 20%：实际 13% → 20%" or "Own cap 20%: 13% → 20% applies"), locale .. ": Demonic Knowledge reaches its own cap")
 		Check(Find(knowledge, zh and "最终效果 13% → 22%" or "Skill total 13% → 22%"), locale .. ": the raw native preview total is the skill's final value")
 		Check(Find(knowledge, zh and "恶魔伤害 +25%" or "Demon damage +25%") and not Find(knowledge, "227% → 252%")
 			and Find(knowledge, "+7.65%"), locale .. ": a demon damage card shows the damage it adds, not its total")
-		Check(Find(knowledge, "+2.68%"), locale .. " +" .. bump .. ": the demons' weighted gain fits with three modifiers")
+		-- Three modifiers with a cap note overflow at +2 text, and the live estimates give way first.
+		Check(bump == 2 or Find(knowledge, "+8.75%") and Find(knowledge, "+5.97%"),
+			locale .. " +" .. bump .. ": the demons attack 87 / 80 as often, and the card's total compounds both gains times their 35% share")
 		Check(not Find(knowledge, "+69.23%"), locale .. ": the interval total is not a damage gain")
 		local capLines = 0
 		for _, region in ipairs(knowledge) do
@@ -180,6 +191,17 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		scene.Show("jewelry-critical")
 		local capped = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(capped, zh and "已达上限" or "At cap"), locale .. ": capped stat says so")
+
+		scene.Show("cooldown-cards")
+		local open = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(open, "+30.19%") and Find(open, "+15.09%") and not Find(open, zh and "冷却到下限" or "Cooldown floor"),
+			locale .. ": with a 40% hero reduction, 0.69 × 0.6 to 0.53 × 0.6 is +30.19% casts, half of it overall")
+		local floored = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(floored, "+20%") and Find(floored, zh and "冷却到下限：基础的20%" or "Cooldown floor: 20% of the base"),
+			locale .. ": 0.4 × 0.6 = 0.24 stops at the 0.2 floor, +20%, and says so")
+		local buff = scene.frames.Dump(scene.native.buttons[3])
+		Check(not Find(buff, zh and "技能伤害提升" or "Skill damage gain") and not Find(buff, zh and "预计总伤害提升" or "Est. total damage gain"),
+			locale .. ": a self buff's cooldown buys coverage, not a damage gain")
 
 		scene.Show("large-values")
 		local demon = scene.frames.Dump(scene.native.buttons[1])

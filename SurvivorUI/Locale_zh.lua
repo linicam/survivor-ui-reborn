@@ -51,6 +51,7 @@ SurvivorUI_WORDS.zh = {
 	["Est. direct damage gain"] = "预计直接伤害提升",
 	["Skill damage gain"] = "技能伤害提升",
 	["Est. total damage gain"] = "预计总伤害提升",
+	["Cooldown floor: 20% of the base"] = "冷却到下限：基础的20%",
 	["Expected damage gain"] = "伤害期望提升",
 	["Skill total {1}"] = "最终效果 {1}",
 	["Jewelry total {1}"] = "首饰累计 {1}",

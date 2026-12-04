@@ -498,8 +498,10 @@ local function CappedLine(current, card)
 		return
 	end
 	local state = SkillCapState(boost.before, boost.after, cap)
+	-- Assumes "attack interval −X%" multiplies the interval by 1 − X, so the attack rate grows by this much.
+	local rate = 100 * ((100 - state.effectiveBefore) / (100 - state.effectiveAfter) - 1)
 	return { unit = "interval_reduction", code = "c", before = boost.before, after = boost.after, cap = state,
-		gain = state.effectiveAfter - state.effectiveBefore, verifiedZero = state.state == "at_cap" or nil }
+		gain = state.effectiveAfter - state.effectiveBefore, rate = rate, verifiedZero = state.state == "at_cap" or nil }
 end
 
 -- Recast interval, frequency and buff coverage from the rank-aligned current
@@ -764,6 +766,19 @@ function Damage.SkillShare(key)
 		end
 	end
 	return own / total
+end
+
+-- A cooldown line's gain in casts, and so in the skill's damage, from the card's raw totals.
+-- Rank lines multiply the remaining cooldown (cards.toml in 0.8.9: "Cooldown reduces the
+-- remaining time"); the hero's reduction is assumed to multiply it as well, and the final
+-- cooldown keeps 20% of the base (the Addon API). The second result is whether the pick ends
+-- at that floor. Self buffs gain coverage rather than damage, and Demonic Knowledge's line is
+-- its demons' attack interval (CappedLine), so neither has one.
+function Damage.CooldownGain(key, before, after, heroReduction)
+	if sustained[key] or Model.SkillCap(key, "c") or not (before and after) or before >= 100 or after >= 100 then return end
+	local hero = 1 - math.min(math.max(heroReduction or 0, 0), 80) / 100
+	local from, to = math.max((1 - before / 100) * hero, 0.2), math.max((1 - after / 100) * hero, 0.2)
+	return 100 * (from / to - 1), to <= 0.2
 end
 
 function Damage.Preview(hand, card)

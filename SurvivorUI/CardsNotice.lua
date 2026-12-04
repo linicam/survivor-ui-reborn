@@ -146,6 +146,12 @@ local function ModifierRows(hand, card, label, detail)
 					gain = 100 * ((100 + boost.after) / (100 + boost.before) - 1)
 				else
 					total = SurvivorUI_TF("Skill total {1}", boost.before..unit.." → "..boost.after..unit)
+					if boost.code == "c" and unit == "%" and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.CooldownGain then
+						local sheet = type(AZS_RUNSTATS) == "table" and AZS_RUNSTATS or {}
+						local floored
+						gain, floored = SurvivorUI_RebornDamage.CooldownGain(card.key, boost.before, boost.after, model.Number(sheet.cdr))
+						if floored then capNote = SurvivorUI_T("Cooldown floor: 20% of the base") end
+					end
 				end
 			end
 			-- Native previews are the skill's raw total; only the skill's own share is capped.
@@ -514,16 +520,14 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local function Line(label, value)
 		return { label = label, value = value }
 	end
+	-- Each skill damage gain of the card (more damage a cast, more casts), by the row it reads under.
+	local skillGains, cooldownGain = {}, false
 	for index, spec in ipairs(rows or {}) do
+		cooldownGain = cooldownGain or spec.code == "c" and spec.gain ~= nil
 		if spec.gain then
 			notes[index] = notes[index] or {}
 			table.insert(notes[index], Line(SurvivorUI_T("Skill damage gain"), ForecastValue(spec)))
-			local share = not bare and card and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.SkillShare
-				and not (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false)
-				and SurvivorUI_RebornDamage.SkillShare(card.key)
-			if share then
-				table.insert(notes[index], Line(SurvivorUI_T("Est. total damage gain"), ForecastValue({ gain = spec.gain * share })))
-			end
+			table.insert(skillGains, { target = index, gain = spec.gain })
 		end
 		if spec.capNote then
 			notes[index] = notes[index] or {}
@@ -601,10 +605,32 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			-- A character-wide reduction stops at each spell's own floor: the rate of the spells above it.
 			local labelKey = extra.unit == "frequency" and forecast.stat == "cdr" and "Cast rate of spells above their floor"
 				or extraLabels[extra.unit]
+			-- A cooldown row's skill damage gain already counts its casts, from exact totals.
+			if extra.unit == "frequency" and not forecast.stat and cooldownGain then labelKey = nil end
+			if extra.unit == "interval_reduction" and extra.rate then
+				labelKey, value = "Skill damage gain", ForecastValue({ gain = extra.rate })
+			end
 			if value and labelKey then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
+				if labelKey == "Skill damage gain" then
+					table.insert(skillGains, { target = Owner(extra.code or code, extra.label or label),
+						gain = extra.rate })
+				end
 			end
 		end
+	end
+	-- The card's gains compound on the skill's damage, weighed by its share of the hero's damage.
+	local share = not bare and skillGains[1] and card and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.SkillShare
+		and not (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false)
+		and SurvivorUI_RebornDamage.SkillShare(card.key)
+	if share then
+		local factor, last = 1, skillGains[1].target
+		for _, entry in ipairs(skillGains) do
+			factor = factor * (1 + entry.gain / 100)
+			if entry.target > last then last = entry.target end
+		end
+		notes[last] = notes[last] or {}
+		table.insert(notes[last], Line(SurvivorUI_T("Est. total damage gain"), ForecastValue({ gain = 100 * (factor - 1) * share })))
 	end
 	for _, note in ipairs(capNotes) do
 		notes[note.target] = notes[note.target] or {}

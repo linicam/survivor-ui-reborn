@@ -912,6 +912,7 @@ assert(Line(Skill("demonic_knowledge", 35691, 14, 0, "c7:17:23")) == nil, "the r
 local demonBoth = Line(Skill("demonic_knowledge", 35691, 13, 0, "d65:68:177 c23:10:31"))
 assert(demonBoth.unit == "demon" and demonBoth.code == "d" and demonBoth.extras[1].unit == "interval_reduction"
 	and demonBoth.extras[1].cap.effectiveAfter == 20, "Session 035 seq 412-416")
+assert(math.abs(demonBoth.extras[1].rate - 12.5) < 1e-9, "the demons attack 90 / 80 as often: the interval held at its 20% cap")
 assert(SurvivorUI_RebornAnalysisModel.SkillCap("demonic_knowledge", "c") == 20
 	and SurvivorUI_RebornAnalysisModel.SkillCap("demonic_knowledge", "d") == nil)
 
@@ -1138,6 +1139,21 @@ do
 	assert(damage.SkillShare("searing_pain") == nil, "nothing dealt yet: no share")
 	AZS_GetMeterContext, AZS_GetMeterSnapshot = nil, nil
 	assert(damage.SkillShare("searing_pain") == nil)
+end
+
+do
+	local function near(a, b) return a and math.abs(a - b) < 1e-9 end
+	local gain, floored = damage.CooldownGain("searing_pain", 10, 31)
+	assert(near(gain, 100 * (0.9 / 0.69 - 1)) and not floored, "a cooldown line multiplies the remaining cooldown: casts grow by its inverse")
+	assert(near(damage.CooldownGain("searing_pain", 31, 47, 40), 100 * (0.69 / 0.53 - 1)), "the hero's reduction alone leaves the ratio")
+	gain, floored = damage.CooldownGain("searing_pain", 60, 69, 40)
+	assert(near(gain, 20) and floored, "0.4 × 0.6 = 0.24 stops at 20% of the base")
+	gain, floored = damage.CooldownGain("searing_pain", 70, 77, 40)
+	assert(gain == 0 and floored, "already at the floor: no gain")
+	assert(near(damage.CooldownGain("searing_pain", 0, 23, 95), 0), "the hero's reduction is held to its 80% cap: 0.2 already")
+	assert(damage.CooldownGain("metamorphosis", 10, 22) == nil, "a self buff's cooldown buys coverage")
+	assert(damage.CooldownGain("demonic_knowledge", 10, 22) == nil, "Demonic Knowledge's line is its demons' attack interval")
+	assert(damage.CooldownGain("searing_pain", nil, 22) == nil and damage.CooldownGain("searing_pain", 10, 100) == nil)
 end
 
 AZS_RequestAbilities = nil
