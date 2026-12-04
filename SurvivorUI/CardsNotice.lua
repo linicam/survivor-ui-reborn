@@ -912,9 +912,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
 	skin.headerRule:SetVertexColor(r, g, b, 0.26)
 	for _, edge in ipairs(skin.focusRing.edges) do edge:SetBackdropBorderColor(r, g, b, edge.strength) end
-	for _, spark in ipairs(skin.focusRing.sparks or {}) do
-		spark:SetVertexColor(r + (1 - r) * 0.55, g + (1 - g) * 0.55, b + (1 - b) * 0.55)
-	end
+	for _, spark in ipairs(skin.focusRing.sparks or {}) do spark:SetVertexColor(r, g, b) end
 	skin.focusRing:SetAlpha(button.rimFocus or 0)
 	skin.focusRing:Show()
 	button.noHoverOutline = true

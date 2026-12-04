@@ -370,6 +370,9 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 						local cl, cb, cr, ct = scene.frames.Rect(scene.native.buttons[1])
 						outside = outside and (cx <= cl + 0.01 or cx >= cr - 0.01 or cy <= cb + 0.01 or cy >= ct - 0.01)
 						seen[spark] = true
+						local epic = scene.native.RARITY_RGB[3]
+						Check(Close(spark.color[1], epic[1]) and Close(spark.color[2], epic[2]) and Close(spark.color[3], epic[3]),
+							locale .. ": a spark is in the card's rarity colour")
 					end
 				end
 				for slot = 2, 3 do
