@@ -286,12 +286,12 @@ local function MakeClassicSkin(button)
 	for _, group in ipairs({ button.rim, button.rimGlow }) do
 		for _, piece in ipairs(group) do table.insert(chrome, piece) end
 	end
-	-- Hover.lua's outline, so the card the keys focus looks like the one under the mouse.
+	-- The focus in the card's rarity colour, one pixel outside its border, by mouse or by key alike:
+	-- the skin takes the place of Hover.lua's white outline and of the native focus light (0.8.11).
 	local focusRing = CreateFrame("Frame", nil, button)
 	focusRing:SetPoint("TOPLEFT", button, "TOPLEFT", -1, 1)
 	focusRing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
 	focusRing:SetBackdrop({ edgeFile = FLAT_CARD, edgeSize = 1 })
-	focusRing:SetBackdropBorderColor(1, 1, 1, 0.9)
 	focusRing:SetAlpha(0)
 	local skin = { panel = panel, contents = contents, focusRing = focusRing, chrome = chrome, rows = {}, Text = Text,
 		headerRule = Rule(), notes = {},
@@ -345,6 +345,13 @@ local function MakeClassicSkin(button)
 		button:HookScript("OnHide", HideTip)
 	end
 	skin.HideTip, skin.ShowTip = HideTip, ShowTip
+	-- The native hand shows its focus light again on every frame the card has the focus.
+	local function Unlit(texture)
+		if skin.original then texture:Hide() end
+	end
+	for _, texture in ipairs(button.aura and { button.aura, unpack(button.sparks or {}) } or {}) do
+		hooksecurefunc(texture, "Show", Unlit)
+	end
 	return skin
 end
 
@@ -385,6 +392,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		skin.equipped, skin.comparing = nil, nil
 		skin.panel:Hide()
 		skin.focusRing:Hide()
+		button.noHoverOutline = nil
 		skin.contents:Hide()
 		return true
 	end
@@ -790,8 +798,14 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	skin.panel:SetBackdropColor(0.042 + r * 0.048, 0.040 + g * 0.048, 0.047 + b * 0.048, 1)
 	skin.panel:SetBackdropBorderColor(r, g, b, 0.50 + 0.50 * (button.rimFocus or 0))
 	skin.headerRule:SetVertexColor(r, g, b, 0.26)
+	skin.focusRing:SetBackdropBorderColor(r, g, b, 1)
 	skin.focusRing:SetAlpha(button.rimFocus or 0)
 	skin.focusRing:Show()
+	button.noHoverOutline = true
+	if button.aura then
+		button.aura:Hide()
+		for _, spark in ipairs(button.sparks) do spark:Hide() end
+	end
 	skin.panel:Show()
 	skin.contents:Show()
 	if changed then

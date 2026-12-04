@@ -44,15 +44,19 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 				local name = Name(spec, slot)
 				local regions = scene.frames.Dump(button)
 				Check(button:IsShown() and not button.art:IsShown(), name .. ": Classic skin stays on")
-				local texts, rings, lights = {}, 0, 0
+				local texts, rings, lights, panel = {}, 0, 0, nil
+				for _, region in ipairs(regions) do
+					if region.backdrop and region.border and region.w == W and region.h == H then panel = region end
+				end
 				for _, region in ipairs(regions) do
 					if region.name == "focus light" then
 						lights = lights + 1
 					elseif region.border and not region.backdrop then
 						rings = rings + 1
-						Check(region.x == -1 and region.y == -1 and region.w == W + 2 and region.h == H + 2
-							and region.border[1] == 1 and region.border[2] == 1 and region.border[3] == 1 and region.border[4] == 0.9,
-							name .. ": the focus ring is Hover.lua's white outline one pixel outside the card")
+						Check(region.x == -1 and region.y == -1 and region.w == W + 2 and region.h == H + 2 and panel
+							and region.border[1] == panel.border[1] and region.border[2] == panel.border[2]
+							and region.border[3] == panel.border[3] and region.border[4] == 1,
+							name .. ": the focus ring is the card's rarity colour one pixel outside the card")
 					else
 						local inside = region.x >= -0.5 and region.y >= -0.5 and region.x + region.w <= W + 0.5 and region.y + region.h <= H + 0.5
 						Check(inside, name .. ": " .. (region.name or Plain(region.text) or region.kind) .. " stays inside the card")
@@ -60,7 +64,8 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 					if region.kind == "FontString" then table.insert(texts, region) end
 				end
 				Check(rings == (slot == (spec.hover or 1) and 1 or 0), name .. ": only the focused card wears the focus ring")
-				Check(lights == rings, name .. ": the native focus light stays on the focused Classic card")
+				Check(lights == 0, name .. ": the native focus light is off on a Classic card")
+				Check(button.noHoverOutline, name .. ": Hover.lua leaves the Classic card to its focus ring")
 				for i = 1, #texts do
 					for j = i + 1, #texts do
 						Check(not Overlap(texts[i], texts[j]), name .. ": '" .. Plain(texts[i].text) .. "' overlaps '" .. Plain(texts[j].text) .. "'")
@@ -311,6 +316,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(GameTooltip:IsShown() and GameTooltip.owner == scene.native.buttons[2] and Find(scene.frames.Dump(scene.native.buttons[2]),
 			zh and "冷却缩减 +14.7%" or "Cooldown reduction +14.7%"), locale .. ": releasing Shift keeps the offer and its hover")
 
+		scene.Show("jewelry-upgrades")
+		scene.native.buttons[1].aura:Show()
+		scene.native.buttons[1].sparks[1]:Show()
+		Check(not scene.native.buttons[1].aura:IsShown() and not scene.native.buttons[1].sparks[1]:IsShown(),
+			locale .. ": the native hand's next frame of focus light stays off on a Classic card")
 		scene.Show("jewelry-upgrades", false)
 		Check(scene.native.buttons[1].art:IsShown() and scene.native.buttons[1].icon:GetWidth() == scene.native.ICON_SIZE,
 			locale .. ": native style restores the native card")
@@ -320,6 +330,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		end
 		Check(ringless, locale .. ": native style drops the focus ring")
 		Check(scene.native.buttons[1].aura:IsShown(), locale .. ": native style keeps the native focus light")
+		Check(not scene.native.buttons[1].noHoverOutline, locale .. ": native style gets Hover.lua's outline back")
 	end
 end
 

@@ -80,7 +80,7 @@ return function(options)
 		native.Fill(spec.hand)
 		if spec.shift then native.ShowCompare(true) end
 		-- The native hand focuses its first card and then the one under the mouse, easing the rim and,
-		-- since 0.8.11, the focus light to full.
+		-- since 0.8.11, the focus light to full (shown again on every frame it has the focus).
 		for slot, button in ipairs(native.buttons) do
 			button.rimFocus = slot == (spec.hover or 1) and 1 or 0
 			button.rim[1]:SetAlpha(0.85 + 0.15 * button.rimFocus)
