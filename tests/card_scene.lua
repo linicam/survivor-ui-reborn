@@ -45,7 +45,7 @@ return function(options)
 
 	local native = dofile("tests/support/native_cards.lua")(Frames, locale)
 	GameTooltip = dofile("tests/support/tooltip.lua")()
-	local forecasts, hints, luck, shares = {}, {}, {}, {}
+	local forecasts, hints, luck = {}, {}, {}
 	SurvivorUI_RebornLuckOffer = function(hand, offer)
 		for slot, card in ipairs(hand.cards) do
 			if card == offer then return luck[slot] end
@@ -63,7 +63,6 @@ return function(options)
 			if card == offer then return forecasts[slot] end
 		end
 	end
-	SurvivorUI_RebornDamage.SkillShare = function(key) return shares[key] end
 	dofile("SurvivorUI/CardsNotice.lua")
 
 	local scenes, byName = dofile("tests/card_scenes.lua")(locale)
@@ -77,7 +76,7 @@ return function(options)
 		GameTooltip.owner = nil
 		AZS_GEAR = spec.gear or {}
 		AZS_RUNSTATS, AZS_CAPS = spec.sheet or {}, spec.caps or { crit = 100, cdr = 80 }
-		forecasts, hints, luck, shares = spec.forecasts or {}, spec.hints or {}, spec.luck or {}, spec.shares or {}
+		forecasts, hints, luck = spec.forecasts or {}, spec.hints or {}, spec.luck or {}
 		native.Fill(spec.hand)
 		if spec.shift then native.ShowCompare(true) end
 		if spec.hover then

@@ -520,14 +520,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local function Line(label, value)
 		return { label = label, value = value }
 	end
-	-- Each skill damage gain of the card (more damage a cast, more casts), by the row it reads under.
-	local skillGains, cooldownGain = {}, false
+	local cooldownGain = false
 	for index, spec in ipairs(rows or {}) do
 		cooldownGain = cooldownGain or spec.code == "c" and spec.gain ~= nil
 		if spec.gain then
 			notes[index] = notes[index] or {}
 			table.insert(notes[index], Line(SurvivorUI_T("Skill damage gain"), ForecastValue(spec)))
-			table.insert(skillGains, { target = index, gain = spec.gain })
 		end
 		if spec.capNote then
 			notes[index] = notes[index] or {}
@@ -612,25 +610,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			end
 			if value and labelKey then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
-				if labelKey == "Skill damage gain" then
-					table.insert(skillGains, { target = Owner(extra.code or code, extra.label or label),
-						gain = extra.rate })
-				end
 			end
 		end
-	end
-	-- The card's gains compound on the skill's damage, weighed by its share of the hero's damage.
-	local share = not bare and skillGains[1] and card and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.SkillShare
-		and not (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false)
-		and SurvivorUI_RebornDamage.SkillShare(card.key)
-	if share then
-		local factor, last = 1, skillGains[1].target
-		for _, entry in ipairs(skillGains) do
-			factor = factor * (1 + entry.gain / 100)
-			if entry.target > last then last = entry.target end
-		end
-		notes[last] = notes[last] or {}
-		table.insert(notes[last], Line(SurvivorUI_T("Est. total damage gain"), ForecastValue({ gain = 100 * (factor - 1) * share })))
 	end
 	for _, note in ipairs(capNotes) do
 		notes[note.target] = notes[note.target] or {}

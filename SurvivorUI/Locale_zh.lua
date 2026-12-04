@@ -50,7 +50,6 @@ SurvivorUI_WORDS.zh = {
 	["Attack interval −{1}%"] = "攻击间隔 −{1}%",
 	["Est. direct damage gain"] = "预计直接伤害提升",
 	["Skill damage gain"] = "技能伤害提升",
-	["Est. total damage gain"] = "预计总伤害提升",
 	["Cooldown floor: 20% of the base"] = "冷却到下限：基础的20%",
 	["Expected damage gain"] = "伤害期望提升",
 	["Skill total {1}"] = "最终效果 {1}",

@@ -1111,37 +1111,6 @@ Start("azs:r00000014", 0, 1)
 assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without them")
 
 do
-	-- Shapes from the AzerothSurvivorsAPI meter (unchanged from 0.8.4 to 0.8.9): rows grouped by source,
-	-- the window's amounts only while its recent rate is ready.
-	local queries, window = {}, "ready"
-	local function Row(key, amount, recent) return { sourceKey = key, displayAmount = amount, windowAmount = recent } end
-	AZS_GetMeterContext = function() return { runId = "azs:share" } end
-	AZS_GetMeterSnapshot = function(query)
-		table.insert(queries, query)
-		local recent = query.windowSeconds > 0 and window == "ready"
-		return { totals = { displayAmount = 1000, windowAmount = recent and 200 or nil,
-				recentRate = { status = query.windowSeconds > 0 and window or "not_requested" } },
-			sources = { ["ability:searing_pain"] = { name = "Searing Pain" }, ["line:Imp"] = { name = "Imp" },
-				["line:Felguard"] = { name = "Felguard" }, ["line:Band of Accuria"] = { name = "Band of Accuria" } },
-			rows = { Row("ability:searing_pain", 600, 50), Row("line:Imp", 250, 90), Row("line:Felguard", 100, 40),
-				Row("line:Band of Accuria", 50, 20) } }
-	end
-	SurvivorUI_MeterIsSummon = function(name) return name == "Imp" or name == "Felguard" end
-	assert(damage.SkillShare("searing_pain") == 0.25 and queries[1].windowSeconds == 60 and queries[1].groupBy == "source"
-		and queries[1].runId == "azs:share", "a skill's share of the last 60 seconds")
-	assert(damage.SkillShare("demonic_knowledge") == 0.65, "Demonic Knowledge weighs every summon's line, not procs")
-	window = "unavailable"
-	assert(damage.SkillShare("searing_pain") == 0.6, "without a recent window, the run's share")
-	assert(damage.SkillShare("drain_life") == 0, "a skill that dealt nothing has a share of 0")
-	SurvivorUI_MeterIsSummon = nil
-	assert(damage.SkillShare("demonic_knowledge") == nil, "summons unknown: no share")
-	AZS_GetMeterSnapshot = function() return { status = "ready_empty", totals = { displayAmount = 0 }, rows = {} } end
-	assert(damage.SkillShare("searing_pain") == nil, "nothing dealt yet: no share")
-	AZS_GetMeterContext, AZS_GetMeterSnapshot = nil, nil
-	assert(damage.SkillShare("searing_pain") == nil)
-end
-
-do
 	local function near(a, b) return a and math.abs(a - b) < 1e-9 end
 	local gain, floored = damage.CooldownGain("searing_pain", 10, 31)
 	assert(near(gain, 100 * (0.9 / 0.69 - 1)) and not floored, "a cooldown line multiplies the remaining cooldown: casts grow by its inverse")
