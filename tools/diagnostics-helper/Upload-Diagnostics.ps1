@@ -134,11 +134,263 @@ function ParseTable {
     for ($i = 0; $i -lt $arr.Count; $i++) { $map[[string]($i + 1)] = $arr[$i] }
     return $map
 }
-function ParseDiagnostics($text) {
+# The script parser above costs Windows PowerShell 5.1 about 0.7 ms a value:
+# ten full sessions (about 450,000 values) took 310 s. The compiled reader
+# follows the same grammar and returns the same types. It throws wherever its
+# result could differ, and the script parser then reads the file as before.
+function ParseDiagnostics($text, [switch]$ScriptParser) {
     $idx = $text.IndexOf("SurvivorUIRebornDiagnostics")
     if ($idx -lt 0) { Fail "SurvivorUIRebornDiagnostics not found in the selected file." }
     $eq = $text.IndexOf("=", $idx)
     if ($eq -lt 0) { Fail "Expected diagnostic table assignment in SavedVariables." }
+    if (-not $ScriptParser) {
+        if (-not ("SurvivorUIDiagnostics.LuaData" -as [type])) {
+            # C# 5 only: Windows PowerShell 5.1 compiles this with the .NET Framework csc.
+            try {
+                Add-Type -Language CSharp -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.Text;
+
+namespace SurvivorUIDiagnostics
+{
+    public static class LuaData
+    {
+        public static object Parse(string source, int position)
+        {
+            return new Reader(source, position).Value();
+        }
+
+        private sealed class Reader
+        {
+            private readonly string s;
+            private int i;
+            private int depth;
+
+            public Reader(string source, int position)
+            {
+                s = source;
+                i = position;
+            }
+
+            private Exception Error(string message)
+            {
+                return new FormatException(message + " at position " + i.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            private static bool IsDigit(char c) { return c >= '0' && c <= '9'; }
+            private static bool IsWordStart(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'; }
+            private static bool IsWordPart(char c) { return IsWordStart(c) || IsDigit(c); }
+
+            private void SkipWs()
+            {
+                while (i < s.Length)
+                {
+                    char c = s[i];
+                    if (char.IsWhiteSpace(c)) i++;
+                    else if (c == '-' && i + 1 < s.Length && s[i + 1] == '-')
+                    {
+                        while (i < s.Length && s[i] != '\n') i++;
+                    }
+                    else break;
+                }
+            }
+
+            public object Value()
+            {
+                SkipWs();
+                if (i >= s.Length) throw Error("Unexpected end");
+                char c = s[i];
+                if (c == '{') return Table();
+                if (c == '"' || c == '\'') return Text();
+                if (c == '-' || IsDigit(c)) return Number();
+                if (IsWordStart(c))
+                {
+                    int start = i;
+                    while (i < s.Length && IsWordPart(s[i])) i++;
+                    string word = s.Substring(start, i - start);
+                    // The script parser's \b also counts non-ASCII letters as word characters.
+                    if (i < s.Length && s[i] > '\u007f') throw Error("Unexpected character");
+                    if (word == "true") return true;
+                    if (word == "false") return false;
+                    if (word == "nil") return null;
+                    i = start;
+                }
+                throw Error("Unexpected token");
+            }
+
+            private object Number()
+            {
+                int start = i;
+                if (s[i] == '-') i++;
+                int digits = i;
+                while (i < s.Length && IsDigit(s[i])) i++;
+                if (i == digits) throw Error("Unexpected token");
+                if (i + 1 < s.Length && s[i] == '.' && IsDigit(s[i + 1]))
+                {
+                    i++;
+                    while (i < s.Length && IsDigit(s[i])) i++;
+                }
+                if (i < s.Length && (s[i] == 'e' || s[i] == 'E'))
+                {
+                    int j = i + 1;
+                    if (j < s.Length && (s[j] == '+' || s[j] == '-')) j++;
+                    if (j < s.Length && IsDigit(s[j]))
+                    {
+                        i = j;
+                        while (i < s.Length && IsDigit(s[i])) i++;
+                    }
+                }
+                // The script parser's \d also takes non-ASCII digits, which then fail to convert.
+                if (i < s.Length && char.IsDigit(s[i])) throw Error("Unexpected digit");
+                string text = s.Substring(start, i - start);
+                long whole;
+                if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out whole)) return whole;
+                return double.Parse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
+            }
+
+            private string Text()
+            {
+                char quote = s[i];
+                i++;
+                int next = s.IndexOfAny(new char[] { quote, '\\' }, i);
+                if (next >= 0 && s[next] == quote)
+                {
+                    string plain = s.Substring(i, next - i);
+                    i = next + 1;
+                    return plain;
+                }
+                StringBuilder sb = new StringBuilder();
+                while (i < s.Length)
+                {
+                    char c = s[i];
+                    if (c == '\\')
+                    {
+                        i++;
+                        if (i >= s.Length) break;
+                        char e = s[i];
+                        // The script parser's switch ignores case: \N is a newline there too.
+                        switch (e)
+                        {
+                            case 'n': case 'N': sb.Append('\n'); break;
+                            case 't': case 'T': sb.Append('\t'); break;
+                            case 'r': case 'R': sb.Append('\r'); break;
+                            default:
+                                if (char.IsDigit(e))
+                                {
+                                    int first = i;
+                                    while (i < s.Length && char.IsDigit(s[i]) && i - first < 3) i++;
+                                    sb.Append((char)int.Parse(s.Substring(first, i - first), NumberStyles.None, CultureInfo.InvariantCulture));
+                                    i--;
+                                }
+                                else sb.Append(e);
+                                break;
+                        }
+                        i++;
+                    }
+                    else if (c == quote)
+                    {
+                        i++;
+                        return sb.ToString();
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                        i++;
+                    }
+                }
+                throw Error("Unterminated string");
+            }
+
+            private object Table()
+            {
+                depth++;
+                if (depth > 32) throw Error("Nesting exceeds 32 levels");
+                i++;
+                List<object> positional = new List<object>();
+                OrderedDictionary map = new OrderedDictionary(StringComparer.CurrentCultureIgnoreCase);
+                Dictionary<int, object> numeric = new Dictionary<int, object>();
+                bool hasStringKey = false;
+                while (true)
+                {
+                    SkipWs();
+                    if (i >= s.Length) throw Error("Unterminated table");
+                    if (s[i] == '}')
+                    {
+                        i++;
+                        break;
+                    }
+                    object key = null;
+                    bool keyed = false;
+                    if (s[i] == '[')
+                    {
+                        i++;
+                        key = Value();
+                        SkipWs();
+                        if (i >= s.Length || s[i] != ']') throw Error("Expected ]");
+                        i++;
+                        SkipWs();
+                        if (i >= s.Length || s[i] != '=') throw Error("Expected =");
+                        i++;
+                        keyed = true;
+                    }
+                    else if (IsWordStart(s[i]))
+                    {
+                        int end = i;
+                        while (end < s.Length && IsWordPart(s[end])) end++;
+                        int assign = end;
+                        while (assign < s.Length && char.IsWhiteSpace(s[assign])) assign++;
+                        if (assign < s.Length && s[assign] == '=')
+                        {
+                            key = s.Substring(i, end - i);
+                            i = assign + 1;
+                            keyed = true;
+                        }
+                    }
+                    object value = Value();
+                    if (!keyed) positional.Add(value);
+                    else if (key is long) numeric[checked((int)(long)key)] = value;
+                    else if (key is string)
+                    {
+                        hasStringKey = true;
+                        map[(string)key] = value;
+                    }
+                    // A nil, boolean, fractional or table key is converted differently there.
+                    else throw Error("Unsupported table key");
+                    SkipWs();
+                    if (i < s.Length && (s[i] == ',' || s[i] == ';')) i++;
+                }
+                depth--;
+                List<int> indexes = new List<int>(numeric.Keys);
+                indexes.Sort();
+                if (!hasStringKey)
+                {
+                    foreach (int index in indexes)
+                    {
+                        if (index < 1) throw Error("Unsupported array index");
+                        while (positional.Count < index - 1) positional.Add(null);
+                        if (positional.Count == index - 1) positional.Add(numeric[index]);
+                        else positional[index - 1] = numeric[index];
+                    }
+                    return positional.ToArray();
+                }
+                foreach (int index in indexes) map[index.ToString(CultureInfo.InvariantCulture)] = numeric[index];
+                for (int n = 0; n < positional.Count; n++) map[(n + 1).ToString(CultureInfo.InvariantCulture)] = positional[n];
+                return map;
+            }
+        }
+    }
+}
+'@
+            } catch { Write-Host "Compiled parser unavailable ($($_.Exception.Message)); using the slower script parser." }
+        }
+        if ("SurvivorUIDiagnostics.LuaData" -as [type]) {
+            try { return ,([SurvivorUIDiagnostics.LuaData]::Parse($text, $eq + 1)) }
+            catch { Write-Host "Compiled parser stopped: $($_.Exception.GetBaseException().Message) Reading again with the slower script parser." }
+        }
+    }
     $script:ScalarPattern = [regex]'\G(?:true\b|false\b|nil\b|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)'
     $script:FieldPattern = [regex]'\G([A-Za-z_][A-Za-z0-9_]*)\s*='
     $script:Depth = 0
