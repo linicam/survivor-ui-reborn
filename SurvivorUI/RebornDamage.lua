@@ -557,16 +557,30 @@ local function Spell(current, card, queued)
 	return primary
 end
 
+-- A tiered jewel (the Ashen Band, whose name and icon change with every pick)
+-- ends its line with its pick rules: "伤害+18%, 暴击几率+4.5%, 每次选择提升一阶,
+-- 最多选择4次" (Sessions 038 and 039 of December 5). English wording is unrecorded.
+local TIER_RULE = "每次选择提升一阶"
+local function PickRule(part)
+	part = Trim(part)
+	return part == TIER_RULE or string.find(part, "^最多选择%d+次$") ~= nil
+end
+
 -- Every effect of a jewelry line ("伤害+20%, 暴击几率+5%", worn as
--- "伤害+115% · 暴击几率+34%") as a sheet stat, or nil when any is not one.
+-- "伤害+115% · 暴击几率+34%") as a sheet stat, or nil when any is not one,
+-- and whether the line is a tiered jewel's.
 local function Effects(text)
-	local found = {}
+	local found, tiered = {}, false
 	for part in string.gmatch(string.gsub(text or "", " \194\183 ", ", ")..", ", "(.-),%s+") do
-		local stat, value, label = PositiveEffect(part)
-		if not stat then return end
-		table.insert(found, { stat = stat, gain = value, label = label })
+		if PickRule(part) then
+			tiered = tiered or Trim(part) == TIER_RULE
+		else
+			local stat, value, label = PositiveEffect(part)
+			if not stat then return end
+			table.insert(found, { stat = stat, gain = value, label = label })
+		end
 	end
-	if found[1] then return found end
+	if found[1] then return found, tiered end
 end
 
 -- The stat gains a ring or trinket offer adds, each confirmed against the
@@ -588,18 +602,24 @@ local function JewelryGain(current, card)
 		end
 	end
 	if not rows then return end
-	local worn, count = nil, 0
+	local effects, tiered = Effects(card.effect)
+	if not effects then return end
+	-- A tiered jewel's growth already shows the next tier's name and icon
+	-- ("灰烬无尽毁灭指环" over a worn "灰烬无双毁灭指环", December 5 Session 039),
+	-- so it grows the one tiered piece worn in its slot.
+	local worn, count, tieredWorn = nil, 0, nil
 	for _, row in ipairs(rows) do
 		if row.slotRaw == card.slot then
 			count = count + 1
 			if row.name == card.name then
 				if worn then return end
 				worn = row
+			elseif tiered and card.mode == "grow" and select(2, Effects(row.effect)) then
+				tieredWorn = tieredWorn == nil and row or false
 			end
 		end
 	end
-	local effects = Effects(card.effect)
-	if not effects then return end
+	if not worn and tieredWorn then worn = tieredWorn end
 	local stated = card.detail and card.detail ~= ""
 	if card.mode == "new" then
 		local used, capacity = string.match(card.note or "", " · (%d+)[ /]+(%d+)$")
@@ -608,26 +628,37 @@ local function JewelryGain(current, card)
 	else
 		local icon = worn and string.match(worn.icon or "", "([^\\]+)$")
 		local old = worn and Effects(worn.effect)
-		if not icon or icon ~= card.icon or not old or table.getn(old) ~= table.getn(effects) or not stated then return end
+		if not icon or (icon ~= card.icon and not tiered) or not old or table.getn(old) ~= table.getn(effects)
+			or not stated then return end
 		for index, effect in ipairs(effects) do
 			if old[index].stat ~= effect.stat then return end
 		end
 	end
 	-- The preview totals are for the whole stat, so each change must start
-	-- at the worn total and add what the card says it adds.
+	-- at the worn total and add what the card says it adds. The native leaves
+	-- out a stat no worn jewelry has yet: a new Ashen Band beside a crit ring
+	-- states only "暴击几率=17.9%=32.3%=+" (December 5 Session 038 seq 1407).
 	local changes = Model.JewelryChanges(card.detail)
-	if not changes or table.getn(changes) ~= table.getn(effects) then return end
-	local gains = {}
-	for index, change in ipairs(changes) do
-		local effect = effects[index]
-		local before = Model.Number(string.match(change.before, "^([%d.]+)%%$"))
-		local after = Model.Number(string.match(change.after, "^([%d.]+)%%$"))
-		if change.way ~= "+" or JewelryStat(change.label) ~= effect.stat or not (before and after)
-			or math.abs(before - current.bonuses[effect.stat]) > 0.21 or math.abs((after - before) - effect.gain) > 0.21 then
+	if not changes then return end
+	local gains, cursor = {}, 1
+	for index, effect in ipairs(effects) do
+		local change = changes[cursor]
+		if change and JewelryStat(change.label) == effect.stat then
+			local before = Model.Number(string.match(change.before, "^([%d.]+)%%$"))
+			local after = Model.Number(string.match(change.after, "^([%d.]+)%%$"))
+			if change.way ~= "+" or not (before and after) or math.abs(before - current.bonuses[effect.stat]) > 0.21
+				or math.abs((after - before) - effect.gain) > 0.21 then
+				return
+			end
+			gains[index] = { stat = effect.stat, gain = after - before, label = change.label }
+			cursor = cursor + 1
+		elseif current.bonuses[effect.stat] <= 0.21 then
+			gains[index] = { stat = effect.stat, gain = effect.gain, label = effect.label }
+		else
 			return
 		end
-		gains[index] = { stat = effect.stat, gain = after - before, label = change.label }
 	end
+	if changes[cursor] then return end
 	return gains
 end
 
