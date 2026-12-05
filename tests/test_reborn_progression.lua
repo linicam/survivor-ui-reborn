@@ -1081,6 +1081,46 @@ assert(acquired and acquired.unit == "direct" and math.abs(acquired.gain - 100 *
 earthCard.detail = "伤害=20%=66.8%=+"
 assert(damage.Preview(jewelHand, earthCard) == nil, "a total that does not start at the worn jewelry is rejected")
 
+-- December 5 Sessions 038 and 039: the tiered Ashen Band adds its pick rules to every line, and
+-- its growth already names and draws the next tier.
+local TIER_RULES = "每次选择提升一阶, 最多选择4次"
+local unmatched = { slot = "ring", bonus = "ashen_band", name = "灰烬无双毁灭指环", icon = "INV_Jewelry_Ring_85" }
+local endless = { slot = "ring", name = "灰烬无尽毁灭指环", icon = "INV_Jewelry_Ring_83" }
+Start("azs:r00000016", 700, 30)
+AZS_CAPS = { cdr = 80, crit = 100 }
+Emit("AZSCAPS")
+Gear(Row(unmatched, { 126, "伤害+126.3% · 暴击几率+31.6% · 每次选择提升一阶 · 最多选择4次", 4 }))
+Stats(226.3, 47.6, 80)
+local tierGrowth = damage.Preview(jewelHand,
+	Jewel(endless, "grow", "伤害+13.5%, 暴击几率+3.4%, "..TIER_RULES, "伤害=126.3%=139.8%=+^暴击几率=31.6%=35%=+", 1))
+expected = 100 * ((339.8 / 326.3) * (1 + 0.51 * 0.8) / (1 + 0.476 * 0.8) - 1)
+assert(tierGrowth and tierGrowth.unit == "expected" and math.abs(tierGrowth.gain - expected) < 1e-6,
+	"a tiered growth forecasts against the worn tier under its previous name and icon")
+assert(damage.Preview(jewelHand, Jewel(endless, "grow", "伤害+13.5%, 暴击几率+3.4%, "..TIER_RULES,
+	"伤害=120%=133.5%=+^暴击几率=31.6%=35%=+", 1)) == nil, "the tiered growth still starts at the worn totals")
+assert(damage.Preview(jewelHand, Jewel(endless, "grow", "伤害+13.5%, 暴击几率+3.4%",
+	"伤害=126.3%=139.8%=+^暴击几率=31.6%=35%=+", 1)) == nil, "only a tiered line grows a differently named piece")
+
+local firstTier = { slot = "ring", name = "灰烬毁灭指环", icon = "INV_Jewelry_Ring_84" }
+local critTrinket = { slot = "trinket", bonus = "chosen", name = "天选者印记", icon = "INV_Jewelry_Talisman_12" }
+Start("azs:r00000017", 550, 20)
+AZS_CAPS = { cdr = 80, crit = 100 }
+Emit("AZSCAPS")
+Gear(Row(other, { 18, "暴击几率+17.9%", 4 }), Row(critTrinket, { 68, "幸运+68.2%", 4 }))
+Stats(45, 34, 70)
+local newBand = Jewel(firstTier, "new", "伤害+57.6%, 暴击几率+14.4%, "..TIER_RULES, "暴击几率=17.9%=32.3%=+", 4)
+newBand.note = "占用一个戒指栏位 · 1 2"
+local acquiredBand = damage.Preview(jewelHand, newBand)
+expected = 100 * ((202.6 / 145) * (1 + 0.484 * 0.7) / (1 + 0.34 * 0.7) - 1)
+assert(acquiredBand and acquiredBand.unit == "expected" and math.abs(acquiredBand.gain - expected) < 1e-6,
+	"Session 038 seq 1407: the native states only the stat the worn jewelry already has")
+newBand.detail = "伤害=0%=57.6%=+^暴击几率=17.9%=32.3%=+^经验值=0%=5%=+"
+assert(damage.Preview(jewelHand, newBand) == nil, "a stated total the card does not explain is rejected")
+newBand.detail = "暴击几率=17.9%=32.3%=+"
+Gear(Row(other, { 18, "暴击几率+17.9% · 伤害+5%", 4 }), Row(critTrinket, { 68, "幸运+68.2%", 4 }))
+Stats(50, 34, 70)
+assert(damage.Preview(jewelHand, newBand) == nil, "an omitted total needs no worn jewelry of that stat")
+
 -- Session 038 s02 seq 391-444: Endless continues the same hero, and the native
 -- resends no unchanged description, gear or sheet at the transition.
 Start("azs:r00000013", 600, 40)
