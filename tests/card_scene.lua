@@ -6,7 +6,7 @@
 -- glyph metrics (shipped Noto fonts), SurvivorUI_RebornCardCapLines (passes
 -- text through), the forecast provider's Preview (scene values) and the
 -- native character sheet and caps (scene values; Reborn 0.8.4 caps by default), a
--- scene's stated cooldown gains (SurvivorUI_RebornDamage.CooldownGain) and spell names.
+-- scene's stated cooldown and duration gains (SurvivorUI_RebornDamage) and spell names.
 table.getn = table.getn or function(t) return #t end
 unpack = unpack or table.unpack
 math.mod = math.mod or math.fmod
@@ -64,12 +64,13 @@ return function(options)
 			if card == offer then return forecasts[slot] end
 		end
 	end
-	local cooldownGain, gains = SurvivorUI_RebornDamage.CooldownGain, nil
+	local cooldownGain, gains, lasting = SurvivorUI_RebornDamage.CooldownGain, nil, nil
 	SurvivorUI_RebornDamage.CooldownGain = function(card, ...)
 		local stated = gains and type(card) == "table" and gains[card.key]
 		if stated then return stated[1], stated[2], stated[3] end
 		return cooldownGain(card, ...)
 	end
+	SurvivorUI_RebornDamage.DurationGain = function(card) return lasting and lasting[card.key] end
 	SurvivorUI_SpellKeyName = function(key) return ({ icy_veins = locale == "zhCN" and "冰冷血脉" or "Icy Veins" })[key] or key end
 	dofile("SurvivorUI/CardsNotice.lua")
 
@@ -85,7 +86,7 @@ return function(options)
 		AZS_GEAR = spec.gear or {}
 		AZS_RUNSTATS, AZS_CAPS = spec.sheet or {}, spec.caps or { crit = 100, cdr = 80 }
 		forecasts, hints, luck = spec.forecasts or {}, spec.hints or {}, spec.luck or {}
-		gains = spec.cooldownGains
+		gains, lasting = spec.cooldownGains, spec.durationGains
 		native.Fill(spec.hand)
 		if spec.shift then native.ShowCompare(true) end
 		-- The native hand focuses its first card and then the one under the mouse, easing the rim and,

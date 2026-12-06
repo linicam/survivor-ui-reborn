@@ -74,6 +74,7 @@ SurvivorUI_WORDS.zh = {
 	["During {1}"] = "{1}期间",
 	["During {1} ({2} coverage)"] = "{1}期间（覆盖{2}）",
 	["Cooldown floor during {1}"] = "{1}期间冷却到下限",
+	["Coverage during {1}"] = "{1}期间覆盖率",
 	["Own cap {1}%: already reached"] = "自身上限 {1}%：已达上限",
 	["Own cap {1}%: {2}% → {3}% applies"] = "自身上限 {1}%：实际 {2}% → {3}%",
 	["Hero Luck"] = "人物幸运",

@@ -174,6 +174,8 @@ local function ModifierRows(hand, card, label, detail)
 						elseif during and during.floored then
 							capNote = SurvivorUI_TF("Cooldown floor during {1}", SpellLabel(during.key))
 						end
+					elseif boost.code == "u" and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.DurationGain then
+						gain = SurvivorUI_RebornDamage.DurationGain(card)
 					end
 				end
 			end
@@ -630,6 +632,16 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	local function Line(label, value)
 		return { label = label, value = value }
 	end
+	-- One value, or a change when it changes, in a timed unit's format.
+	local function Seconds(values, format)
+		return values.before and values.before ~= values.after
+			and SurvivorUI_TF(format[2], Number(values.before), Number(values.after))
+			or SurvivorUI_TF(format[1], Number(values.after))
+	end
+	local function During(hasted)
+		return hasted.coverage and SurvivorUI_TF("During {1} ({2} coverage)", SpellLabel(hasted.key),
+			Number(100 * hasted.coverage, false, 0).."%") or SurvivorUI_TF("During {1}", SpellLabel(hasted.key))
+	end
 	-- The card's results read last: one skill damage gain for all its lines (a damage line's
 	-- hits and a cooldown or attack interval line's casts multiply), then the buff's coverage.
 	-- With a haste buff in the build, the same lines also read while it runs: a cooldown
@@ -654,18 +666,19 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	if spell and card then
 		local timed = {}
 		for _, extra in ipairs(forecast and { forecast, unpack(forecast.extras or {}) } or {}) do
-			if extra.after and timedFormats[extra.unit] then timed[extra.unit] = extra end
+			if (extra.after or extra.hasted) and timedFormats[extra.unit] then timed[extra.unit] = extra end
 		end
-		for _, spec in ipairs(rows or {}) do
+		for index, spec in ipairs(rows or {}) do
 			local owned = timedCodes[spec.code] and not (spec.code == "c" and card.key == "demonic_knowledge")
 			local extra = owned and timed[timedCodes[spec.code]]
 			if extra then
 				absorbed[extra] = true
-				local format = timedFormats[extra.unit]
-				spec.total = SurvivorUI_TF("Skill total {1}", extra.before and extra.before ~= extra.after
-					and SurvivorUI_TF(format[2], Number(extra.before), Number(extra.after))
-					or SurvivorUI_TF(format[1], Number(extra.after)))
+				spec.total = extra.after and SurvivorUI_TF("Skill total {1}", Seconds(extra, timedFormats[extra.unit])) or nil
 				spec.unit = nil
+				if extra.hasted then
+					notes[index] = notes[index] or {}
+					table.insert(notes[index], Line(During(extra.hasted), Seconds(extra.hasted, timedFormats.cooldown)))
+				end
 			elseif owned then
 				spec.total = nil
 			end
@@ -760,6 +773,15 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 				table.insert(tail, Line(SurvivorUI_T(labelKey), value))
 			elseif value and labelKey then
 				Attach(extra.code or code, extra.label or label, Line(SurvivorUI_T(labelKey), value))
+			end
+			-- The same while the haste buff runs: a buff's interval and coverage differ there.
+			if extra.hasted and extra.unit == "coverage" then
+				local hasted = extra.hasted
+				table.insert(tail, Line(SurvivorUI_TF("Coverage during {1}", SpellLabel(hasted.key)),
+					(hasted.before and hasted.before ~= hasted.after and Number(100 * hasted.before, false, 1).."% → " or "")
+					.."|cff85e8a8"..Number(100 * hasted.after, false, 1).."%|r"))
+			elseif extra.hasted and extra.unit == "cooldown" and not absorbed[extra] then
+				Attach(extra.code or code, extra.label or label, Line(During(extra.hasted), Seconds(extra.hasted, timedFormats.cooldown)))
 			end
 		end
 	end
@@ -906,9 +928,7 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		bodyY = bodyY + Height(detailRegion) + gap
 	end
 	if during then
-		local label = during.coverage and SurvivorUI_TF("During {1} ({2} coverage)", SpellLabel(during.key),
-			Number(100 * during.coverage, false, 0).."%") or SurvivorUI_TF("During {1}", SpellLabel(during.key))
-		table.insert(tail, 1, Line(label, ForecastValue({ gain = 100 * (hastedFactor - 1) })))
+		table.insert(tail, 1, Line(SurvivorUI_TF("During {1}", SpellLabel(during.key)), ForecastValue({ gain = 100 * (hastedFactor - 1) })))
 	end
 	if gainFactor then
 		table.insert(tail, 1, Line(SurvivorUI_T("Skill damage gain"), ForecastValue({ gain = 100 * (gainFactor - 1) })))

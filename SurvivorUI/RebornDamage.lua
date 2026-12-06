@@ -387,6 +387,11 @@ local function Kind(text, described)
 	end
 	described.shield = Model.Number(string.match(text, "吸收相当于你最大生命值([%d.]+)%%"))
 	described.ground = string.find(text, "该处周围[%d.]+码范围内的所有敌人每[%d.]+秒受到") ~= nil
+	-- The seconds its damage lasts, not a slow's or a root's: a damage over time
+	-- deals its total over them, and Session 002's Curse of Agony dealt 39836 in
+	-- 10.6 s and 44900 in 12 s; a ground spell keeps striking for them.
+	described.lasting = Model.Number(string.match(text, "在([%d.]+)秒内造成")
+		or described.ground and string.match(text, "每[%d.]+秒受到.-伤害，持续([%d.]+)秒"))
 	-- "造成92点火焰伤害", "受到81点冰霜伤害": a school name of at most six characters (18 bytes) between.
 	local from = 1
 	while not described.damage do
@@ -589,6 +594,58 @@ local function CappedLine(current, card)
 		gain = state.effectiveAfter - state.effectiveBefore, rate = rate, verifiedZero = state.state == "at_cap" or nil }
 end
 
+-- Intervals returns the recast interval before and after a rank card without the haste
+-- buff ({ before, after, gain, floored }) and while it runs (the same with key and the haste
+-- buff's coverage). The state the hero is in reads the native descriptions; the other is
+-- the unhasted interval times the haste's slowdown, or divided by it, held to the floor.
+-- Gains come from the card's raw totals, which the 0.1 s rounding of the seconds would blur.
+local function Intervals(current, card)
+	local base = SurvivorUI_RebornSpellCooldowns and SurvivorUI_RebornSpellCooldowns[card.key]
+	local tip = current.tips[card.key]
+	local offered = current.offerTips and current.offerTips[card]
+	if not (base and base > 0 and tip and tip.seconds and offered and offered.seconds and EffectiveContext(current)
+		and tip.rank + 1 == Model.Number(card.rank) and AZS_SPELLTIPS and AZS_SPELLTIPS[card.key] == tip.text) then
+		return
+	end
+	local line = Boost(card, "c")
+	local ratio = line and line.before and line.after and line.before < 100 and line.after < 100
+		and (100 - line.after) / (100 - line.before) or 1
+	local floor = 0.2 * base
+	-- The offered description is the next rank in the same haste state. A later stop than
+	-- 20% of the base (Soul Fire's 1 s minimum interval) shows there first.
+	if offered.seconds > math.max(tip.seconds * ratio, floor) + 0.06 then floor = offered.seconds end
+	local haste = Haste(current)
+	local slower = haste and 1 - haste.share or 1
+	local unhasted
+	if not (haste and haste.active) then
+		unhasted = tip.seconds
+	elseif tip.seconds > floor + 0.05 then
+		unhasted = tip.seconds / slower
+	else
+		local kept = current.unhasted[card.key]
+		unhasted = kept and kept.rank == tip.rank and kept.seconds
+	end
+	local function State(factor, native)
+		local result = native and { before = tip.seconds, after = offered.seconds } or {}
+		if unhasted then
+			local from, to = math.max(unhasted * factor, floor), math.max(unhasted * ratio * factor, floor)
+			result.gain, result.floored = 100 * (from / to - 1), to <= floor + 1e-9
+			if not native then result.before, result.after = from, to end
+		elseif native then
+			result.gain, result.floored = 0, true
+		end
+		if result.before then return result end
+	end
+	local active = haste and haste.active
+	local plain, hasted = State(1, not active), haste and State(slower, active)
+	if hasted then
+		local own = haste.tip
+		hasted.key = haste.key
+		hasted.coverage = own.duration and own.seconds and math.min(1, own.duration / own.seconds)
+	end
+	return plain, hasted
+end
+
 -- Recast interval, frequency and buff coverage from the rank-aligned current
 -- description and the offered description, both native effective values.
 -- The current description counts while it is the native's latest text for
@@ -626,8 +683,14 @@ local function Schedule(current, card, queued)
 	if strength and offered.shield then
 		table.insert(results, { unit = "absorb", code = "b", before = tip and tip.shield, after = offered.shield })
 	end
+	-- Without the haste buff and while it runs, when the floor is known.
+	local plain, hasted = Intervals(current, card)
 	if cooldown or lasts then
-		table.insert(results, { unit = "cooldown", code = lasts and code or "c", before = before, after = after })
+		local entry = { unit = "cooldown", code = lasts and code or "c", before = before, after = after }
+		if plain or hasted then
+			entry.before, entry.after, entry.hasted = plain and plain.before, plain and plain.after, hasted
+		end
+		table.insert(results, entry)
 	end
 	-- Both intervals are rounded to 0.1 s. Show a ratio only when that
 	-- rounding can move it by two percent at most.
@@ -637,8 +700,14 @@ local function Schedule(current, card, queued)
 	-- Valid while the buff recasts as soon as it is ready and a recast resets
 	-- it to its full duration, as observed in Sessions 036 and 037.
 	if lasts then
-		table.insert(results, { unit = "coverage", code = code,
-			before = tip and math.min(1, tip.duration / before), after = math.min(1, offered.duration / after) })
+		local function Cover(duration, seconds) return duration and seconds and math.min(1, duration / seconds) end
+		local entry = { unit = "coverage", code = code, before = Cover(tip and tip.duration, before), after = Cover(offered.duration, after) }
+		if plain or hasted then
+			entry.before, entry.after = Cover(tip and tip.duration, plain and plain.before), Cover(offered.duration, plain and plain.after)
+			entry.hasted = hasted and { key = hasted.key, before = Cover(tip and tip.duration, hasted.before),
+				after = Cover(offered.duration, hasted.after) }
+		end
+		table.insert(results, entry)
 	end
 	if results[1] then return results end
 end
@@ -847,46 +916,17 @@ end
 -- shields, spells that deal no damage and ground spells, whose areas a faster recast mostly
 -- stacks on the same spot, return nothing. The third result is the gain while the hero's
 -- haste buff runs: { key, gain, floored, coverage }.
-local function Casts(current, card, before, after)
-	local base = SurvivorUI_RebornSpellCooldowns and SurvivorUI_RebornSpellCooldowns[card.key]
-	local tip = current.tips[card.key]
-	if not (base and base > 0 and tip and tip.seconds and EffectiveContext(current)
+-- A duration line's gain in the damage one cast deals: the seconds its damage lasts,
+-- for a damage over time or a ground spell; none for a slow's, a root's or a buff's.
+function Damage.DurationGain(card)
+	local current = scope
+	local tip = current and current.tips[card.key]
+	local offered = current and current.offerTips and current.offerTips[card]
+	if not (tip and offered and tip.lasting and offered.lasting and tip.lasting > 0 and EffectiveContext(current)
 		and tip.rank + 1 == Model.Number(card.rank) and AZS_SPELLTIPS and AZS_SPELLTIPS[card.key] == tip.text) then
 		return
 	end
-	local floor, ratio = 0.2 * base, (100 - after) / (100 - before)
-	local haste = Haste(current)
-	local slower = haste and 1 - haste.share or 1
-	local unhasted
-	if not (haste and haste.active) then
-		unhasted = tip.seconds
-	elseif tip.seconds > floor + 0.05 then
-		unhasted = tip.seconds / slower
-	else
-		local kept = current.unhasted[card.key]
-		unhasted = kept and kept.rank == tip.rank and kept.seconds
-	end
-	-- The offered description is the next rank in the same haste state. A later stop than
-	-- 20% of the base (Soul Fire's 1 s minimum interval) shows there first.
-	local offered = current.offerTips and current.offerTips[card]
-	if unhasted and offered and offered.seconds then
-		local now = haste and haste.active and slower or 1
-		if offered.seconds > math.max(unhasted * ratio * now, floor) + 0.06 then floor = offered.seconds end
-	end
-	local function Gain(factor)
-		local from, to = math.max(unhasted * factor, floor), math.max(unhasted * ratio * factor, floor)
-		return 100 * (from / to - 1), to <= floor + 1e-9
-	end
-	local gain, floored, during
-	if unhasted then gain, floored = Gain(1) end
-	if haste then
-		local hasted, stopped = 0, true
-		if unhasted then hasted, stopped = Gain(slower) end
-		local own = haste.tip
-		during = { key = haste.key, gain = hasted, floored = stopped,
-			coverage = own.duration and own.seconds and math.min(1, own.duration / own.seconds) }
-	end
-	return gain, floored, during
+	return 100 * (offered.lasting / tip.lasting - 1)
 end
 
 function Damage.CooldownGain(card, before, after, heroReduction)
@@ -898,7 +938,9 @@ function Damage.CooldownGain(card, before, after, heroReduction)
 		if not described and AZS_SPELLTIPS and AZS_SPELLTIPS[key] then described = Describe(key, AZS_SPELLTIPS[key]) end
 		if described and described.classified then
 			if described.duration or described.shield or described.ground or not described.damage then return end
-			return Casts(scope, card, before, after)
+			local plain, hasted = Intervals(scope, card)
+			local during = hasted and { key = hasted.key, gain = hasted.gain, floored = hasted.floored, coverage = hasted.coverage }
+			return plain and plain.gain, plain and plain.floored, during
 		end
 	end
 	if sustained[key] then return end

@@ -216,8 +216,14 @@ return function(locale)
 				lines = "c13:10:22", icon = "Spell_Shadow_DemonForm" },
 		} },
 	})
-	-- Session 047-051 descriptions (Reborn 0.8.13, mage): Icy Veins holds Pyroblast at its
-	-- 1.4 s floor, a ground spell's yards and seconds, a shield's share and a buff's coverage.
+	-- Session 047-051 descriptions (Reborn 0.8.13, mage): each interval and coverage without and
+	-- with Icy Veins, which holds Pyroblast at its 1.4 s floor; a ground spell's seconds and yards
+	-- and the damage its longer duration adds; a shield's share.
+	local veins = { key = "icy_veins", coverage = 1 }
+	local function During(values)
+		for name, value in pairs(veins) do values[name] = values[name] == nil and value or values[name] end
+		return values
+	end
 	Scene({
 		name = "spell-effects", label = T("Haste, area, duration and absorb", "加速、范围、持续时间与吸收"), closeups = { 1, 2, 3, 4 },
 		sheet = { dmg = 120, cdr = 30 },
@@ -226,19 +232,22 @@ return function(locale)
 				lines = "c13:51:57", icon = "Spell_Fire_Fireball02" },
 			{ key = "blizzard", name = T("Blizzard", "暴风雪"), spell = 10, rarity = 4, rank = 6, new = 0,
 				lines = "u60:40:100a50:35:85", icon = "Spell_Frost_IceStorm" },
-			{ key = "ice_barrier", name = T("Ice Barrier", "寒冰护体"), spell = 11426, rarity = 2, rank = 2, new = 0,
-				lines = "b14:12:26", icon = "Spell_Ice_Lament" },
+			{ key = "ice_barrier", name = T("Ice Barrier", "寒冰护体"), spell = 11426, rarity = 4, rank = 2, new = 0,
+				lines = "b28:12:40c13:0:13", icon = "Spell_Ice_Lament" },
 			{ key = "arcane_power", name = T("Arcane Power", "奥术强化"), spell = 12042, rarity = 2, rank = 2, new = 0,
 				lines = "u30:0:30", icon = "Spell_Nature_Lightning" },
 		} },
 		forecasts = {
-			{ unit = "cooldown", code = "c", before = 1.4, after = 1.4 },
+			{ unit = "cooldown", code = "c", before = 2.3, after = 2, hasted = During({ before = 1.4, after = 1.4 }) },
 			{ unit = "duration", code = "u", before = 9.8, after = 14, extras = { { unit = "radius", code = "a", before = 12, after = 17 } } },
-			{ unit = "absorb", code = "b", before = 50, after = 57 },
-			{ unit = "duration", code = "u", before = 12, after = 15.6, extras = { { unit = "cooldown", code = "u", before = 10.9, after = 10.9 },
-				{ unit = "coverage", code = "u", before = 1, after = 1 } } },
+			{ unit = "absorb", code = "b", before = 50, after = 63, extras = { { unit = "cooldown", code = "c", before = 11, after = 9.6,
+				hasted = During({ before = 6.6, after = 5.7 }) } } },
+			{ unit = "duration", code = "u", before = 12, after = 15.6, extras = {
+				{ unit = "cooldown", code = "u", before = 18.2, after = 18.2, hasted = During({ before = 10.9, after = 10.9 }) },
+				{ unit = "coverage", code = "u", before = 12 / 18.2, after = 15.6 / 18.2, hasted = { key = "icy_veins", before = 1, after = 1 } } } },
 		},
-		cooldownGains = { pyroblast = { 13.97, false, { key = "icy_veins", gain = 0, floored = true, coverage = 1 } } },
+		cooldownGains = { pyroblast = { 13.97, false, { key = "icy_veins", gain = 0, floored = true, coverage = 1 } }, ice_barrier = {} },
+		durationGains = { blizzard = 42.86 },
 	})
 	Scene({
 		name = "large-values", label = T("Large Endless values", "无尽模式大数值"), closeups = { 1, 2 },

@@ -1204,6 +1204,42 @@ do
 	assert(near(gain, 100 * (2.3 / (2.3 * 43 / 49) - 1)) and during.floored,
 		"the same pick, offered while Icy Veins is down")
 
+	-- Both haste states of one pick: the hero's from the descriptions, the other modelled.
+	AZS_BUFFS = { { spell = 12472, left = 12, stacks = 1 } }
+	Emit("AZSBUFFS")
+	Tip("pyroblast", string.format(pyroText, "1.4"))
+	local interval = Find(select(2, Card("pyroblast", 11366, 11, "c13:51:57", string.format(pyroText, "1.4"))), "cooldown")
+	assert(interval.before == 2.3 and near(interval.after, 2.3 * 43 / 49) and interval.hasted.before == 1.4
+		and interval.hasted.after == 1.4 and interval.hasted.key == "icy_veins", "image 4: 2.3 → 2.02 s, and 1.4 s during Icy Veins")
+	Tip("arcane_power", "使你造成的所有伤害提高35%，持续12秒。每10.9秒施放一次。")
+	local _, hastedPower = Card("arcane_power", 12042, 2, "u30:0:30", "使你造成的所有伤害提高35%，持续15.6秒。每10.9秒施放一次。")
+	local cover = Find(hastedPower, "coverage")
+	assert(near(cover.before, 12 / (10.9 / 0.6)) and near(cover.after, 15.6 / (10.9 / 0.6))
+		and cover.hasted.before == 1 and cover.hasted.after == 1,
+		"Arcane Power covers 66% → 86% without Icy Veins and all of the fight with it")
+	assert(near(Find(hastedPower, "cooldown").before, 10.9 / 0.6) and Find(hastedPower, "cooldown").hasted.before == 10.9)
+	AZS_BUFFS = {}
+	Emit("AZSBUFFS")
+
+	-- A duration line adds damage when the damage lasts longer, not a slow's.
+	plague = Card("corruption", 172, 3, "u22:0:22", string.format(corruptionText, "8.7", "1.2"))
+	assert(near(damage.DurationGain(plague), 100 * (8.7 / 7.1 - 1)), "a targeted damage over time deals its total over longer")
+	Tip("blizzard", string.format(blizzardText, "9", "11.2", "2.4"))
+	assert(near(damage.DurationGain(Card("blizzard", 10, 5, "u40:60:100", string.format(blizzardText, "9", "14", "3"))), 25),
+		"a ground spell keeps striking for longer")
+	power = Card("arcane_power", 12042, 2, "u30:0:30", "使你造成的所有伤害提高35%，持续15.6秒。每10.9秒施放一次。")
+	assert(damage.DurationGain(power) == nil, "a buff's duration buys coverage")
+	do
+		local learned = {}
+		for index, row in ipairs(AZS_SPELLS) do learned[index] = row end
+		table.insert(learned, { key = "frost_nova", spell = 122, rank = 1 })
+		Learned(learned, true)
+		local novaText = "对你周围10码范围内的所有敌人造成17点冰霜伤害。将目标定身，持续%s秒。每5.1秒施放一次。"
+		Tip("frost_nova", string.format(novaText, "3"))
+		assert(damage.DurationGain(Card("frost_nova", 122, 2, "u15:0:15", string.format(novaText, "3.5"))) == nil,
+			"a root's seconds add no damage")
+	end
+
 	-- Soul Fire's 1 s minimum interval stops it above 20% of its 4.29 s base.
 	local soulText = "对35码范围内最近的敌人造成3907点火焰伤害。每%s秒施放一次。"
 	Tip("soul_fire", string.format(soulText, "1.2"))
