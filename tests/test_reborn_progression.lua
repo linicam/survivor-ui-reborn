@@ -428,6 +428,7 @@ tip = table.concat(tip, "\n")
 assert(tip:find("-67% cooldown (last offer)", 1, true))
 assert(tip:find(current, 1, true) and tip:find("Current cooldown: 1.4 s", 1, true))
 
+dofile("SurvivorUI/RebornSpellReference.lua")
 dofile("SurvivorUI/RebornDamage.lua")
 local damage = SurvivorUI_RebornDamage
 local function Preview(hand, card)
@@ -1109,6 +1110,109 @@ assert(endlessSchedule and endlessSchedule.unit == "duration" and endlessSchedul
 assert(damage.Preview(jewelHand, endlessRing), "the first Endless ring keeps the worn jewelry and the sheet")
 Start("azs:r00000014", 0, 1)
 assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without them")
+
+-- Every class's spell from its zhCN description (Sessions 047-051, mage, Reborn 0.8.13):
+-- self buffs, shields, ground spells, distances, durations and the haste of Icy Veins.
+do
+	local function near(a, b, tolerance) return a and math.abs(a - b) < (tolerance or 1e-9) end
+	Start("azs:r00000016", 0, 30)
+	AZS_CAPS = { cdr = 80, crit = 100, haste = 60 }
+	Emit("AZSCAPS")
+	AZS_BUFFS = {}
+	Emit("AZSBUFFS")
+	Learned({ { key = "pyroblast", spell = 11366, rank = 10 }, { key = "icy_veins", spell = 12472, rank = 3 },
+		{ key = "arcane_power", spell = 12042, rank = 1 }, { key = "ice_barrier", spell = 11426, rank = 1 },
+		{ key = "blizzard", spell = 10, rank = 4 }, { key = "fireball", spell = 133, rank = 2 },
+		{ key = "soul_fire", spell = 6353, rank = 2 }, { key = "corruption", spell = 172, rank = 2 } }, true)
+	local function Card(key, spell, rank, lines, offered)
+		local card = Skill(key, spell, rank, 2, lines)
+		Offer("spell", card)
+		Emit("AZSCARDTIP", "i=1;text="..offered)
+		return card, damage.Preview(AZS_CARDS, card)
+	end
+	local function Find(forecast, unit)
+		for _, part in ipairs(forecast and { forecast, (unpack or table.unpack)(forecast.extras or {}) } or {}) do
+			if part.unit == unit then return part end
+		end
+	end
+
+	Tip("arcane_power", "使你造成的所有伤害提高35%，持续12秒。每10.9秒施放一次。")
+	local power, powerForecast = Card("arcane_power", 12042, 2, "u30:0:30", "使你造成的所有伤害提高35%，持续15.6秒。每10.9秒施放一次。")
+	assert(powerForecast.unit == "duration" and powerForecast.before == 12 and powerForecast.after == 15.6
+		and Find(powerForecast, "coverage").before == 1 and Find(powerForecast, "coverage").after == 1,
+		"image 1: Arcane Power already covers the fight, so its duration buys nothing")
+	assert(damage.CooldownGain(power, 0, 10) == nil, "a self buff of any class gains coverage, not damage")
+
+	Tip("icy_veins", "你的冷却时间加快40%，持续13.8秒。每12.2秒施放一次。")
+	local veins, veinsForecast = Card("icy_veins", 12472, 4, "c10:7:16", "你的冷却时间加快40%，持续13.8秒。每11秒施放一次。")
+	assert(veinsForecast.unit == "duration" and Find(veinsForecast, "coverage").after == 1
+		and Find(veinsForecast, "cooldown").before == 12.2 and Find(veinsForecast, "cooldown").after == 11,
+		"image 2: Icy Veins' cooldown line reads as coverage")
+	assert(damage.CooldownGain(veins, 7, 16) == nil, "image 2: no damage gain for a haste buff")
+
+	Tip("ice_barrier", "吸收相当于你最大生命值50%的伤害。护盾破碎后立即重新施放。每6.6秒施放一次。")
+	local barrier, barrierForecast = Card("ice_barrier", 11426, 2, "b14:12:26",
+		"吸收相当于你最大生命值57%的伤害。护盾破碎后立即重新施放。每6.6秒施放一次。")
+	local absorb = Find(barrierForecast, "absorb")
+	assert(absorb and absorb.code == "b" and absorb.before == 50 and absorb.after == 57,
+		"image 3: the shield's final share of maximum health")
+	assert(damage.CooldownGain(barrier, 0, 17) == nil, "a shield deals no damage")
+
+	local blizzardText = "落在30码范围内敌人最密集的地方：该处周围%s码范围内的所有敌人每1秒受到145点冰霜伤害，持续%s秒。使目标减速40%%，持续%s秒。每2.7秒施放一次。"
+	Tip("blizzard", string.format(blizzardText, "9", "11.2", "2.4"))
+	local wider, widerForecast = Card("blizzard", 10, 5, "a35:0:35", string.format(blizzardText, "12", "11.2", "2.4"))
+	local radius = Find(widerForecast, "radius")
+	assert(radius and radius.code == "a" and radius.before == 9 and radius.after == 12,
+		"Session 049: an area line widens the spot, not the cast range")
+	local longer, longerForecast = Card("blizzard", 10, 5, "u40:60:100 a50:35:85", string.format(blizzardText, "13", "14", "3"))
+	local lasting = Find(longerForecast, "duration")
+	assert(lasting and lasting.code == "u" and lasting.before == 11.2 and lasting.after == 14
+		and Find(longerForecast, "radius").after == 13, "image 6: the area's own seconds and yards, not the slow's")
+	local faster = Card("blizzard", 10, 5, "c23:0:23", string.format(blizzardText, "9", "11.2", "2.4"))
+	assert(damage.CooldownGain(faster, 0, 23) == nil, "a ground spell's faster recast stacks areas on one spot")
+
+	local corruptionText = "影响30码范围内的最多3个敌人：在%s秒内造成1502点暗影伤害。同一个敌人身上最多可叠加3次。每%s秒施放一次。"
+	Tip("corruption", string.format(corruptionText, "7.1", "1.2"))
+	local plague, plagueForecast = Card("corruption", 172, 3, "u22:0:22", string.format(corruptionText, "8.7", "1.2"))
+	assert(Find(plagueForecast, "duration").before == 7.1 and Find(plagueForecast, "duration").after == 8.7)
+	local dot = Card("corruption", 172, 3, "c10:0:10", string.format(corruptionText, "7.1", "1.1"))
+	local dotGain = damage.CooldownGain(dot, 0, 10)
+	assert(near(dotGain, 100 * (1 / 0.9 - 1)), "a targeted damage over time still gains casts")
+
+	-- Haste: Pyroblast's base is 7 s, so it stops at 1.4 s.
+	local pyroText = "对35码范围内最多3个敌人各造成994点火焰伤害。每%s秒施放一次。"
+	Tip("pyroblast", string.format(pyroText, "2.3"))
+	AZS_BUFFS = { { spell = 12472, left = 12, stacks = 1 } }
+	Emit("AZSBUFFS")
+	Tip("pyroblast", string.format(pyroText, "1.4"))
+	local pyro = Card("pyroblast", 11366, 11, "c13:51:57", string.format(pyroText, "1.4"))
+	local gain, floored, during = damage.CooldownGain(pyro, 51, 57)
+	assert(near(gain, 100 * (2.3 / (2.3 * 43 / 49) - 1)) and not floored,
+		"image 4: without Icy Veins the cast rate still grows")
+	assert(during and during.key == "icy_veins" and during.gain == 0 and during.floored and during.coverage == 1,
+		"image 4: while Icy Veins runs, Pyroblast already casts every 1.4 s")
+	Tip("fireball", "对30码范围内最近的敌人造成100点火焰伤害。每0.5秒施放一次。")
+	local ball = Card("fireball", 133, 3, "c10:0:10", "对30码范围内最近的敌人造成100点火焰伤害。每0.5秒施放一次。")
+	gain, floored, during = damage.CooldownGain(ball, 0, 10)
+	assert(near(gain, 100 * (1 / 0.9 - 1)) and near(during.gain, gain) and not during.floored,
+		"a hasted description above the floor gives the unhasted interval")
+	AZS_BUFFS = {}
+	Emit("AZSBUFFS")
+	Tip("pyroblast", string.format(pyroText, "2.3"))
+	pyro = Card("pyroblast", 11366, 11, "c13:51:57", string.format(pyroText, "2"))
+	gain, floored, during = damage.CooldownGain(pyro, 51, 57)
+	assert(near(gain, 100 * (2.3 / (2.3 * 43 / 49) - 1)) and during.floored,
+		"the same pick, offered while Icy Veins is down")
+
+	-- Soul Fire's 1 s minimum interval stops it above 20% of its 4.29 s base.
+	local soulText = "对35码范围内最近的敌人造成3907点火焰伤害。每%s秒施放一次。"
+	Tip("soul_fire", string.format(soulText, "1.2"))
+	local soul = Card("soul_fire", 6353, 3, "c23:0:23", string.format(soulText, "1"))
+	gain, floored = damage.CooldownGain(soul, 0, 23)
+	assert(near(gain, 20) and floored, "the offered description shows a later stop")
+	assert(damage.CooldownGain(Skill("pyroblast", 11366, 13, 2, "c13:57:63"), 57, 63) == nil,
+		"a rank the descriptions have not reached gives no forecast")
+end
 
 do
 	local function near(a, b) return a and math.abs(a - b) < 1e-9 end

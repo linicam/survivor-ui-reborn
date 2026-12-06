@@ -211,6 +211,24 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(not Find(buff, zh and "技能伤害提升" or "Skill damage gain"),
 			locale .. ": a self buff's cooldown buys coverage, not a damage gain")
 
+		scene.Show("spell-effects")
+		local hasted = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(hasted, "+13.97%") and Find(hasted, zh and "冰冷血脉期间（覆盖100%）" or "During Icy Veins (100% coverage)")
+			and Find(hasted, zh and "冰冷血脉期间冷却到下限" or "Cooldown floor during Icy Veins") and Find(hasted, "1.4"),
+			locale .. ": image 4: a cooldown pick with and without Icy Veins, which holds Pyroblast at its floor")
+		local ground = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(ground, zh and "9.8 → 14 秒" or "9.8 → 14 s") and Find(ground, zh and "12 → 17 码" or "12 → 17 yd")
+			and not Find(ground, "35% → 85%") and not Find(ground, "40% → 100%"),
+			locale .. ": images 5 and 6: a ground spell's seconds and yards replace its percent totals")
+		local shield = scene.frames.Dump(scene.native.buttons[3])
+		Check(Find(shield, zh and "吸收 +14%" or "Absorb +14%") and Find(shield, zh and "最大生命值的50% → 57%" or "50% → 57% of max health")
+			and not Find(shield, "12% → 26%"),
+			locale .. ": image 3: a shield's final share of maximum health")
+		local lasting = scene.frames.Dump(scene.native.buttons[4])
+		Check(Find(lasting, zh and "12 → 15.6 秒" or "12 → 15.6 s") and Find(lasting, zh and "连续战斗覆盖率" or "Coverage in continuous play")
+			and not Find(lasting, zh and "技能伤害提升" or "Skill damage gain"),
+			locale .. ": image 1: a buff's duration pick shows its coverage")
+
 		scene.Show("large-values")
 		local demon = scene.frames.Dump(scene.native.buttons[1])
 		Check(not Find(demon, zh and "123.46万%" or "1.23M%") and not Find(demon, "1234567") and Find(demon, "+0.01%"),

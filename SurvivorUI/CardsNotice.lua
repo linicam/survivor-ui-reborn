@@ -63,6 +63,10 @@ local sheetLabels = { dmg = "Hero damage bonus", crit = "Hero critical chance", 
 local extraLabels = { cooldown = "Effective cooldown", coverage = "Coverage in continuous play", frequency = "Theoretical cast rate",
 	xp = "Experience per orb", duration = "Duration" }
 local WARN = { 0.93, 0.72, 0.35 }
+-- A spell line's final value, by the forecast unit that states it: one value, then a change.
+local timedCodes = { c = "cooldown", u = "duration", a = "radius", b = "absorb" }
+local timedFormats = { cooldown = { "{1} s", "{1} → {2} s" }, duration = { "{1} s", "{1} → {2} s" },
+	radius = { "{1} yd", "{1} → {2} yd" }, absorb = { "{1}% of max health", "{1}% → {2}% of max health" } }
 local forecastHelp = {
 	direct = "Relative increase in the global direct-damage multiplier.",
 	expected = "Average damage per hit that can crit using your current chance and critical damage.",
@@ -119,6 +123,12 @@ local function StatLine(line)
 		tonumber(string.match(amount, "[%d.]+"))
 end
 
+-- The game's own name of a spell of the hero's (BuildList.lua's key names, Locale.lua's native names).
+local function SpellLabel(key)
+	local english = SurvivorUI_SpellKeyName and SurvivorUI_SpellKeyName(key)
+	return english and (SurvivorUI_Native and SurvivorUI_Native(english) or english) or key
+end
+
 local function WearsAmulet()
 	for _, worn in ipairs(type(AZS_GEAR) == "table" and AZS_GEAR or {}) do
 		if type(worn) == "table" and worn.slot == "amulet" then return true end
@@ -144,7 +154,7 @@ local function ModifierRows(hand, card, label, detail)
 			elseif card.key == "demonic_knowledge" and boost.code == "c" then
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
-			local total, unit, capNote, gain
+			local total, unit, capNote, gain, during
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
 			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
@@ -158,8 +168,12 @@ local function ModifierRows(hand, card, label, detail)
 					if boost.code == "c" and unit == "%" and SurvivorUI_RebornDamage and SurvivorUI_RebornDamage.CooldownGain then
 						local sheet = type(AZS_RUNSTATS) == "table" and AZS_RUNSTATS or {}
 						local floored
-						gain, floored = SurvivorUI_RebornDamage.CooldownGain(card.key, boost.before, boost.after, model.Number(sheet.cdr))
-						if floored then capNote = SurvivorUI_T("Cooldown floor: 20% of the base") end
+						gain, floored, during = SurvivorUI_RebornDamage.CooldownGain(card, boost.before, boost.after, model.Number(sheet.cdr))
+						if floored then
+							capNote = SurvivorUI_T("Cooldown floor: 20% of the base")
+						elseif during and during.floored then
+							capNote = SurvivorUI_TF("Cooldown floor during {1}", SpellLabel(during.key))
+						end
 					end
 				end
 			end
@@ -173,7 +187,7 @@ local function ModifierRows(hand, card, label, detail)
 				end
 			end
 			rows[index] = { name = name, total = total, prefix = "Skill total {1}", before = boost.before, after = boost.after,
-				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain }
+				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain, during = during }
 		end
 		return rows, {}, nil, false
 	end
@@ -618,28 +632,41 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	end
 	-- The card's results read last: one skill damage gain for all its lines (a damage line's
 	-- hits and a cooldown or attack interval line's casts multiply), then the buff's coverage.
-	local tail, gainFactor = {}, nil
+	-- With a haste buff in the build, the same lines also read while it runs: a cooldown
+	-- line can reach the floor there sooner (Sessions 047-051).
+	local tail, gainFactor, during, hastedFactor, unknown = {}, nil, nil, 1, false
 	for _, spec in ipairs(rows or {}) do
 		if spec.gain then gainFactor = (gainFactor or 1) * (1 + spec.gain / 100) end
+		if spec.during then
+			during = spec.during
+			if not spec.gain then unknown = true end
+		end
 	end
-	-- A cooldown or duration line's final value is the skill's effective seconds from the
-	-- native descriptions, not its percent total; with no seconds known it shows none.
+	for _, spec in ipairs(rows or {}) do
+		local gain = spec.during and spec.during.gain or spec.gain
+		if gain then hastedFactor = hastedFactor * (1 + gain / 100) end
+	end
+	if unknown then gainFactor = nil end
+	-- A cooldown, duration, area or absorb line's final value is the skill's effective
+	-- seconds, yards or share of maximum health from the native descriptions, not its
+	-- percent total; with none known it shows none.
 	local absorbed = {}
 	if spell and card then
 		local timed = {}
 		for _, extra in ipairs(forecast and { forecast, unpack(forecast.extras or {}) } or {}) do
-			if (extra.unit == "cooldown" or extra.unit == "duration") and extra.after then timed[extra.unit] = extra end
+			if extra.after and timedFormats[extra.unit] then timed[extra.unit] = extra end
 		end
 		for _, spec in ipairs(rows or {}) do
-			local extra = spec.code == "c" and card.key ~= "demonic_knowledge" and timed.cooldown
-				or spec.code == "u" and timed.duration
+			local owned = timedCodes[spec.code] and not (spec.code == "c" and card.key == "demonic_knowledge")
+			local extra = owned and timed[timedCodes[spec.code]]
 			if extra then
 				absorbed[extra] = true
+				local format = timedFormats[extra.unit]
 				spec.total = SurvivorUI_TF("Skill total {1}", extra.before and extra.before ~= extra.after
-					and SurvivorUI_TF("{1} → {2} s", Number(extra.before), Number(extra.after))
-					or SurvivorUI_TF("{1} s", Number(extra.after)))
+					and SurvivorUI_TF(format[2], Number(extra.before), Number(extra.after))
+					or SurvivorUI_TF(format[1], Number(extra.after)))
 				spec.unit = nil
-			elseif spec.code == "u" or spec.code == "c" and card.key ~= "demonic_knowledge" then
+			elseif owned then
 				spec.total = nil
 			end
 		end
@@ -877,6 +904,11 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		detailRegion:SetSpacing(compact and 1 or 3)
 		Place(detailRegion, "TOPLEFT", MARGIN, bodyY, inner)
 		bodyY = bodyY + Height(detailRegion) + gap
+	end
+	if during then
+		local label = during.coverage and SurvivorUI_TF("During {1} ({2} coverage)", SpellLabel(during.key),
+			Number(100 * during.coverage, false, 0).."%") or SurvivorUI_TF("During {1}", SpellLabel(during.key))
+		table.insert(tail, 1, Line(label, ForecastValue({ gain = 100 * (hastedFactor - 1) })))
 	end
 	if gainFactor then
 		table.insert(tail, 1, Line(SurvivorUI_T("Skill damage gain"), ForecastValue({ gain = 100 * (gainFactor - 1) })))
