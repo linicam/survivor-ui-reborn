@@ -13,7 +13,7 @@ function Assert-Test($condition, $message) {
     if (-not $condition) { throw "ASSERT FAILED: $message" }
 }
 
-$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile")
+$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile", "Get-SessionKey", "Complete-VerifiedSession")
 $wanted += "SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics"
 $wanted += "Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence", "Get-SegmentChain", "Format-ProvenanceSummary", "Write-LocalExport"
 $functions = $ast.FindAll({
@@ -265,6 +265,14 @@ try {
     Assert-Test ($result.Status -eq "verified") "previously verified directory should skip data downloads"
     Assert-Test ($script:remoteReads -eq 1 -and $script:remoteWrites -eq 0) "warm verification should use one directory request"
     Write-Host "Warm verification: $($warm.ElapsedMilliseconds) ms, $script:remoteReads remote list"
+    $chunker = ${function:New-EventChunks}
+    function New-EventChunks { throw "an unchanged completed session must not be rebuilt" }
+    $result = Process-DiagnosticSession "truncated-fixture" $false
+    Set-Item function:New-EventChunks $chunker
+    Assert-Test ($result.Status -eq "verified" -and $result.EventCount -eq $events.Count -and $null -ne $result.RunCount) "the session key skips the export rebuild"
+    $keyed = Get-SessionKey $db.sessions["truncated-fixture"]
+    Assert-Test ($keyed -ne (Get-SessionKey @{ status = "completed"; truncated = $true; events = @($events | Select-Object -First ($events.Count - 1)) })) "another event count is another key"
+    Assert-Test ($keyed -ne (Get-SessionKey @{ status = "active"; truncated = $true; events = $events })) "a session still recording is another key"
     $script:VerifiedIndex.Remove("truncated-fixture")
     $script:remoteReads = 0
     $cold = [Diagnostics.Stopwatch]::StartNew()
