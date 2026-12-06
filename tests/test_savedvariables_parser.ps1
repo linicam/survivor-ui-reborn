@@ -1,6 +1,7 @@
 # The compiled SavedVariables reader must return exactly what the script
 # parser returns, value for value and type for type, and leave every input it
-# cannot match to the script parser.
+# cannot match to the script parser. The compiled sort must do the same for
+# ConvertTo-SortedValue.
 # Run on Windows:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_savedvariables_parser.ps1
 $ErrorActionPreference = "Stop"
@@ -10,7 +11,7 @@ $tokens = $null
 $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($helper, [ref]$tokens, [ref]$errors)
 if ($errors -and $errors.Count -gt 0) { throw "Helper parse failed: $($errors[0].Message)" }
-$wanted = @("SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics")
+$wanted = @("SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics", "ConvertTo-SortedValue")
 foreach ($fn in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
     if ($wanted -contains $fn.Name) { . ([scriptblock]::Create($fn.Extent.Text)) }
 }
@@ -157,5 +158,37 @@ $compiledMs = $timer.ElapsedMilliseconds
 Assert-Same $byScript $byCompiled "generated"
 Assert-Test (@($byCompiled.sessions["g-1"].events).Count -eq 1500) "generated event count"
 Write-Host "Generated $([Math]::Round($generated.Length / 1024)) KiB: script parser $scriptMs ms, compiled reader $compiledMs ms"
+
+# The compiled sort must serialize exactly as the script sort, and leave every
+# value it cannot order the same way to it.
+function Get-SortedJson($value, [switch]$ScriptOnly) {
+    return (ConvertTo-SortedValue $value -ScriptOnly:$ScriptOnly | ConvertTo-Json -Depth 30 -Compress)
+}
+foreach ($case in $cases) {
+    $parsed = Read-Compiled $case
+    Assert-Test ((Get-SortedJson $parsed -ScriptOnly) -ceq (Get-SortedJson $parsed)) "sorted JSON for $case"
+}
+$generatedEvents = @($byCompiled.sessions["g-1"].events)
+$timer.Restart()
+$scriptJson = foreach ($event in $generatedEvents) { Get-SortedJson $event -ScriptOnly }
+$scriptMs = $timer.ElapsedMilliseconds
+$timer.Restart()
+$compiledJson = foreach ($event in $generatedEvents) { Get-SortedJson $event }
+$compiledMs = $timer.ElapsedMilliseconds
+Assert-Test (($scriptJson -join "`n") -ceq ($compiledJson -join "`n")) "generated sorted JSON"
+Write-Host "Sorted and serialized 1500 events: script $scriptMs ms, compiled $compiledMs ms"
+$colliding = New-Object System.Collections.Specialized.OrderedDictionary
+$colliding.Add("b", 1)
+$colliding.Add("a", 2)
+$colliding.Add("A", 3)
+$wrapped = [pscustomobject]@{ z = 1; list = @([pscustomobject]@{ b = 2; a = 3 }) }
+foreach ($value in @($colliding, $wrapped, (@{ b = 1; a = @(2, $colliding) }))) {
+    if ($value -isnot [hashtable]) {
+        $threw = $false
+        try { [void][SurvivorUIDiagnostics.Canonical]::Sort($value) } catch { $threw = $true }
+        Assert-Test $threw "compiled sort refuses $($value.GetType().Name)"
+    }
+    Assert-Test ((Get-SortedJson $value -ScriptOnly) -ceq (Get-SortedJson $value)) "sort fallback for $($value.GetType().Name)"
+}
 
 Write-Host "SavedVariables parser regressions passed"

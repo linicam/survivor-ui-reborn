@@ -382,6 +382,50 @@ namespace SurvivorUIDiagnostics
             }
         }
     }
+
+    // ConvertTo-SortedValue for the reader's own types. It throws wherever the
+    // script function could order or merge keys differently, and the caller
+    // then uses the script function.
+    public static class Canonical
+    {
+        public static object Sort(object value)
+        {
+            if (value == null || value is string || value is long || value is int || value is double || value is bool) return value;
+            OrderedDictionary map = value as OrderedDictionary;
+            if (map != null)
+            {
+                string[] keys = new string[map.Count];
+                int n = 0;
+                foreach (object key in map.Keys)
+                {
+                    if (!(key is string)) throw new InvalidOperationException("Unsupported key type");
+                    keys[n++] = (string)key;
+                }
+                // Sort-Object's default order: current culture, ignoring case.
+                Comparison<string> order = delegate(string a, string b)
+                {
+                    return string.Compare(a, b, CultureInfo.CurrentCulture, CompareOptions.IgnoreCase);
+                };
+                Array.Sort(keys, order);
+                // [ordered]@{} merges keys that differ only in case, and Sort-Object leaves ties unordered.
+                OrderedDictionary sorted = new OrderedDictionary(StringComparer.OrdinalIgnoreCase);
+                for (n = 0; n < keys.Length; n++)
+                {
+                    if ((n > 0 && order(keys[n - 1], keys[n]) == 0) || sorted.Contains(keys[n])) throw new InvalidOperationException("Ambiguous key order");
+                    sorted.Add(keys[n], Sort(map[keys[n]]));
+                }
+                return sorted;
+            }
+            object[] items = value as object[];
+            if (items != null)
+            {
+                object[] copy = new object[items.Length];
+                for (int n = 0; n < items.Length; n++) copy[n] = Sort(items[n]);
+                return copy;
+            }
+            throw new InvalidOperationException("Unsupported value type " + value.GetType().FullName);
+        }
+    }
 }
 '@
             } catch { Write-Host "Compiled parser unavailable ($($_.Exception.Message)); using the slower script parser." }
@@ -721,32 +765,37 @@ function PutFile($path, $contentText, $message) {
     if ($null -eq $res) { throw "Upload failed for $path. Check your connection and run the script again." }
 }
 
-function ConvertTo-SortedValue($value) {
+# Sorting a 3,000-event session value by value in script took about five
+# seconds on Windows PowerShell 5.1, on every run for every stored session.
+function ConvertTo-SortedValue($value, [switch]$ScriptOnly) {
     if ($null -eq $value) { return $null }
+    if (-not $ScriptOnly -and ("SurvivorUIDiagnostics.Canonical" -as [type])) {
+        try { return ,([SurvivorUIDiagnostics.Canonical]::Sort($value)) } catch { }
+    }
     if ($value -is [System.Collections.IDictionary]) {
         $sorted = [ordered]@{}
         foreach ($key in @($value.Keys | Sort-Object)) {
-            $sorted[[string]$key] = ConvertTo-SortedValue $value[$key]
+            $sorted[[string]$key] = ConvertTo-SortedValue $value[$key] -ScriptOnly
         }
         return $sorted
     }
     if ($value -is [pscustomobject]) {
         $sorted = [ordered]@{}
         foreach ($prop in @($value.PSObject.Properties | Sort-Object Name)) {
-            $sorted[$prop.Name] = ConvertTo-SortedValue $prop.Value
+            $sorted[$prop.Name] = ConvertTo-SortedValue $prop.Value -ScriptOnly
         }
         return $sorted
     }
     if ($value -is [System.Collections.IEnumerable] -and $value -isnot [string]) {
         $items = @()
-        foreach ($item in $value) { $items += ,(ConvertTo-SortedValue $item) }
+        foreach ($item in $value) { $items += ,(ConvertTo-SortedValue $item -ScriptOnly) }
         return ,$items
     }
     return $value
 }
 function New-EventChunks($events, $maxBytes) {
     $chunks = @()
-    $current = @()
+    $current = New-Object System.Collections.Generic.List[string]
     $currentBytes = 2
     foreach ($event in $events) {
         $json = ConvertTo-SortedValue $event | ConvertTo-Json -Depth 30 -Compress
@@ -755,11 +804,11 @@ function New-EventChunks($events, $maxBytes) {
         if ($current.Count -gt 0) { $extra += 1 }
         if ($current.Count -gt 0 -and ($currentBytes + $extra) -gt $maxBytes) {
             $chunks += ,("[" + ($current -join ",") + "]")
-            $current = @()
+            $current.Clear()
             $currentBytes = 2
             $extra = $bytes
         }
-        $current += ,$json
+        $current.Add($json)
         $currentBytes += $extra
     }
     if ($current.Count -gt 0 -or $chunks.Count -eq 0) {
