@@ -10,10 +10,12 @@
 -- lit faintly in its color. A name too long for its room goes by its first
 -- words' initials ("K. Taskmaster").
 --
--- The client cannot tell which way the hero faces, so the arrows turn with the
--- way the hero faces (the game sends it from 0.97; before, the way walked):
--- straight up is straight ahead, and they turn smoothly. /sui guardians north
--- points them north up instead, as the minimap does.
+-- The arrows turn with the way the hero last walked: straight up is straight
+-- ahead, and they turn smoothly. The facing AZS_GetPlayerPosition reports
+-- (GetPlayerFacing first) follows the camera, not the hero's model, as the
+-- hero walks (MapPins.lua, "You on the minimap"; in Reborn the arrows kept
+-- the map's way), so it only stands in until the hero first moves. /sui
+-- guardians north points them north up instead, as the minimap does.
 --
 -- Over the list, the achievement "Slay four guardians before 8:00": how many
 -- fell before 8:00 and the time left, green once four did. (Original game
@@ -61,6 +63,7 @@ local ROW = 14
 local CELLS = 8               -- the arrow sheet: 8 x 8 arrows, each turned 360/64 more
 local GOAL, GOAL_TIME = 4, 480
 local STEP = 1.5              -- yards walked before the way walked counts
+local JUMP = 40               -- yards at once: a port, not a walk
 local MARGIN = 10             -- yards nearer before a line passes another
 local TURN = 8                -- how quickly an arrow turns to its way (per second)
 local ARROW, NEAR = 12, 15    -- an arrow's size, and the nearest living guardian's
@@ -254,8 +257,9 @@ local fallen = {}       -- [lair index] = the run second its guardian last fell
 local lastState = {}    -- [lair index] = its state at the last look
 local before = 0        -- guardians slain before 8:00
 local lastTime          -- the run clock at the last look
-local wayX, wayY        -- where the hero stood when the way was last taken
-local heading           -- the way walked (radians, clockwise from north), nil until walked
+local wayX, wayY        -- where the hero stood when the way was last taken, in yards east and south
+local walked            -- the way last walked (radians, clockwise from north), nil until walked
+local heading           -- the way the arrows take as straight ahead: walked, else the game's facing
 local order = {}        -- the lairs' indexes, in the order shown
 local wanted = {}       -- [lair index] = the way its arrow should point
 local shownAngle = {}   -- [lair index] = the way its arrow points now, on its way there
@@ -268,7 +272,7 @@ local handle            -- the list's move handle (Mover.lua), off while the bar
 
 local function NewRun()
 	fallen, lastState, before, order = {}, {}, 0, {}
-	wayX, wayY, heading = nil, nil, nil
+	wayX, wayY, walked, heading = nil, nil, nil, nil
 end
 
 local function Running()
@@ -276,17 +280,20 @@ local function Running()
 	return phase == "playing" or phase == "choosing" or phase == "paused"
 end
 
--- The way walked, from the hero's last few yards on the map.
-local function Walked(heroX, heroY, span)
+-- The way walked, from the hero's last few yards (east and south). A jump of
+-- 40 yards at once, a port or a new map, starts again from there.
+local function Walked(atEast, atSouth)
 	if not wayX then
-		wayX, wayY = heroX, heroY
+		wayX, wayY = atEast, atSouth
 		return
 	end
-	local east = (heroX - wayX) * span.across
-	local south = (heroY - wayY) * span.down
-	if east * east + south * south >= STEP * STEP then
-		heading = math.atan2(east, -south)
-		wayX, wayY = heroX, heroY
+	local east, south = atEast - wayX, atSouth - wayY
+	local far = east * east + south * south
+	if far > JUMP * JUMP then
+		wayX, wayY = atEast, atSouth
+	elseif far >= STEP * STEP then
+		walked = math.atan2(east, -south)
+		wayX, wayY = atEast, atSouth
 	end
 end
 
@@ -389,29 +396,29 @@ local function Draw()
 	end
 	lastTime = time
 
-	-- The hero's place: in the world's yards and the way faced, when the game
-	-- sends them (0.97 on, every map); else on the map, the way walked.
+	-- The hero's place: in the world's yards when the game sends it (0.97 on,
+	-- every map); else on the map. The arrows' ahead is the way walked from
+	-- either; till the hero walks, the game's facing.
 	local px, py, facing
 	if SurvivorUI_HeroWorld then
 		px, py, facing = SurvivorUI_HeroWorld()
 	end
-	-- Reborn (3.3.5 client): the client itself knows the facing,
-	-- even standing still; the game may not send one.
 	if not facing and GetPlayerFacing then
 		facing = -GetPlayerFacing()
 	end
 	local heroX, heroY, span
-	if not px then
+	if px then
+		Walked(-py, -px)
+	else
 		if SurvivorUI_HeroPlace then
 			heroX, heroY = SurvivorUI_HeroPlace()
 		end
 		span = SurvivorUI_MapSpan and SurvivorUI_MapSpan()
+		if heroX and span then
+			Walked(heroX * span.across, heroY * span.down)
+		end
 	end
-	if facing then
-		heading = facing
-	elseif heroX and span then
-		Walked(heroX, heroY, span)
-	end
+	heading = walked or facing
 	local north = Settings().guardiansNorth
 	local healths = Healths()
 	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
@@ -911,6 +918,12 @@ end
 -- The way a lair's arrow points now, turning smoothly (each frame, Turn).
 function SurvivorUI_GuardianAngle(place)
 	return wanted[place] and (shownAngle[place] or wanted[place]) or nil
+end
+
+-- The way the arrows take as straight ahead (radians, clockwise from north),
+-- for the options' preview; nil before any.
+function SurvivorUI_GuardianHeading()
+	return heading
 end
 
 -- The count's tooltip: each lair by name, where it stands; the 8:00
