@@ -203,9 +203,16 @@ function Damage.Equipment(kind, rows)
 			table.insert(parts, value)
 			if kind == "jewelry" then
 				items[Pack(row, itemFields)] = value
-				for line in string.gmatch(string.gsub(row.text or "", " · ", "\n"), "[^\n]+") do
-					local stat, amount = PositiveEffect(line)
-					if stat then bonuses[stat] = bonuses[stat] + amount end
+				-- A legendary amulet's lines remake its one spell ("重塑：炎爆术 · 目标+1 · 伤害+20%",
+				-- bonus "legendary:pyroblast"); the sheet and the cards' jewelry totals leave them out
+				-- (Session 059: totals 24, 71.4 and 104.5 matched the rings and trinkets alone).
+				-- Another amulet's do count: Prestor's +16% damage and +4% crit moved the sheet by both
+				-- (Session 057 seq 402).
+				if not string.find(tostring(row.bonus or ""), "^legendary:") then
+					for line in string.gmatch(string.gsub(row.text or "", " · ", "\n"), "[^\n]+") do
+						local stat, amount = PositiveEffect(line)
+						if stat then bonuses[stat] = bonuses[stat] + amount end
+					end
 				end
 			end
 		else
@@ -229,7 +236,7 @@ function Damage.Equipment(kind, rows)
 			-- A repeated pre-change sheet cannot confirm a known damage change.
 			-- Keep the last eligible denominator across intermediate packets.
 			if not hadPending and current.gearBaselineMatched then
-				current.gearBaseline, current.gearBaselineMatched = nil, nil
+				current.gearBaseline, current.gearBaselineMatched, current.sheetDrift = nil, nil, nil
 			end
 			current.bonuses, current.jewelryItems, current.jewelryRows = bonuses, items, rows
 		end
@@ -292,7 +299,7 @@ function Damage.CardPick(hand, card)
 		local signature = OfferSignature(hand)
 		if picked and picked.offer == offer and picked.hand == signature then return end
 		if current.stats then
-			current.gearBaseline = current.stats
+			current.gearBaseline, current.sheetDrift = current.stats, nil
 		end
 		current.gearBaselineMatched = nil
 		current.pendingJewelry[key] = { offer = offer, before = before, gear = current.jewelry, hand = signature }
@@ -1017,31 +1024,43 @@ local function MatchingSheet(current, stats, legacy, fields)
 		resent = resent and accepted[stat] == stats[stat] and accepted.bonuses[stat] == stats.bonuses[stat]
 	end
 	if resent then return true end
+	local drift
 	for _, stat in ipairs(fields) do
 		local change = current.bonuses[stat] - baseline.bonuses[stat]
 		local before, after = baseline[stat], stats[stat]
 		if change ~= 0 or (before and after) then
 			if not before or not after then return false end
-			local expected = before + change
+			local expected = before + change + (stat == "dmg" and current.sheetDrift or 0)
 			if (stat == "crit" or stat == "cdr") and change ~= 0 then
 				local cap = stat == "crit" and current.critCap or current.cdrCap
 				if not cap or (before >= cap and change < 0) then return false end
 				expected = math.min(expected, cap)
 			end
 			if math.abs(after - expected) > 1 then
-				-- A paired legacy sheet can attest the same whole-percent
-				-- damage and the exact worn contribution if another source
-				-- changed the remainder of the aggregate: in Session 038 each
-				-- of 17 guardian kills added 5 points with the jewelry unchanged.
-				local paired = stat == "dmg" and math.abs(after - before) > 1
-					and legacy and legacy.dmg and legacy.gdmg
-					and math.abs((legacy.dmg - 1) * 100 - after) <= 0.51
-					and math.abs(legacy.gdmg * 100 - current.bonuses.dmg) <= 0.21
-				if not paired then return false end
+				-- Each lair guardian killed adds 5 points to the sheet's damage for the rest
+				-- of the run, one resent sheet per kill (Session 038's 17 kills; Sessions
+				-- 052-059: 65 of 68 damage steps without a jewelry change). Rejecting one
+				-- kept every later sheet of the run waiting on a stale baseline. A sheet still
+				-- at its pre-pick value is no newer one.
+				local killed = stat == "dmg" and math.abs(after - expected - 5) <= 1
+					and (change == 0 or math.abs(after - before) > 1)
+				if killed then
+					drift = after - expected
+				else
+					-- A paired legacy sheet can attest the same whole-percent
+					-- damage and the exact worn contribution if another source
+					-- changed the remainder of the aggregate.
+					local paired = stat == "dmg" and math.abs(after - before) > 1
+						and legacy and legacy.dmg and legacy.gdmg
+						and math.abs((legacy.dmg - 1) * 100 - after) <= 0.51
+						and math.abs(legacy.gdmg * 100 - current.bonuses.dmg) <= 0.21
+					if not paired then return false end
+					drift = after - expected
+				end
 			end
 		end
 	end
-	return true
+	return true, drift
 end
 
 local function ObserveLegacy()
@@ -1059,14 +1078,15 @@ local function ObserveStats()
 	local legacy = current.legacy
 	current.legacy = nil
 	if legacy and GetTime() - legacy.at > 0.25 then legacy = nil end
-	local eligible = EffectiveContext(current) and current.jewelry ~= nil and stats.dmg ~= nil
-		and MatchingSheet(current, stats, legacy, sheetFields)
+	local eligible, drift = EffectiveContext(current) and current.jewelry ~= nil and stats.dmg ~= nil
+	if eligible then eligible, drift = MatchingSheet(current, stats, legacy, sheetFields) end
 	stats.growth = eligible and MatchingSheet(current, stats, nil, growthFields) or nil
 	local previous = current.stats
 	local damageChanged = current.observedDamage ~= nil and current.observedDamage ~= stats.dmg
 	current.observedDamage = stats.dmg
 	current.stats = eligible and stats or nil
 	if eligible then
+		current.sheetDrift = (current.sheetDrift or 0) + (drift or 0)
 		current.acceptedSheet = stats
 		current.critAwaitingStats, current.cdrAwaitingStats = nil, nil
 		current.gearBaselineMatched = current.gearBaseline ~= nil or nil
