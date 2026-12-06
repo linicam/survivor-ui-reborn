@@ -1055,14 +1055,56 @@ function Format-ProvenanceSummary($meta) {
     return $lines
 }
 
+# A finished session as the game keeps it, without rebuilding its export: the game
+# never changes a completed session again, only drops it from retention.
+function Get-SessionKey($session) {
+    $events = @($session.events)
+    $last = if ($events.Count -gt 0) { $events[$events.Count - 1].seq } else { "" }
+    return "$($session.schema)|$($session.status)|$($session.startedAt)|$($session.endedAt)|$($events.Count)|$last|" +
+        "$([bool]$session.truncated)|$($session.addonCommit)|$($session.captureId)|$($session.segment)|$($session.seqBase)"
+}
+# The local export mirrors the verified remote copy. Regenerating it here would
+# pair the original upload with the current installation.
+function Complete-VerifiedSession($base, $known, $exportDir) {
+    $expected = @{ "manifest.json" = $known.manifest }
+    foreach ($file in $known.files.PSObject.Properties) { $expected[$file.Name] = $file.Value }
+    $coherent = @(Get-ChildItem -LiteralPath $exportDir -Filter "events-*.json" -File -ErrorAction SilentlyContinue |
+        Where-Object { -not $expected.ContainsKey($_.Name) }).Count -eq 0
+    foreach ($name in $expected.Keys) {
+        if (-not $coherent) { break }
+        $path = Join-Path $exportDir $name
+        $coherent = (Test-Path -LiteralPath $path -PathType Leaf) -and (GitBlobId ([IO.File]::ReadAllText($path))) -eq $expected[$name]
+    }
+    if ($coherent) { return }
+    $texts = @{}
+    foreach ($name in $expected.Keys) {
+        $texts[$name] = GetRemoteText "$base/$name"
+        if ($null -eq $texts[$name] -or (GitBlobId $texts[$name]) -ne $expected[$name]) {
+            throw "Remote copy of $base/$name changed during verification. Run the script again."
+        }
+    }
+    Write-LocalExport $exportDir $texts
+}
 function Process-DiagnosticSession($sessionId, $recoveredActive) {
     if ($sessionId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "Session ID '$sessionId' contains unsafe characters; refusing to use it in paths." }
     $session = $db.sessions[$sessionId]
+    $exportDir = Join-Path $ScriptDir ("export\" + $sessionId)
+    $base = "$BaseDir/$sessionId"
+    $key = Get-SessionKey $session
+    $known = $script:VerifiedIndex[$sessionId]
+    # Rebuilding and hashing an unchanged session's export took most of a run
+    # spent on the ten retained sessions; its remote blob ids still decide.
+    if (-not $SelfTest -and -not $recoveredActive -and $session.status -eq "completed" -and $known -and $known.key -eq $key -and
+        $null -ne $known.runCount -and (Test-VerifiedDirectory $base $known)) {
+        Complete-VerifiedSession $base $known $exportDir
+        return [pscustomobject]@{
+            SessionId = $sessionId; Status = "verified"; StartedAt = $session.startedAt; EventCount = @($session.events).Count
+            RunCount = $known.runCount; AddonCommit = $session.addonCommit; Path = $base; Chain = $null
+        }
+    }
     $prepareTimer = [Diagnostics.Stopwatch]::StartNew()
     $events = @($session.events)
     $runs = @($events | ForEach-Object { $_.run } | Where-Object { $_ } | Select-Object -Unique).Count
-
-    $exportDir = Join-Path $ScriptDir ("export\" + $sessionId)
 
     $exportStatus = $session.status
     if ($recoveredActive) { $exportStatus = "recovered" }
@@ -1100,34 +1142,15 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     # session back to a full check.
     $fingerprint = Sha256Hex ($sessionMeta + "`n" + ($chunks -join "`n"))
 
-    $base = "$BaseDir/$sessionId"
     $result = [pscustomobject]@{
         SessionId = $sessionId; Status = "uploaded"; StartedAt = $session.startedAt
         EventCount = $events.Count; RunCount = $runs; AddonCommit = $session.addonCommit; Path = $base; Chain = $null
     }
     Write-Host "$sessionId prepared and hashed in $($prepareTimer.ElapsedMilliseconds) ms; checking GitHub..."
-    $known = $script:VerifiedIndex[$sessionId]
     if (-not $SelfTest -and $known -and $known.fingerprint -eq $fingerprint -and (Test-VerifiedDirectory $base $known)) {
-        # The local export mirrors the verified remote copy. Regenerating it
-        # here would pair the original upload with the current installation.
-        $expected = @{ "manifest.json" = $known.manifest }
-        foreach ($file in $known.files.PSObject.Properties) { $expected[$file.Name] = $file.Value }
-        $coherent = @(Get-ChildItem -LiteralPath $exportDir -Filter "events-*.json" -File -ErrorAction SilentlyContinue |
-            Where-Object { -not $expected.ContainsKey($_.Name) }).Count -eq 0
-        foreach ($name in $expected.Keys) {
-            if (-not $coherent) { break }
-            $path = Join-Path $exportDir $name
-            $coherent = (Test-Path -LiteralPath $path -PathType Leaf) -and (GitBlobId ([IO.File]::ReadAllText($path))) -eq $expected[$name]
-        }
-        if (-not $coherent) {
-            $texts = @{}
-            foreach ($name in $expected.Keys) {
-                $texts[$name] = GetRemoteText "$base/$name"
-                if ($null -eq $texts[$name] -or (GitBlobId $texts[$name]) -ne $expected[$name]) {
-                    throw "Remote copy of $base/$name changed during verification. Run the script again."
-                }
-            }
-            Write-LocalExport $exportDir $texts
+        Complete-VerifiedSession $base $known $exportDir
+        $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
+            fingerprint = $fingerprint; manifest = $known.manifest; files = $known.files; key = $key; runCount = $runs
         }
         $result.Status = "verified"
         return $result
@@ -1169,6 +1192,7 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
             Write-LocalExport $exportDir $remoteTexts
             $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
                 fingerprint = $fingerprint; manifest = (GitBlobId $remoteManifestText); files = [pscustomobject]$verifiedBlobs
+                key = $key; runCount = $runs
             }
             $result.Status = "verified"
             return $result
@@ -1235,6 +1259,7 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     foreach ($name in $manifest.files.Keys) { $verifiedBlobs[$name] = GitBlobId $files[$name] }
     $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
         fingerprint = $fingerprint; manifest = (GitBlobId $files["manifest.json"]); files = [pscustomobject]$verifiedBlobs
+        key = $key; runCount = $runs
     }
     return $result
 }
