@@ -797,21 +797,47 @@ Emit("AZSBUFFS")
 assert(not damage.Preview(jewelHand, pairedRing))
 Stats(274, 20, 80)
 assert(damage.Preview(jewelHand, pairedRing).statBefore == 274, "a fresh unchanged sheet follows a buff edge")
+-- Each lair guardian killed adds 5 points to the sheet's damage (Sessions 052-059: 65 of 68
+-- steps without a jewelry change). Session 059 rejected the first one and every later sheet
+-- of the run with it, so no jewelry card showed a gain again.
 Stats(279, 20, 80)
-assert(not damage.Preview(jewelHand, pairedRing), "an unexplained aggregate change still needs its own evidence")
+assert(damage.Preview(jewelHand, pairedRing).statBefore == 279,
+	"Session 059 seq 611: a guardian kill's 5 points with the jewelry unchanged")
+Stats(282, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "a step that is not a guardian's still needs its own evidence")
 local luckTrinket = { slot = "trinket", bonus = "chosen", name = "Chosen", icon = "INV_Jewelry_Talisman_08" }
 Offer("jewel", Jewel(luckTrinket, "new", "幸运+30%", "", 1))
 Pick()
 Gear(Row(ring, { 195, "伤害+194.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }))
-Stats(274, 20, 80)
+Stats(279, 20, 80)
 assert(damage.Preview(jewelHand, pairedRing), "Session 037 seq 1478-1483: a non-damage pick keeps the sheet current")
-Stats(279, 20, 80)
-assert(not damage.Preview(jewelHand, pairedRing), "an unpaired five-point step stays unexplained")
-AZS_STATS = { dmg = 3.79, gdmg = 1.946 }
+Stats(284, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing).statBefore == 284, "every later kill as well")
+Stats(291, 20, 80)
+assert(not damage.Preview(jewelHand, pairedRing), "an unpaired seven-point step stays unexplained")
+AZS_STATS = { dmg = 3.91, gdmg = 1.946 }
 Emit("AZS")
-Stats(279, 20, 80)
-assert(damage.Preview(jewelHand, pairedRing).statBefore == 279,
-	"Session 038: a guardian kill's +5 points arrive with a legacy sheet attesting the unchanged worn share")
+Stats(291, 20, 80)
+assert(damage.Preview(jewelHand, pairedRing).statBefore == 291,
+	"Session 038: a legacy sheet attesting the unchanged worn share explains another source's step")
+-- Session 059 seq 659-666 shape: a damage pick, with a kill before its sheet.
+Offer("jewel", pairedRing)
+Pick()
+Gear(Row(ring, { 210, "伤害+209.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }))
+local laterRing = Jewel(ring, "grow", "伤害+15%", "伤害=209.6%=224.6%=+", 1)
+Stats(291, 20, 80)
+assert(not damage.Preview(jewelHand, laterRing), "the pre-pick sheet still cannot settle a known upgrade")
+Stats(311, 20, 80)
+assert(damage.Preview(jewelHand, laterRing).statBefore == 311, "the upgrade's 15 points and a kill's 5 together")
+-- Session 059 seq 614: a legendary amulet remakes one spell. Its damage is that spell's,
+-- left out of the sheet and of the card's jewelry total.
+local remade = { slot = "amulet", bonus = "legendary:pyroblast", name = "裂天之眼: 炎爆术", icon = "INV_Jewelry_Necklace_16" }
+Offer("jewel", Jewel(remade, "amulet", "重塑：炎爆术, 目标+1, 伤害+20%", "", 4))
+Pick()
+Gear(Row(ring, { 210, "伤害+209.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }),
+	Row(remade, { 1, "重塑：炎爆术 · 目标+1 · 伤害+20% · 攻击以30%的伤害额外跳跃至2个目标", 4 }))
+Stats(311, 20, 80)
+assert(damage.Preview(jewelHand, laterRing).statBefore == 311, "a remade spell's damage is not the hero's")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")
