@@ -117,7 +117,7 @@ local function Context()
 	local active = AZS_RUN.ph == "playing" or AZS_RUN.ph == "choosing" or AZS_RUN.ph == "paused"
 	if not scope or scope.run ~= run then
 		scope = { run = run, endless = endless, level = level, active = active, tips = {}, ranks = {},
-			pendingSkills = {}, pendingJewelry = {} }
+			unhasted = {}, pendingSkills = {}, pendingJewelry = {} }
 		Invalidate()
 	elseif scope.endless ~= endless or scope.active ~= active then
 		-- Endless continues the same hero, and a victory or death screen
@@ -347,11 +347,61 @@ end
 -- Every observed 0.8.3 zhCN description ends with its effective recast
 -- interval at a 0.1 s resolution, as AZSSPELLS cdmax does. English is unrecorded.
 local intervalPatterns = { "每([%d.]+)秒施放一次。?%s*$", "[Ee]very ([%d.]+) sec" }
--- Self buffs whose description states one duration before the interval.
--- Demonic Empowerment's "持续11秒" is Session 037 seq 65-76's text; it recasts
--- when ready while a demon fights beside the hero.
-local sustained = { metamorphosis = { "持续([%d.]+)秒", "for ([%d.]+) sec" },
-	demonic_empowerment = { "持续([%d.]+)秒", "for ([%d.]+) sec" } }
+-- English descriptions are unrecorded: only these two self buffs keep their
+-- assumed English duration ("for 12 sec").
+local sustained = { metamorphosis = { "for ([%d.]+) sec" }, demonic_empowerment = { "for ([%d.]+) sec" } }
+-- Every number of these forms in order; a duration line changes the first
+-- duration and an area line the first distance (Sessions 047-051: 9码 → 12码,
+-- 持续11.2秒 → 持续14秒), while the cast range ("30码范围内") stays.
+local durationPatterns = { "持续([%d.]+)秒", "在([%d.]+)秒内" }
+local distancePatterns = { "([%d.]+)码" }
+
+local function Numbers(text, patterns)
+	local found = {}
+	for _, pattern in ipairs(patterns) do
+		local from = 1
+		while true do
+			local first, last, value = string.find(text, pattern, from)
+			if not first then break end
+			table.insert(found, { at = first, value = Model.Number(value) })
+			from = last + 1
+		end
+	end
+	table.sort(found, function(a, b) return a.at < b.at end)
+	return found
+end
+
+-- The zhCN description's kind, from the 0.8.13 wording of every recorded class
+-- (Sessions 033-051). A self buff states its duration at the end of its first
+-- sentence with no distance or damage ("使你造成的所有伤害提高35%，持续12秒。",
+-- "你的冷却时间加快40%，持续12秒。"); a ground spell strikes a spot it lands on
+-- ("落在…该处周围9码范围内的所有敌人每1秒受到81点冰霜伤害，持续7秒。").
+local function Kind(text, described)
+	if not string.find(text, "施放一次", 1, true) then return end
+	described.classified = true
+	local first = string.match(text, "^(.-)。") or text
+	local lasting = string.match(first, "，持续([%d.]+)秒$")
+	if lasting and not string.find(first, "码", 1, true) and not string.find(first, "点", 1, true) then
+		described.duration = Model.Number(lasting)
+		described.haste = Model.Number(string.match(first, "冷却时间加快([%d.]+)%%"))
+	end
+	described.shield = Model.Number(string.match(text, "吸收相当于你最大生命值([%d.]+)%%"))
+	described.ground = string.find(text, "该处周围[%d.]+码范围内的所有敌人每[%d.]+秒受到") ~= nil
+	-- The seconds its damage lasts, not a slow's or a root's: a damage over time
+	-- deals its total over them, and Session 002's Curse of Agony dealt 39836 in
+	-- 10.6 s and 44900 in 12 s; a ground spell keeps striking for them.
+	described.lasting = Model.Number(string.match(text, "在([%d.]+)秒内造成")
+		or described.ground and string.match(text, "每[%d.]+秒受到.-伤害，持续([%d.]+)秒"))
+	-- "造成92点火焰伤害", "受到81点冰霜伤害": a school name of at most six characters (18 bytes) between.
+	local from = 1
+	while not described.damage do
+		local _, close = string.find(text, "%d点", from)
+		if not close then break end
+		described.damage = string.find(string.sub(text, close + 1, close + 18), "伤害", 1, true) ~= nil
+		from = close + 1
+	end
+	described.durations, described.distances = Numbers(text, durationPatterns), Numbers(text, distancePatterns)
+end
 
 local function Describe(key, text, spell)
 	local skill = semantics[key]
@@ -359,8 +409,44 @@ local function Describe(key, text, spell)
 		and ParseAmount(text, skill.patterns)
 	local seconds = ParseAmount(text, intervalPatterns)
 	if seconds and seconds <= 0 then seconds = nil end
-	local duration = seconds and sustained[key] and ParseAmount(text, sustained[key])
-	if amount or seconds then return { amount = amount or nil, seconds = seconds, duration = duration or nil } end
+	if not (amount or seconds) then return end
+	local described = { amount = amount or nil, seconds = seconds, text = text }
+	if seconds then Kind(text, described) end
+	if seconds and not described.classified and sustained[key] then described.duration = ParseAmount(text, sustained[key]) end
+	return described
+end
+
+-- The first number of a kind that differs between two descriptions of one
+-- spell, when both list the same count of them.
+local function Changed(before, after)
+	if not (before and after) or table.getn(before) ~= table.getn(after) then return end
+	for index, number in ipairs(before) do
+		if number.value ~= after[index].value then return number.value, after[index].value end
+	end
+end
+
+-- The strongest haste self buff among the hero's spells, held to AZS_CAPS.haste,
+-- and whether it runs now. Sessions 047-051: while Icy Veins runs, every
+-- description and AZS_SPELLS cdmax read 40% shorter (fireball 0.8 → 0.5 s),
+-- still no shorter than 20% of the base (pyroblast 2.3 → 1.4 s).
+local function Haste(current)
+	local best
+	for key, tip in pairs(current.tips) do
+		if tip.haste and tip.haste > 0 and tip.haste < 100 then
+			local cap = type(AZS_CAPS) == "table" and Model.Number(AZS_CAPS.haste)
+			local share = (cap and math.min(tip.haste, cap) or tip.haste) / 100
+			if not best or share > best.share then best = { key = key, share = share, tip = tip } end
+		end
+	end
+	if not best then return end
+	local spell
+	for _, row in ipairs(type(AZS_SPELLS) == "table" and AZS_SPELLS or {}) do
+		if type(row) == "table" and row.key == best.key then spell = Model.Number(row.spell) end
+	end
+	for _, buff in ipairs(type(AZS_BUFFS) == "table" and AZS_BUFFS or {}) do
+		if spell and type(buff) == "table" and Model.Number(buff.spell) == spell then best.active = true end
+	end
+	return best
 end
 
 function Damage.SpellTip(key, rank, text)
@@ -373,8 +459,12 @@ function Damage.SpellTip(key, rank, text)
 	local eligible = EffectiveContext(current) and described and rank and current.ranks[key] == rank
 	if eligible and previous and previous.rank == rank and previous.text == text then return end
 	if eligible or previous then
-		if eligible then described.revision, described.rank, described.text = revision, rank, text end
+		if eligible then described.revision, described.rank = revision, rank end
 		current.tips[key] = eligible and described or nil
+		local haste = eligible and described.seconds and Haste(current)
+		if eligible and described.seconds and not (haste and haste.active) then
+			current.unhasted[key] = { rank = rank, seconds = described.seconds }
+		end
 		visibleDirty = true
 		RefreshCards()
 	end
@@ -504,17 +594,66 @@ local function CappedLine(current, card)
 		gain = state.effectiveAfter - state.effectiveBefore, rate = rate, verifiedZero = state.state == "at_cap" or nil }
 end
 
+-- Intervals returns the recast interval before and after a rank card without the haste
+-- buff ({ before, after, gain, floored }) and while it runs (the same with key and the haste
+-- buff's coverage). The state the hero is in reads the native descriptions; the other is
+-- the unhasted interval times the haste's slowdown, or divided by it, held to the floor.
+-- Gains come from the card's raw totals, which the 0.1 s rounding of the seconds would blur.
+local function Intervals(current, card)
+	local base = SurvivorUI_RebornSpellCooldowns and SurvivorUI_RebornSpellCooldowns[card.key]
+	local tip = current.tips[card.key]
+	local offered = current.offerTips and current.offerTips[card]
+	if not (base and base > 0 and tip and tip.seconds and offered and offered.seconds and EffectiveContext(current)
+		and tip.rank + 1 == Model.Number(card.rank) and AZS_SPELLTIPS and AZS_SPELLTIPS[card.key] == tip.text) then
+		return
+	end
+	local line = Boost(card, "c")
+	local ratio = line and line.before and line.after and line.before < 100 and line.after < 100
+		and (100 - line.after) / (100 - line.before) or 1
+	local floor = 0.2 * base
+	-- The offered description is the next rank in the same haste state. A later stop than
+	-- 20% of the base (Soul Fire's 1 s minimum interval) shows there first.
+	if offered.seconds > math.max(tip.seconds * ratio, floor) + 0.06 then floor = offered.seconds end
+	local haste = Haste(current)
+	local slower = haste and 1 - haste.share or 1
+	local unhasted
+	if not (haste and haste.active) then
+		unhasted = tip.seconds
+	elseif tip.seconds > floor + 0.05 then
+		unhasted = tip.seconds / slower
+	else
+		local kept = current.unhasted[card.key]
+		unhasted = kept and kept.rank == tip.rank and kept.seconds
+	end
+	local function State(factor, native)
+		local result = native and { before = tip.seconds, after = offered.seconds } or {}
+		if unhasted then
+			local from, to = math.max(unhasted * factor, floor), math.max(unhasted * ratio * factor, floor)
+			result.gain, result.floored = 100 * (from / to - 1), to <= floor + 1e-9
+			if not native then result.before, result.after = from, to end
+		elseif native then
+			result.gain, result.floored = 0, true
+		end
+		if result.before then return result end
+	end
+	local active = haste and haste.active
+	local plain, hasted = State(1, not active), haste and State(slower, active)
+	if hasted then
+		local own = haste.tip
+		hasted.key = haste.key
+		hasted.coverage = own.duration and own.seconds and math.min(1, own.duration / own.seconds)
+	end
+	return plain, hasted
+end
+
 -- Recast interval, frequency and buff coverage from the rank-aligned current
 -- description and the offered description, both native effective values.
 -- The current description counts while it is the native's latest text for
 -- the observed rank: the native resends a description whenever it changes.
 local function Schedule(current, card, queued)
-	local cooldown, lasting = Boost(card, "c"), sustained[card.key] and Boost(card, "u")
 	local kind = SkillRank(current, card)
 	local offered = current.offerTips and current.offerTips[card]
-	if not ((cooldown or sustained[card.key]) and kind) or queued or not (offered and offered.seconds) then
-		return
-	end
+	if not kind or queued or not (offered and offered.seconds) then return end
 	local tip
 	if kind == "rank" then
 		tip = current.tips[card.key]
@@ -523,14 +662,36 @@ local function Schedule(current, card, queued)
 			return
 		end
 	end
+	local cooldown, lasting, area, strength = Boost(card, "c"), Boost(card, "u"), Boost(card, "a"), Boost(card, "b")
+	local lasts = offered.duration and (not tip or tip.duration)
+	if not (cooldown or lasts or (tip and (lasting or area)) or (strength and offered.shield)) then return end
 	local before, after, results = tip and tip.seconds, offered.seconds, {}
 	-- A self buff's duration, recast interval and coverage read together under its change.
 	local code = lasting and "u" or cooldown and "c" or nil
-	local lasts = sustained[card.key] and offered.duration and (not tip or tip.duration)
 	if lasts then
 		table.insert(results, { unit = "duration", code = code, before = tip and tip.duration, after = offered.duration })
+	elseif lasting and tip then
+		-- The offered description is the next rank's (Sessions 047-051: every card tip
+		-- matched the description after the pick), so the duration it changed is the line's.
+		local from, to = Changed(tip.durations, offered.durations)
+		if from then table.insert(results, { unit = "duration", code = "u", before = from, after = to }) end
 	end
-	table.insert(results, { unit = "cooldown", code = code, before = before, after = after })
+	if area and tip then
+		local from, to = Changed(tip.distances, offered.distances)
+		if from then table.insert(results, { unit = "radius", code = "a", before = from, after = to }) end
+	end
+	if strength and offered.shield then
+		table.insert(results, { unit = "absorb", code = "b", before = tip and tip.shield, after = offered.shield })
+	end
+	-- Without the haste buff and while it runs, when the floor is known.
+	local plain, hasted = Intervals(current, card)
+	if cooldown or lasts then
+		local entry = { unit = "cooldown", code = lasts and code or "c", before = before, after = after }
+		if plain or hasted then
+			entry.before, entry.after, entry.hasted = plain and plain.before, plain and plain.after, hasted
+		end
+		table.insert(results, entry)
+	end
 	-- Both intervals are rounded to 0.1 s. Show a ratio only when that
 	-- rounding can move it by two percent at most.
 	if cooldown and before and 0.05 / before + 0.05 / after <= 0.02 then
@@ -539,8 +700,14 @@ local function Schedule(current, card, queued)
 	-- Valid while the buff recasts as soon as it is ready and a recast resets
 	-- it to its full duration, as observed in Sessions 036 and 037.
 	if lasts then
-		table.insert(results, { unit = "coverage", code = code,
-			before = tip and math.min(1, tip.duration / before), after = math.min(1, offered.duration / after) })
+		local function Cover(duration, seconds) return duration and seconds and math.min(1, duration / seconds) end
+		local entry = { unit = "coverage", code = code, before = Cover(tip and tip.duration, before), after = Cover(offered.duration, after) }
+		if plain or hasted then
+			entry.before, entry.after = Cover(tip and tip.duration, plain and plain.before), Cover(offered.duration, plain and plain.after)
+			entry.hasted = hasted and { key = hasted.key, before = Cover(tip and tip.duration, hasted.before),
+				after = Cover(offered.duration, hasted.after) }
+		end
+		table.insert(results, entry)
 	end
 	if results[1] then return results end
 end
@@ -773,8 +940,41 @@ end
 -- cooldown keeps 20% of the base (the Addon API). The second result is whether the pick ends
 -- at that floor. Self buffs gain coverage rather than damage, and Demonic Knowledge's line is
 -- its demons' attack interval (CappedLine), so neither has one.
-function Damage.CooldownGain(key, before, after, heroReduction)
-	if sustained[key] or Model.SkillCap(key, "c") or not (before and after) or before >= 100 or after >= 100 then return end
+--
+-- For an offered card with a classified zhCN description, the interval comes from the
+-- rank-aligned description instead, and the floor from the spell's public base cooldown:
+-- Sessions 047-051 show talents shortening single spells beyond the sheet. Self buffs,
+-- shields, spells that deal no damage and ground spells, whose areas a faster recast mostly
+-- stacks on the same spot, return nothing. The third result is the gain while the hero's
+-- haste buff runs: { key, gain, floored, coverage }.
+-- A duration line's gain in the damage one cast deals: the seconds its damage lasts,
+-- for a damage over time or a ground spell; none for a slow's, a root's or a buff's.
+function Damage.DurationGain(card)
+	local current = scope
+	local tip = current and current.tips[card.key]
+	local offered = current and current.offerTips and current.offerTips[card]
+	if not (tip and offered and tip.lasting and offered.lasting and tip.lasting > 0 and EffectiveContext(current)
+		and tip.rank + 1 == Model.Number(card.rank) and AZS_SPELLTIPS and AZS_SPELLTIPS[card.key] == tip.text) then
+		return
+	end
+	return 100 * (offered.lasting / tip.lasting - 1)
+end
+
+function Damage.CooldownGain(card, before, after, heroReduction)
+	local key = type(card) == "table" and card.key or card
+	if Model.SkillCap(key, "c") or not (before and after) or before >= 100 or after >= 100 then return end
+	if type(card) == "table" and scope then
+		local offered = scope.offerTips and scope.offerTips[card]
+		local described = offered or scope.tips[key]
+		if not described and AZS_SPELLTIPS and AZS_SPELLTIPS[key] then described = Describe(key, AZS_SPELLTIPS[key]) end
+		if described and described.classified then
+			if described.duration or described.shield or described.ground or not described.damage then return end
+			local plain, hasted = Intervals(scope, card)
+			local during = hasted and { key = hasted.key, gain = hasted.gain, floored = hasted.floored, coverage = hasted.coverage }
+			return plain and plain.gain, plain and plain.floored, during
+		end
+	end
+	if sustained[key] then return end
 	local hero = 1 - math.min(math.max(heroReduction or 0, 0), 80) / 100
 	local from, to = math.max((1 - before / 100) * hero, 0.2), math.max((1 - after / 100) * hero, 0.2)
 	return 100 * (from / to - 1), to <= 0.2

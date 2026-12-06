@@ -45,10 +45,11 @@ local STRINGS = {
 		["Common"] = "普通", ["Uncommon"] = "优秀", ["Rare"] = "稀有", ["Epic"] = "史诗", ["Legendary"] = "传说",
 		["+%d%% damage"] = "伤害+%d%%", ["-%d%% cooldown"] = "冷却时间-%d%%", ["+%d targets"] = "目标+%d",
 		["+%d%% area"] = "范围+%d%%", ["+%d%% duration"] = "持续时间+%d%%", ["+%d%% critical strike"] = "暴击+%d%%",
+		["+%d%% absorb"] = "吸收+%d%%",
 	},
 }
 local BOOST_TEXT = { d = "+%d%% damage", c = "-%d%% cooldown", t = "+%d targets", a = "+%d%% area", u = "+%d%% duration",
-	k = "+%d%% critical strike" }
+	k = "+%d%% critical strike", b = "+%d%% absorb" }
 local RARITY = { [0] = "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local SLOT_NAME = {
 	ring = { "You wear no ring yet.", "Your rings now:" },

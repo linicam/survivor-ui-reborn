@@ -211,6 +211,28 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		Check(not Find(buff, zh and "技能伤害提升" or "Skill damage gain"),
 			locale .. ": a self buff's cooldown buys coverage, not a damage gain")
 
+		scene.Show("spell-effects")
+		local hasted = scene.frames.Dump(scene.native.buttons[1])
+		Check(Find(hasted, zh and "2.3 → 2 秒" or "2.3 → 2 s") and Find(hasted, zh and "冰冷血脉期间（覆盖100%）" or "During Icy Veins (100% coverage)")
+			and Find(hasted, zh and "1.4 秒" or "1.4 s") and Find(hasted, "+13.97%")
+			and Find(hasted, zh and "冰冷血脉期间冷却到下限" or "Cooldown floor during Icy Veins"),
+			locale .. ": image 4: both intervals and both gains of a cooldown pick, Icy Veins holding Pyroblast at its floor")
+		local ground = scene.frames.Dump(scene.native.buttons[2])
+		Check(Find(ground, zh and "9.8 → 14 秒" or "9.8 → 14 s") and Find(ground, zh and "12 → 17 码" or "12 → 17 yd")
+			and Find(ground, "+42.86%") and not Find(ground, "35% → 85%") and not Find(ground, "40% → 100%"),
+			locale .. ": images 5 and 6: a ground spell's seconds and yards, and the damage its longer duration adds")
+		local shield = scene.frames.Dump(scene.native.buttons[3])
+		Check(Find(shield, zh and "吸收 +28%" or "Absorb +28%") and Find(shield, zh and "最大生命值的50% → 63%" or "50% → 63% of max health")
+			and Find(shield, zh and "11 → 9.6 秒" or "11 → 9.6 s") and Find(shield, zh and "6.6 → 5.7 秒" or "6.6 → 5.7 s")
+			and not Find(shield, "12% → 40%") and not Find(shield, zh and "技能伤害提升" or "Skill damage gain"),
+			locale .. ": image 3: a shield's share and its two intervals, no damage gain")
+		local lasting = scene.frames.Dump(scene.native.buttons[4])
+		Check(Find(lasting, zh and "12 → 15.6 秒" or "12 → 15.6 s") and Find(lasting, zh and "18.2 秒" or "18.2 s")
+			and Find(lasting, zh and "10.9 秒" or "10.9 s") and Find(lasting, "65.9% → ")
+			and Find(lasting, zh and "冰冷血脉期间覆盖率" or "Coverage during Icy Veins")
+			and not Find(lasting, zh and "技能伤害提升" or "Skill damage gain"),
+			locale .. ": image 1: a buff's two intervals and two coverages")
+
 		scene.Show("large-values")
 		local demon = scene.frames.Dump(scene.native.buttons[1])
 		Check(not Find(demon, zh and "123.46万%" or "1.23M%") and not Find(demon, "1234567") and Find(demon, "+0.01%"),

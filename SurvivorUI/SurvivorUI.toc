@@ -41,6 +41,7 @@ Jumps.lua
 Marks.lua
 Affixes.lua
 RebornMapReference.lua
+RebornSpellReference.lua
 RebornAnalysisModel.lua
 RebornProgression.lua
 RebornDamage.lua
