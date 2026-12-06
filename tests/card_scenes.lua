@@ -257,7 +257,7 @@ return function(locale)
 				lines = "c10:34:41", icon = "Spell_Fire_Fireball02" },
 		} },
 		forecasts = {
-			{ unit = "cooldown", code = "c", before = 3.67, after = 3.3, hasted = During({ before = 2.2, after = 2 }) },
+			{ unit = "cooldown", code = "c", before = 3.7, after = 3.3, hasted = During({ before = 2.2, after = 2 }) },
 		},
 		cooldownGains = { pyroblast = { 11.11, false, { key = "icy_veins", gain = 11.11, floored = false, coverage = 1 } } },
 	})

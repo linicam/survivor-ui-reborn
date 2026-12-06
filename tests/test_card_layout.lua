@@ -239,7 +239,7 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		for _, region in ipairs(even) do
 			if region.kind == "FontString" and string.find(Plain(region.text), "+11.11%", 1, true) then gains = gains + 1 end
 		end
-		Check(Find(even, zh and "3.67 → 3.3 秒" or "3.67 → 3.3 s") and Find(even, zh and "2.2 → 2 秒" or "2.2 → 2 s")
+		Check(Find(even, zh and "3.7 → 3.3 秒" or "3.7 → 3.3 s") and Find(even, zh and "2.2 → 2 秒" or "2.2 → 2 s")
 			and Find(even, zh and "冰冷血脉期间（覆盖100%）" or "During Icy Veins (100% coverage)") and gains == 1
 			and not Find(even, "Icy Veins期间"),
 			locale .. ": above the floor in both states, one skill damage gain and the native spell name")
