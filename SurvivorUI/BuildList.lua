@@ -2800,16 +2800,36 @@ function SurvivorUI_SetRangeSpell(class, key)
 	longest.at = -10
 end
 
--- Whether the build holds this spell (the racial left out), and its reach
--- now, in yards, read off its button's tooltip.
+-- A spell's reach now, in yards. Reborn's description names it first: "对30码范围内…",
+-- "对你周围10码范围内…", "对你面前12码锥形范围内…" (every spell of Sessions 033-051, an area
+-- card's widening in: Arcane Explosion 13 yd on a 12 yd base); its buffs and shields name
+-- none. Its button's tooltip is the client's classic spell, which knows none of this, so
+-- it is read only without such a number. English descriptions are unrecorded: "30 yd" assumed.
+local function SpellYards(index, count, entry, key)
+	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
+	local text = reborn and AZS_SPELLTIPS and AZS_SPELLTIPS[key]
+	local yards = text and (string.match(text, "([%d%.]+)码") or string.match(text, "([%d%.]+) yd"))
+	if yards then
+		return tonumber(yards)
+	end
+	local reach = Reach(Slot(index, count), SpellName(key), Field(entry, "rank", 3))
+	return reach and tonumber((string.gsub(reach, " yd$", "")))
+end
+
+-- The spells but the racial: the original game's list ends with it, Reborn's has none.
+local function SpellCount(spells)
+	local count = table.getn(spells)
+	return count, (SurvivorUI_RebornActive and SurvivorUI_RebornActive()) and count or count - 1
+end
+
+-- Whether the build holds this spell (the racial left out), and its reach now, in yards.
 function SurvivorUI_SpellReach(key)
 	local spells = AZS_SPELLS or {}
-	local count = table.getn(spells)
-	for index = 1, count - 1 do
+	local count, last = SpellCount(spells)
+	for index = 1, last do
 		local entry = spells[index]
 		if Field(entry, "key", 1) == key then
-			local reach = Reach(Slot(index, count), SpellName(key), Field(entry, "rank", 3))
-			return true, reach and tonumber((string.gsub(reach, " yd$", "")))
+			return true, SpellYards(index, count, entry, key)
 		end
 	end
 	return false
@@ -2823,9 +2843,9 @@ function SurvivorUI_LongestReach()
 	longest.at, longest.seen, longest.choice = GetTime(), AZS_SPELLS_UPDATED, choice
 	longest.yards, longest.name, longest.why = nil, nil, choice and "missing" or nil
 	local spells = AZS_SPELLS or {}
-	local count = table.getn(spells)
+	local count, last = SpellCount(spells)
 	local chosenYards, chosenName
-	for index = 1, count - 1 do
+	for index = 1, last do
 		local entry = spells[index]
 		local key = Field(entry, "key", 1)
 		if key and key == choice then
@@ -2834,8 +2854,7 @@ function SurvivorUI_LongestReach()
 		end
 		if key and not (LASTING[key] or HEALING[key] or ABSORBING[key]) then
 			local name = SpellName(key)
-			local reach = Reach(Slot(index, count), name, Field(entry, "rank", 3))
-			local yards = reach and tonumber((string.gsub(reach, " yd$", "")))
+			local yards = SpellYards(index, count, entry, key)
 			if yards and key == choice then
 				chosenYards, chosenName = yards, name
 			end

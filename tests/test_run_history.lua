@@ -576,6 +576,75 @@ do
 	print("Run History totals above a trillion stay abbreviated")
 end
 
+-- The range ring's reach on Reborn comes from the spell's description: the client's tooltip
+-- is the classic spell's. Reborn's list carries no racial, so its last spell counts too.
+do
+	local chunk = "local Reach, Slot, SpellName, Field\n"
+		.. ReadSection("-- A spell's reach now, in yards.", "function SurvivorUI_LongestReach()")
+		.. "\nreturn function(reach, slot, name, field) Reach, Slot, SpellName, Field = reach, slot, name, field end"
+	local wire = (loadstring or load)(chunk)()
+	local scanned = {}
+	wire(function(slot) scanned[slot] = true return "35 yd" end, function(index) return index end,
+		function(key) return key end, function(entry, name) return entry[name] end)
+	local active, spells, tips = SurvivorUI_RebornActive, AZS_SPELLS, AZS_SPELLTIPS
+	SurvivorUI_RebornActive = function() return true end
+	AZS_SPELLS = { { key = "fireball", rank = 3 }, { key = "arcane_explosion", rank = 2 }, { key = "ice_barrier", rank = 1 } }
+	AZS_SPELLTIPS = {
+		fireball = "对30码范围内最近的敌人造成92点火焰伤害。每1.1秒施放一次。",
+		arcane_explosion = "对你周围13码范围内的所有敌人造成33点奥术伤害。每1.1秒施放一次。",
+		ice_barrier = "吸收相当于你最大生命值50%的伤害。护盾破碎后立即重新施放。每6.6秒施放一次。",
+	}
+	local held, yards = SurvivorUI_SpellReach("fireball")
+	assert(held and yards == 30 and not scanned[1], "Reborn's 30 yd, not the classic tooltip's 35")
+	held, yards = SurvivorUI_SpellReach("arcane_explosion")
+	assert(held and yards == 13, "an area card's widening is in the description")
+	held, yards = SurvivorUI_SpellReach("ice_barrier")
+	assert(held and yards == 35 and scanned[3], "the last spell is held on Reborn; a shield names no yards")
+	SurvivorUI_RebornActive = function() return false end
+	held, yards = SurvivorUI_SpellReach("fireball")
+	assert(held and yards == 35, "the original game reads its tooltip")
+	assert(not SurvivorUI_SpellReach("ice_barrier"), "the original game's last spell is its racial")
+	SurvivorUI_RebornActive, AZS_SPELLS, AZS_SPELLTIPS = active, spells, tips
+	print("Reborn spell reaches come from their descriptions")
+end
+
+-- The minimap's Spell effects switch: Reborn's own limit (azsCombatFxLimit "4" is Off),
+-- the client's noSpellEffects only on the original game.
+do
+	local file = assert(io.open("SurvivorUI/MinimapButton.lua", "rb"))
+	local source = file:read("*a")
+	file:close()
+	local function Between(first, nextSection)
+		local start = assert(source:find(first, 1, true))
+		return source:sub(start, assert(source:find(nextSection, start + 1, true)) - 1)
+	end
+	local chunk = Between("local function FxLimit()", "-- The sound effects' volume")
+		.. Between("-- Hidden, the limit it had is kept", "-- Muted, the volume it had")
+		.. "\nreturn EffectsOn, FlipEffects"
+	local EffectsOn, FlipEffects = (loadstring or load)(chunk)()
+	local cvars = { azsCombatFxLimit = "3.00", noSpellEffects = "0" }
+	local getCVar, setCVar, db = GetCVar, SetCVar, SurvivorUIDB
+	GetCVar = function(name)
+		if cvars[name] == nil then error("Couldn't find CVar named '" .. name .. "'") end
+		return cvars[name]
+	end
+	SetCVar = function(name, value) cvars[name] = value end
+	SurvivorUIDB = {}
+	assert(EffectsOn(), "Low is shown")
+	FlipEffects()
+	assert(cvars.azsCombatFxLimit == "4" and not EffectsOn() and cvars.noSpellEffects == "0", "hidden: the native's Off")
+	FlipEffects()
+	assert(cvars.azsCombatFxLimit == "3.00" and EffectsOn(), "back to the limit it had")
+	cvars.azsCombatFxLimit = "4"
+	FlipEffects()
+	assert(cvars.azsCombatFxLimit == "5", "Off set in the native's own options comes back as Auto")
+	cvars.azsCombatFxLimit = nil
+	FlipEffects()
+	assert(cvars.noSpellEffects == "1" and not EffectsOn(), "the original game keeps its CVar")
+	GetCVar, SetCVar, SurvivorUIDB = getCVar, setCVar, db
+	print("The Spell effects switch drives Reborn's own limit")
+end
+
 -- The action buttons' cooldowns on Reborn follow its spell line, not the client's stock spell: the
 -- user's capture showed Cone of Cold sweeping its classic 10 s (4.9 s left) at a 1.7 s recast.
 do
