@@ -931,7 +931,10 @@ assert(meta.extras[1].unit == "cooldown" and meta.extras[1].code == "c" and meta
 assert(meta.extras[2].unit == "frequency" and math.abs(meta.extras[2].gain - 100 * (24.9 / 21.6 - 1)) < 1e-9)
 assert(meta.extras[3].unit == "coverage" and math.abs(meta.extras[3].before - 12 / 24.9) < 1e-9
 	and math.abs(meta.extras[3].after - 12 / 21.6) < 1e-9, "Sessions 036-037: recast every cdmax, 12 s each")
-assert(damage.Preview({ kind = "spell", lvl = 19 }, metaRank) == nil, "a queued hand needs level-aligned descriptions")
+local queuedMeta = damage.Preview({ kind = "spell", lvl = 19 }, metaRank)
+assert(queuedMeta and queuedMeta.unit == "duration" and queuedMeta.extras[1].after == 21.6
+	and math.abs(queuedMeta.extras[3].after - 12 / 21.6) < 1e-9,
+	"Session 051 seq 756 (hand level 12, run level 11): a hand at another level still reads seconds and coverage")
 AZS_BUFFS = { { spell = 47241, stacks = 1 } }
 Emit("AZSBUFFS")
 Offer("spell", metaRank)

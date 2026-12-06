@@ -650,10 +650,12 @@ end
 -- description and the offered description, both native effective values.
 -- The current description counts while it is the native's latest text for
 -- the observed rank: the native resends a description whenever it changes.
-local function Schedule(current, card, queued)
+-- Seconds, yards and shares of maximum health do not change with the level, so a hand
+-- whose level differs from the run's reads too: 63 of Sessions 047-051's 194 spell hands.
+local function Schedule(current, card)
 	local kind = SkillRank(current, card)
 	local offered = current.offerTips and current.offerTips[card]
-	if not kind or queued or not (offered and offered.seconds) then return end
+	if not kind or not (offered and offered.seconds) then return end
 	local tip
 	if kind == "rank" then
 		tip = current.tips[card.key]
@@ -714,7 +716,7 @@ end
 
 local function Spell(current, card, queued)
 	local damage, reason = SpellDamage(current, card, queued)
-	local extras = Schedule(current, card, queued) or {}
+	local extras = Schedule(current, card) or {}
 	local line = CappedLine(current, card)
 	if line then table.insert(extras, 1, line) end
 	local primary = damage or table.remove(extras, 1)

@@ -233,6 +233,17 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			and not Find(lasting, zh and "技能伤害提升" or "Skill damage gain"),
 			locale .. ": image 1: a buff's two intervals and two coverages")
 
+		scene.Show("haste-even")
+		local even = scene.frames.Dump(scene.native.buttons[1])
+		local gains = 0
+		for _, region in ipairs(even) do
+			if region.kind == "FontString" and string.find(Plain(region.text), "+11.11%", 1, true) then gains = gains + 1 end
+		end
+		Check(Find(even, zh and "3.67 → 3.3 秒" or "3.67 → 3.3 s") and Find(even, zh and "2.2 → 2 秒" or "2.2 → 2 s")
+			and Find(even, zh and "冰冷血脉期间（覆盖100%）" or "During Icy Veins (100% coverage)") and gains == 1
+			and not Find(even, "Icy Veins期间"),
+			locale .. ": above the floor in both states, one skill damage gain and the native spell name")
+
 		scene.Show("large-values")
 		local demon = scene.frames.Dump(scene.native.buttons[1])
 		Check(not Find(demon, zh and "123.46万%" or "1.23M%") and not Find(demon, "1234567") and Find(demon, "+0.01%"),
