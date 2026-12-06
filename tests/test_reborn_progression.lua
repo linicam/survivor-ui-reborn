@@ -931,7 +931,10 @@ assert(meta.extras[1].unit == "cooldown" and meta.extras[1].code == "c" and meta
 assert(meta.extras[2].unit == "frequency" and math.abs(meta.extras[2].gain - 100 * (24.9 / 21.6 - 1)) < 1e-9)
 assert(meta.extras[3].unit == "coverage" and math.abs(meta.extras[3].before - 12 / 24.9) < 1e-9
 	and math.abs(meta.extras[3].after - 12 / 21.6) < 1e-9, "Sessions 036-037: recast every cdmax, 12 s each")
-assert(damage.Preview({ kind = "spell", lvl = 19 }, metaRank) == nil, "a queued hand needs level-aligned descriptions")
+local queuedMeta = damage.Preview({ kind = "spell", lvl = 19 }, metaRank)
+assert(queuedMeta and queuedMeta.unit == "duration" and queuedMeta.extras[1].after == 21.6
+	and math.abs(queuedMeta.extras[3].after - 12 / 21.6) < 1e-9,
+	"Session 051 seq 756 (hand level 12, run level 11): a hand at another level still reads seconds and coverage")
 AZS_BUFFS = { { spell = 47241, stacks = 1 } }
 Emit("AZSBUFFS")
 Offer("spell", metaRank)
@@ -1250,15 +1253,37 @@ assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without 
 	Emit("AZSBUFFS")
 	Tip("pyroblast", string.format(pyroText, "1.4"))
 	local interval = Find(select(2, Card("pyroblast", 11366, 11, "c13:51:57", string.format(pyroText, "1.4"))), "cooldown")
-	assert(interval.before == 2.3 and near(interval.after, 2.3 * 43 / 49) and interval.hasted.before == 1.4
-		and interval.hasted.after == 1.4 and interval.hasted.key == "icy_veins", "image 4: 2.3 → 2.02 s, and 1.4 s during Icy Veins")
+	assert(interval.before == 2.3 and interval.after == 2 and interval.hasted.before == 1.4
+		and interval.hasted.after == 1.4 and interval.hasted.key == "icy_veins",
+		"image 4: 2.3 → 2 s at the descriptions' 0.1 s, and 1.4 s during Icy Veins")
+	-- The description received without Icy Veins at this rank, not the hasted one divided by 0.6.
+	AZS_BUFFS = {}
+	Emit("AZSBUFFS")
+	local coneText = "对你面前12码锥形范围内的所有敌人造成37点冰霜伤害。使目标减速60%%，持续3秒。每%s秒施放一次。"
+	do
+		local learned = {}
+		for index, row in ipairs(AZS_SPELLS) do learned[index] = row end
+		table.insert(learned, { key = "cone_of_cold", spell = 120, rank = 2 })
+		Learned(learned, true)
+	end
+	Tip("cone_of_cold", string.format(coneText, "2.9"))
+	AZS_BUFFS = { { spell = 12472, left = 12, stacks = 1 } }
+	Emit("AZSBUFFS")
+	Tip("cone_of_cold", string.format(coneText, "1.7"))
+	local cone = Find(select(2, Card("cone_of_cold", 120, 3, "c10:0:10", string.format(coneText, "1.6"))), "cooldown")
+	assert(cone.before == 2.9 and cone.after == 2.6 and cone.hasted.before == 1.7 and cone.hasted.after == 1.6,
+		"Cone of Cold: 2.9 → 2.6 s as its own descriptions read, not 2.83 → 2.55 s")
+	Tip("cone_of_cold", string.format(coneText, "1.4"))
+	cone = Find(select(2, Card("cone_of_cold", 120, 3, "c10:0:10", string.format(coneText, "1.3"))), "cooldown")
+	assert(cone.before == 2.3, "a hasted description the kept one no longer fits (a sheet change) is divided instead")
 	Tip("arcane_power", "使你造成的所有伤害提高35%，持续12秒。每10.9秒施放一次。")
 	local _, hastedPower = Card("arcane_power", 12042, 2, "u30:0:30", "使你造成的所有伤害提高35%，持续15.6秒。每10.9秒施放一次。")
 	local cover = Find(hastedPower, "coverage")
-	assert(near(cover.before, 12 / (10.9 / 0.6)) and near(cover.after, 15.6 / (10.9 / 0.6))
+	assert(near(cover.before, 12 / 18.2) and near(cover.after, 15.6 / 18.2)
 		and cover.hasted.before == 1 and cover.hasted.after == 1,
 		"Arcane Power covers 66% → 86% without Icy Veins and all of the fight with it")
-	assert(near(Find(hastedPower, "cooldown").before, 10.9 / 0.6) and Find(hastedPower, "cooldown").hasted.before == 10.9)
+	assert(Find(hastedPower, "cooldown").before == 18.2 and Find(hastedPower, "cooldown").hasted.before == 10.9,
+		"10.9 / 0.6 at 0.1 s; the 10.9 s received without Icy Veins no longer fits the hasted 10.9 s")
 	AZS_BUFFS = {}
 	Emit("AZSBUFFS")
 
@@ -1286,7 +1311,11 @@ assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without 
 	Tip("soul_fire", string.format(soulText, "1.2"))
 	local soul = Card("soul_fire", 6353, 3, "c23:0:23", string.format(soulText, "1"))
 	gain, floored = damage.CooldownGain(soul, 0, 23)
-	assert(near(gain, 20) and floored, "the offered description shows a later stop")
+	assert(near(gain, 20) and floored, "the content's 1 s minimum interval")
+	-- 0.1 s rounding alone is no later stop: 1.149 s reads 1.1 and 1.068 s also reads 1.1.
+	Tip("fireball", "对30码范围内最近的敌人造成100点火焰伤害。每1.1秒施放一次。")
+	gain, floored = damage.CooldownGain(Card("fireball", 133, 3, "c7:0:7", "对30码范围内最近的敌人造成100点火焰伤害。每1.1秒施放一次。"), 0, 7)
+	assert(near(gain, 100 * (1 / 0.93 - 1)) and not floored, "a rounded offer above the prediction is not a floor")
 	assert(damage.CooldownGain(Skill("pyroblast", 11366, 13, 2, "c13:57:63"), 57, 63) == nil,
 		"a rank the descriptions have not reached gives no forecast")
 end)()

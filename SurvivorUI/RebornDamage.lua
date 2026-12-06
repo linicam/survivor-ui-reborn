@@ -354,6 +354,10 @@ local sustained = { metamorphosis = { "for ([%d.]+) sec" }, demonic_empowerment 
 -- duration and an area line the first distance (Sessions 047-051: 9码 → 12码,
 -- 持续11.2秒 → 持续14秒), while the cast range ("30码范围内") stays.
 local durationPatterns = { "持续([%d.]+)秒", "在([%d.]+)秒内" }
+-- A spell's own floor in seconds above 20% of its base cooldown (min_cast_interval in the
+-- 0.8.11 class content; the public Data API does not carry it). Every reduction and haste
+-- respects it. Soul Fire's 1 s is above its 0.86 s; no other spell of any class has one.
+local minimumIntervals = { soul_fire = 1.0, divine_shield = 12.0 }
 local distancePatterns = { "([%d.]+)码" }
 
 local function Numbers(text, patterns)
@@ -610,27 +614,33 @@ local function Intervals(current, card)
 	local line = Boost(card, "c")
 	local ratio = line and line.before and line.after and line.before < 100 and line.after < 100
 		and (100 - line.after) / (100 - line.before) or 1
-	local floor = 0.2 * base
-	-- The offered description is the next rank in the same haste state. A later stop than
-	-- 20% of the base (Soul Fire's 1 s minimum interval) shows there first.
-	if offered.seconds > math.max(tip.seconds * ratio, floor) + 0.06 then floor = offered.seconds end
+	local floor = math.max(0.2 * base, minimumIntervals[card.key] or 0)
 	local haste = Haste(current)
 	local slower = haste and 1 - haste.share or 1
 	local unhasted
 	if not (haste and haste.active) then
 		unhasted = tip.seconds
-	elseif tip.seconds > floor + 0.05 then
-		unhasted = tip.seconds / slower
 	else
+		-- The description received at this rank without the haste is the native's own value.
+		-- Dividing the hasted one by the slowdown multiplies its 0.05 s rounding: Icy Veins'
+		-- 11 s became 18.33 s. It still has to fit the hasted description, which a sheet
+		-- change since then would break.
 		local kept = current.unhasted[card.key]
-		unhasted = kept and kept.rank == tip.rank and kept.seconds
+		if kept and kept.rank == tip.rank
+			and math.abs(math.max(kept.seconds * slower, floor) - tip.seconds) <= 0.05 * slower + 0.05 + 1e-9 then
+			unhasted = kept.seconds
+		elseif tip.seconds > floor + 0.05 then
+			unhasted = tip.seconds / slower
+		end
 	end
+	local function Tenth(seconds) return math.floor(seconds * 10 + 0.5) / 10 end
 	local function State(factor, native)
 		local result = native and { before = tip.seconds, after = offered.seconds } or {}
 		if unhasted then
 			local from, to = math.max(unhasted * factor, floor), math.max(unhasted * ratio * factor, floor)
 			result.gain, result.floored = 100 * (from / to - 1), to <= floor + 1e-9
-			if not native then result.before, result.after = from, to end
+			-- Modelled seconds at the descriptions' 0.1 s resolution.
+			if not native then result.before, result.after = Tenth(from), Tenth(to) end
 		elseif native then
 			result.gain, result.floored = 0, true
 		end
@@ -650,10 +660,12 @@ end
 -- description and the offered description, both native effective values.
 -- The current description counts while it is the native's latest text for
 -- the observed rank: the native resends a description whenever it changes.
-local function Schedule(current, card, queued)
+-- Seconds, yards and shares of maximum health do not change with the level, so a hand
+-- whose level differs from the run's reads too: 63 of Sessions 047-051's 194 spell hands.
+local function Schedule(current, card)
 	local kind = SkillRank(current, card)
 	local offered = current.offerTips and current.offerTips[card]
-	if not kind or queued or not (offered and offered.seconds) then return end
+	if not kind or not (offered and offered.seconds) then return end
 	local tip
 	if kind == "rank" then
 		tip = current.tips[card.key]
@@ -714,7 +726,7 @@ end
 
 local function Spell(current, card, queued)
 	local damage, reason = SpellDamage(current, card, queued)
-	local extras = Schedule(current, card, queued) or {}
+	local extras = Schedule(current, card) or {}
 	local line = CappedLine(current, card)
 	if line then table.insert(extras, 1, line) end
 	local primary = damage or table.remove(extras, 1)

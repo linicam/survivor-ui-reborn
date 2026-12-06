@@ -250,6 +250,18 @@ return function(locale)
 		durationGains = { blizzard = 42.86 },
 	})
 	Scene({
+		name = "haste-even", label = T("Haste above the floor", "加速未到下限"), closeups = { 1 },
+		sheet = { dmg = 120, cdr = 30 },
+		hand = { kind = "spell", bn = 0, cards = {
+			{ key = "pyroblast", name = T("Pyroblast", "炎爆术"), spell = 11366, rarity = 1, rank = 10, new = 0,
+				lines = "c10:34:41", icon = "Spell_Fire_Fireball02" },
+		} },
+		forecasts = {
+			{ unit = "cooldown", code = "c", before = 3.7, after = 3.3, hasted = During({ before = 2.2, after = 2 }) },
+		},
+		cooldownGains = { pyroblast = { 11.11, false, { key = "icy_veins", gain = 11.11, floored = false, coverage = 1 } } },
+	})
+	Scene({
 		name = "large-values", label = T("Large Endless values", "无尽模式大数值"), closeups = { 1, 2 },
 		hand = { kind = "spell", bn = 0, cards = {
 			{ key = "demonic_knowledge", name = T("Demonic Knowledge", "恶魔知识"), spell = 3, rarity = 4, rank = 31, new = 0,
