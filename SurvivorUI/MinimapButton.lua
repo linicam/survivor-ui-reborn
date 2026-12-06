@@ -330,7 +330,19 @@ local SWITCH_ART = "Interface\\AddOns\\SurvivorUI\\Art\\"
 local switches = {}
 
 -- No Spell Effects: on (effects drawn) unless "1".
+-- Reborn draws its spell effects under its own limit, the native Spell Effects slider
+-- (Graphics.lua, since 0.8.3): azsCombatFxLimit "4" is Off, "5" Auto, its default since
+-- 0.8.8. The client's noSpellEffects hides none of them. The original game has no such CVar.
+local function FxLimit()
+	local ok, value = pcall(GetCVar, "azsCombatFxLimit")
+	return ok and value or nil
+end
+
 local function EffectsOn()
+	local limit = FxLimit()
+	if limit then
+		return tonumber(limit) ~= 4
+	end
 	return GetCVar("noSpellEffects") ~= "1"
 end
 
@@ -339,8 +351,21 @@ local function SoundOn()
 	return (tonumber(GetCVar("SoundVolume")) or 1) > 0
 end
 
+-- Hidden, the limit it had is kept for the way back.
 local function FlipEffects()
-	SetCVar("noSpellEffects", EffectsOn() and "1" or "0")
+	local limit = FxLimit()
+	if not limit then
+		SetCVar("noSpellEffects", EffectsOn() and "1" or "0")
+		return
+	end
+	SurvivorUIDB = SurvivorUIDB or {}
+	if EffectsOn() then
+		SurvivorUIDB.combatFxLimit = limit
+		SetCVar("azsCombatFxLimit", "4")
+	else
+		SetCVar("azsCombatFxLimit", SurvivorUIDB.combatFxLimit or "5")
+		SurvivorUIDB.combatFxLimit = nil
+	end
 end
 
 -- Muted, the volume it had is kept for the way back.
