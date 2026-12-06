@@ -757,6 +757,14 @@ function WriteExactText($path, $contentText) {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($path, $contentText, $utf8NoBom)
 }
+function Save-VerifiedIndex($path, $entries) {
+    $temp = "$path.$PID.tmp"
+    WriteExactText $temp (@{ repository = $Repo; version = 1; sessions = $entries } | ConvertTo-Json -Depth 10 -Compress)
+    # PowerShell passes $null to a .NET string parameter as "", which Replace
+    # rejects; that kept every index after the first from being saved.
+    if (Test-Path -LiteralPath $path) { [IO.File]::Replace($temp, $path, [NullString]::Value) }
+    else { [IO.File]::Move($temp, $path) }
+}
 # Replay reads every events-*.json in the folder, so chunks left by an
 # earlier export with other boundaries must not survive next to these.
 function Write-LocalExport($exportDir, $texts) {
@@ -1335,12 +1343,8 @@ if (-not $SelfTest) {
     foreach ($entry in $eligible) {
         if ($script:VerifiedIndex.ContainsKey($entry.Id)) { $entries[$entry.Id] = $script:VerifiedIndex[$entry.Id] }
     }
-    $indexTemp = "$indexPath.$PID.tmp"
-    try {
-        WriteExactText $indexTemp (@{ repository = $Repo; version = 1; sessions = $entries } | ConvertTo-Json -Depth 10 -Compress)
-        if (Test-Path -LiteralPath $indexPath) { [IO.File]::Replace($indexTemp, $indexPath, $null) }
-        else { [IO.File]::Move($indexTemp, $indexPath) }
-    } catch { Write-Host "Verification index could not be saved. The next run will check full remote contents." }
+    try { Save-VerifiedIndex $indexPath $entries }
+    catch { Write-Host "Verification index could not be saved ($($_.Exception.Message)). The next run will check full remote contents." }
 }
 
 Write-Host ""

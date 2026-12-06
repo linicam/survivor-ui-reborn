@@ -13,7 +13,7 @@ function Assert-Test($condition, $message) {
     if (-not $condition) { throw "ASSERT FAILED: $message" }
 }
 
-$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile", "Get-SessionKey", "Complete-VerifiedSession")
+$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile", "Get-SessionKey", "Complete-VerifiedSession", "Save-VerifiedIndex")
 $wanted += "SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics"
 $wanted += "Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence", "Get-SegmentChain", "Format-ProvenanceSummary", "Write-LocalExport"
 $functions = $ast.FindAll({
@@ -369,6 +369,17 @@ try {
     Publish-Staged "unused"
     Assert-Test ($a.Status -eq "verified" -and $b.Status -eq "verified" -and $script:git.calls -eq 2) "verified sessions cost no call beyond the tree read"
     Write-Host "PASS: batched upload regression test"
+
+    New-Item -ItemType Directory -Force -Path $ScriptDir | Out-Null
+    $indexFile = Join-Path $ScriptDir "verified-uploads.json"
+    Save-VerifiedIndex $indexFile @{ "first" = $script:VerifiedIndex["batch-a"] }
+    Save-VerifiedIndex $indexFile @{ "first" = $script:VerifiedIndex["batch-a"]; "second" = $script:VerifiedIndex["batch-b"] }
+    $saved = Get-Content -LiteralPath $indexFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-Test ($saved.repository -eq $Repo -and $saved.version -eq 1) "the saved index names the repository"
+    Assert-Test (@($saved.sessions.PSObject.Properties.Name | Sort-Object) -join "," -eq "first,second") "an existing index is replaced, not left as it was"
+    Assert-Test ($saved.sessions.second.key -eq $script:VerifiedIndex["batch-b"].key -and $saved.sessions.second.runCount -eq $script:VerifiedIndex["batch-b"].runCount) "the replaced index keeps each session's key and run count"
+    Assert-Test (@(Get-ChildItem -LiteralPath $ScriptDir -Filter "verified-uploads.json.*.tmp").Count -eq 0) "no temporary index is left behind"
+    Write-Host "PASS: verification index save regression test"
 } finally {
     if (Test-Path -LiteralPath $ScriptDir) {
         $resolved = (Resolve-Path -LiteralPath $ScriptDir).ProviderPath
