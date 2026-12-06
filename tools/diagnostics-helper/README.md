@@ -17,9 +17,11 @@ The helper finds the diagnostic SavedVariables file, converts the
 latest completed or recoverable session to JSON, and uploads it to
 the private repository `linicam/survivor-ui-reborn-diagnostics`
 using your existing GitHub CLI login. It refuses to upload if the
-destination repository is public, verifies every uploaded file
-hash, avoids duplicate commits for identical sessions, and updates
-`latest.json` only after verification.
+destination repository is public, reads the repository's file list
+once, adds every new session and `latest.json` in one commit, checks
+each committed file against its hash, and makes no commit for sessions
+already uploaded unchanged. If the repository moves on during the
+upload, nothing is overwritten; run the helper again.
 
 Each `summary.md` labels its version lines. "Runtime-reported" builds
 come from the game's handshake during the session. If the build changed,

@@ -15,7 +15,7 @@ function Assert-Test($condition, $message) {
 
 $wanted = @("Find-InstallationManifest", "Read-InstallationManifest", "Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence",
     "Get-SegmentChain", "Format-ProvenanceSummary", "Process-DiagnosticSession", "ConvertTo-SortedValue", "New-EventChunks", "WriteExactText",
-    "Write-LocalExport", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
+    "Write-LocalExport", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile")
 foreach ($fn in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
     if ($wanted -contains $fn.Name) { . ([scriptblock]::Create($fn.Extent.Text)) }
 }

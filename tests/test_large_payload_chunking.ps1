@@ -13,7 +13,7 @@ function Assert-Test($condition, $message) {
     if (-not $condition) { throw "ASSERT FAILED: $message" }
 }
 
-$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory")
+$wanted = @("ConvertTo-SortedValue", "New-EventChunks", "Process-DiagnosticSession", "WriteExactText", "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile")
 $wanted += "SkipWs", "ParseString", "ParseValue", "ParseTable", "ParseDiagnostics"
 $wanted += "Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence", "Get-SegmentChain", "Format-ProvenanceSummary", "Write-LocalExport"
 $functions = $ast.FindAll({
@@ -280,6 +280,87 @@ try {
     $legacyMetadata = $script:remoteFiles["test/legacy-fixture/metadata.json"] | ConvertFrom-Json
     Assert-Test (-not $legacyMetadata.PSObject.Properties["dropped"]) "legacy sessions may omit drop counts"
     Write-Host "PASS: diagnostic metadata and manifest regression test"
+
+    # The batched path against an in-memory Git Data API: one tree read at the
+    # start, one commit for every new session, verification by blob id.
+    foreach ($fn in $functions) {
+        if (@("GetRemoteText", "PutFile", "Publish-Staged", "Initialize-RemoteTree", "Read-RemoteBlob") -contains $fn.Name) {
+            . ([scriptblock]::Create($fn.Extent.Text))
+        }
+    }
+    $script:git = @{ blobs = @{}; trees = @{ "t0" = @{} }; commits = @{ "c0" = "t0" }; ref = "c0"; calls = 0; next = 0 }
+    function Resolve-GitTree($sha) { if ($script:git.commits.ContainsKey($sha)) { return $script:git.commits[$sha] } return $sha }
+    function GhApi($method, $path, $body) {
+        $script:git.calls++
+        $git = $script:git
+        if ($method -eq "GET" -and $path -eq "repos/$Repo/branches/main") {
+            return [pscustomobject]@{ commit = [pscustomobject]@{ sha = $git.ref; commit = [pscustomobject]@{ tree = [pscustomobject]@{ sha = $git.commits[$git.ref] } } } }
+        }
+        if ($method -eq "GET" -and $path -match "/git/trees/([^?]+)\?recursive=1$") {
+            $treeSha = Resolve-GitTree $Matches[1]
+            $entries = @(foreach ($file in $git.trees[$treeSha].Keys) { [pscustomobject]@{ path = $file; type = "blob"; sha = $git.trees[$treeSha][$file] } })
+            return [pscustomobject]@{ sha = $treeSha; truncated = $false; tree = $entries }
+        }
+        if ($method -eq "GET" -and $path -match "/git/blobs/(.+)$") {
+            return [pscustomobject]@{ content = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($git.blobs[$Matches[1]])) }
+        }
+        if ($method -eq "POST" -and $path -eq "repos/$Repo/git/trees") {
+            $tree = @{}
+            foreach ($key in $git.trees[$body.base_tree].Keys) { $tree[$key] = $git.trees[$body.base_tree][$key] }
+            foreach ($entry in $body.tree) {
+                $id = GitBlobId $entry.content
+                $git.blobs[$id] = $entry.content
+                $tree[$entry.path] = $id
+            }
+            $git.next++
+            $git.trees["t$($git.next)"] = $tree
+            return [pscustomobject]@{ sha = "t$($git.next)" }
+        }
+        if ($method -eq "POST" -and $path -eq "repos/$Repo/git/commits") {
+            Assert-Test ($body.parents[0] -eq $git.ref) "the commit's parent is the branch head read at the start"
+            $git.next++
+            $git.commits["c$($git.next)"] = $body.tree
+            $git.lastMessage = $body.message
+            return [pscustomobject]@{ sha = "c$($git.next)" }
+        }
+        throw "unexpected $method $path"
+    }
+    function GhApiResult($method, $path, $body) {
+        $script:git.calls++
+        if ($method -eq "PATCH" -and $path -eq "repos/$Repo/git/refs/heads/main" -and -not $body.force) {
+            $script:git.ref = $body.sha
+            return [pscustomobject]@{ Ok = $true; Error = "" }
+        }
+        throw "unexpected $method $path"
+    }
+    $db.sessions["batch-a"] = @{ status = "completed"; events = @($events[0]) }
+    $db.sessions["batch-b"] = @{ status = "completed"; events = @($events[0], $events[1]) }
+    $script:VerifiedIndex = @{}
+    $script:Staged = [ordered]@{}
+    Initialize-RemoteTree "main"
+    Assert-Test ($script:git.calls -eq 2) "the remote tree costs two calls"
+    $script:git.calls = 0
+    $a = Process-DiagnosticSession "batch-a" $false
+    $b = Process-DiagnosticSession "batch-b" $false
+    Assert-Test ($a.Status -eq "uploaded" -and $b.Status -eq "uploaded" -and $script:git.calls -eq 0) "new sessions are staged without calls"
+    Publish-Staged "diagnostics: batch-a, batch-b"
+    Assert-Test ($script:git.calls -eq 4) "one tree, one commit, the branch move and the verifying read"
+    $committed = $script:git.trees[$script:git.commits[$script:git.ref]]
+    foreach ($id in @("batch-a", "batch-b")) {
+        $manifest = $script:git.blobs[$committed["test/$id/manifest.json"]] | ConvertFrom-Json
+        foreach ($name in $manifest.files.PSObject.Properties.Name) {
+            Assert-Test ((Sha256Hex $script:git.blobs[$committed["test/$id/$name"]]) -eq $manifest.files.$name) "$id/$name is committed as its manifest states"
+        }
+    }
+    Assert-Test ($script:Staged.Count -eq 0 -and $script:git.lastMessage -eq "diagnostics: batch-a, batch-b") "one commit names both sessions"
+    $script:git.calls = 0
+    $script:Staged = [ordered]@{}
+    Initialize-RemoteTree "main"
+    $a = Process-DiagnosticSession "batch-a" $false
+    $b = Process-DiagnosticSession "batch-b" $false
+    Publish-Staged "unused"
+    Assert-Test ($a.Status -eq "verified" -and $b.Status -eq "verified" -and $script:git.calls -eq 2) "verified sessions cost no call beyond the tree read"
+    Write-Host "PASS: batched upload regression test"
 } finally {
     if (Test-Path -LiteralPath $ScriptDir) {
         $resolved = (Resolve-Path -LiteralPath $ScriptDir).ProviderPath
