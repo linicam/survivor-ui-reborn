@@ -3347,6 +3347,7 @@ do
 		if SurvivorUI_HeroWorld then
 			px, py, facing = SurvivorUI_HeroWorld()
 		end
+		facing = SurvivorUI_GuardianHeading and SurvivorUI_GuardianHeading() or facing
 		local north = DB().guardiansNorth
 		local out = {}
 		for index = 1, table.getn(lairs) do

@@ -46,6 +46,7 @@ jobs:
           lua tests/test_reborn_luck.lua
           lua tests/test_card_layout.lua
           lua tests/test_reborn_tracker.lua
+          lua tests/test_guardian_arrows.lua
           lua tests/test_reborn_diagnostics.lua
           lua5.1 tests/test_reborn_diagnostics.lua
           lua5.1 tests/test_hud_layout.lua
