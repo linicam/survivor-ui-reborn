@@ -14,7 +14,7 @@ if ($errors -and $errors.Count -gt 0) { throw "Helper parse failed: $($errors[0]
 
 $wanted = @("Get-VersionCore", "Get-ObservedBuilds", "Get-InstallationEvidence", "Get-SegmentChain", "Format-ProvenanceSummary",
     "Process-DiagnosticSession", "ConvertTo-SortedValue", "New-EventChunks", "WriteExactText", "Write-LocalExport",
-    "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile")
+    "Sha256Hex", "GitBlobId", "Test-VerifiedDirectory", "Confirm-RemoteFile", "Get-SessionKey", "Complete-VerifiedSession")
 foreach ($fn in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
     if ($wanted -contains $fn.Name) { . ([scriptblock]::Create($fn.Extent.Text)) }
 }
