@@ -1529,6 +1529,62 @@ if stockActionButtonUpdate then
 	end
 end
 
+-- Reborn casts the hero's spells on its own schedule: an AZS_SPELLS entry's cd counts down from
+-- AZS_SPELLS_AT (the native Spells.lua) out of its cdmax. The client's action cooldown is the stock
+-- spell's: Cone of Cold swept its classic 10 s while Reborn recast it every 1.7 s. On Reborn,
+-- button N holds AZS_SPELLS[N] (SurvivorUI_SpellSlot), so its sweep and number follow that entry;
+-- nil leaves a button to the client.
+function SurvivorUI_RebornActionCooldown(button, now)
+	if not (button and SurvivorUI_RebornActive and SurvivorUI_RebornActive() and type(AZS_SPELLS) == "table") then
+		return
+	end
+	local id = string.match(button:GetName() or "", "^ActionButton(%d+)$")
+	local entry = id and AZS_SPELLS[tonumber(id)]
+	if type(entry) ~= "table" then
+		return
+	end
+	local cd, cdmax = tonumber(entry.cd or entry[4]) or 0, tonumber(entry.cdmax or entry[5]) or 0
+	local left = cd - (now - (tonumber(AZS_SPELLS_AT) or tonumber(AZS_SPELLS_UPDATED) or now))
+	if left > 0 and cdmax > 0 then
+		return now - (cdmax - math.min(left, cdmax)), cdmax, 1
+	end
+	return 0, 0, 0
+end
+
+do
+	local stockUpdateCooldown = ActionButton_UpdateCooldown
+	if stockUpdateCooldown and CooldownFrame_SetTimer then
+		local function RebornCooldown(button)
+			local start, duration, enable = SurvivorUI_RebornActionCooldown(button, GetTime())
+			local sweep = start and getglobal(button:GetName().."Cooldown")
+			if sweep then
+				CooldownFrame_SetTimer(sweep, start, duration, enable)
+			end
+			return sweep
+		end
+		ActionButton_UpdateCooldown = function(self)
+			if not RebornCooldown(self or this) then
+				stockUpdateCooldown(self)
+			end
+		end
+		-- The client repaints a button only on its own cooldown events; each new spell line does too.
+		local spellsSeen
+		CreateFrame("Frame"):SetScript("OnUpdate", function()
+			local at = AZS_SPELLS_AT or AZS_SPELLS_UPDATED
+			if at == spellsSeen then
+				return
+			end
+			spellsSeen = at
+			for id = 1, 12 do
+				local button = getglobal("ActionButton"..id)
+				if button then
+					RebornCooldown(button)
+				end
+			end
+		end)
+	end
+end
+
 local function PlaceButton(prefix, id, position)
 	local button = getglobal(prefix..id)
 	if not button then

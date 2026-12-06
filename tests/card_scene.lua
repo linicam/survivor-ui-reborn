@@ -6,7 +6,8 @@
 -- glyph metrics (shipped Noto fonts), SurvivorUI_RebornCardCapLines (passes
 -- text through), the forecast provider's Preview (scene values) and the
 -- native character sheet and caps (scene values; Reborn 0.8.4 caps by default), a
--- scene's stated cooldown and duration gains (SurvivorUI_RebornDamage) and spell names.
+-- scene's stated cooldown and duration gains (SurvivorUI_RebornDamage), spell key names
+-- and the native ability snapshot's names (SurvivorUI_RebornProgression).
 table.getn = table.getn or function(t) return #t end
 unpack = unpack or table.unpack
 math.mod = math.mod or math.fmod
@@ -71,7 +72,12 @@ return function(options)
 		return cooldownGain(card, ...)
 	end
 	SurvivorUI_RebornDamage.DurationGain = function(card) return lasting and lasting[card.key] end
-	SurvivorUI_SpellKeyName = function(key) return ({ icy_veins = locale == "zhCN" and "冰冷血脉" or "Icy Veins" })[key] or key end
+	-- BuildList.lua names keys in English and Locale.lua has no native name for Icy Veins;
+	-- the native ability snapshot (RebornProgression.lua) carries the client's.
+	SurvivorUI_SpellKeyName = function(key) return ({ icy_veins = "Icy Veins" })[key] or key end
+	SurvivorUI_RebornProgression = { Skill = function(key)
+		return key == "icy_veins" and { name = locale == "zhCN" and "冰冷血脉" or "Icy Veins" } or nil
+	end }
 	dofile("SurvivorUI/CardsNotice.lua")
 
 	local scenes, byName = dofile("tests/card_scenes.lua")(locale)

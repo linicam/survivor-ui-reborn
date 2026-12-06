@@ -645,6 +645,35 @@ do
 	print("The Spell effects switch drives Reborn's own limit")
 end
 
+-- The action buttons' cooldowns on Reborn follow its spell line, not the client's stock spell: the
+-- user's capture showed Cone of Cold sweeping its classic 10 s (4.9 s left) at a 1.7 s recast.
+do
+	local file = assert(io.open("SurvivorUI/SurvivorUI.lua", "rb"))
+	local source = file:read("*a")
+	file:close()
+	local chunk = assert(source:match("(function SurvivorUI_RebornActionCooldown.-\nend)\n"))
+	assert((loadstring or load)(chunk))()
+	local active, savedSpells, savedAt = SurvivorUI_RebornActive, AZS_SPELLS, AZS_SPELLS_AT
+	local function Button(name) return { GetName = function() return name end } end
+	SurvivorUI_RebornActive = function() return true end
+	AZS_SPELLS = { { key = "frostbolt", cd = 0, cdmax = 0.9 }, { key = "cone_of_cold", cd = 1.2, cdmax = 1.7 } }
+	AZS_SPELLS_AT = 100
+	local start, duration, enable = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 100.5)
+	assert(math.abs(start - 99.5) < 1e-9 and duration == 1.7 and enable == 1,
+		"Cone of Cold: 0.7 s left of its 1.7 s, counted from the line")
+	start, duration, enable = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 101.3)
+	assert(start == 0 and duration == 0 and enable == 0, "past its cd the sweep clears")
+	start = SurvivorUI_RebornActionCooldown(Button("ActionButton1"), 100.5)
+	assert(start == 0, "a ready spell clears a client sweep (no global cooldown flicker)")
+	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton3"), 100.5) == nil
+		and SurvivorUI_RebornActionCooldown(Button("BonusActionButton2"), 100.5) == nil,
+		"a button without a Reborn spell keeps the client's cooldown")
+	SurvivorUI_RebornActive = function() return false end
+	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 100.5) == nil, "the original game keeps the client's")
+	SurvivorUI_RebornActive, AZS_SPELLS, AZS_SPELLS_AT = active, savedSpells, savedAt
+	print("Reborn spell cooldowns drive the action buttons")
+end
+
 -- Reborn 0.8.11 renames five spells and respells Soul Fire; the build list names them as the game
 -- does, and the meter and run panel find each one's key from that name.
 do

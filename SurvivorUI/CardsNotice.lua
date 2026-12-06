@@ -123,8 +123,17 @@ local function StatLine(line)
 		tonumber(string.match(amount, "[%d.]+"))
 end
 
--- The game's own name of a spell of the hero's (BuildList.lua's key names, Locale.lua's native names).
+-- The game's own name of a spell of the hero's: the native ability snapshot's, then the
+-- client's, then BuildList.lua's key names through Locale.lua, which lack later spells
+-- such as Icy Veins.
 local function SpellLabel(key)
+	local progression = SurvivorUI_RebornProgression
+	local skill = progression and progression.Skill and progression.Skill(key)
+	if skill and skill.name then return skill.name end
+	for _, row in ipairs(type(AZS_SPELLS) == "table" and AZS_SPELLS or {}) do
+		local name = type(row) == "table" and row.key == key and row.spell and GetSpellInfo and GetSpellInfo(row.spell)
+		if name then return SurvivorUI_Native and SurvivorUI_Native(name) or name end
+	end
 	local english = SurvivorUI_SpellKeyName and SurvivorUI_SpellKeyName(key)
 	return english and (SurvivorUI_Native and SurvivorUI_Native(english) or english) or key
 end
@@ -659,6 +668,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		if gain then hastedFactor = hastedFactor * (1 + gain / 100) end
 	end
 	if unknown then gainFactor = nil end
+	-- Above the floor in both states the haste divides both intervals alike, so the gains match.
+	if during and gainFactor and math.abs(hastedFactor - gainFactor) < 0.00005 then during = nil end
 	-- A cooldown, duration, area or absorb line's final value is the skill's effective
 	-- seconds, yards or share of maximum health from the native descriptions, not its
 	-- percent total; with none known it shows none.
