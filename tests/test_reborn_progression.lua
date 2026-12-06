@@ -1113,7 +1113,8 @@ assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without 
 
 -- Every class's spell from its zhCN description (Sessions 047-051, mage, Reborn 0.8.13):
 -- self buffs, shields, ground spells, distances, durations and the haste of Icy Veins.
-do
+-- A function of its own: its locals would exceed the main chunk's limit of 200.
+;(function()
 	local function near(a, b, tolerance) return a and math.abs(a - b) < (tolerance or 1e-9) end
 	Start("azs:r00000016", 0, 30)
 	AZS_CAPS = { cdr = 80, crit = 100, haste = 60 }
@@ -1248,7 +1249,7 @@ do
 	assert(near(gain, 20) and floored, "the offered description shows a later stop")
 	assert(damage.CooldownGain(Skill("pyroblast", 11366, 13, 2, "c13:57:63"), 57, 63) == nil,
 		"a rank the descriptions have not reached gives no forecast")
-end
+end)()
 
 do
 	local function near(a, b) return a and math.abs(a - b) < 1e-9 end
