@@ -711,11 +711,41 @@ function GitBlobId($text) {
         return [System.BitConverter]::ToString($hash.Hash).Replace("-", "").ToLowerInvariant()
     } finally { $hash.Dispose() }
 }
-function Test-VerifiedDirectory($base, $expected) {
-    $rows = @(GhApi "GET" "repos/$Repo/contents/$base")
+# One recursive tree read at the start replaces a directory listing per verified
+# session and a 404 per missing file: 207 calls for eight new sessions before.
+$script:RemoteHead = $null
+$script:RemoteBlobs = $null
+$script:Staged = [ordered]@{}
+function Initialize-RemoteTree($branch) {
+    $head = GhApi "GET" "repos/$Repo/branches/$branch"
+    $commit = $head.commit.sha
+    $treeSha = $head.commit.commit.tree.sha
+    if (-not ($commit -and $treeSha)) { return }
+    $tree = GhApi "GET" "repos/$Repo/git/trees/$($treeSha)?recursive=1"
+    # A truncated listing (over 100,000 entries) cannot prove a file absent:
+    # keep the per-file Contents API path then.
+    if (-not $tree -or $tree.truncated) { return }
     $blobs = @{}
-    foreach ($row in $rows) {
-        if ($row.type -eq "file") { $blobs[$row.name] = $row.sha }
+    foreach ($entry in @($tree.tree)) {
+        if ($entry.type -eq "blob") { $blobs[[string]$entry.path] = [string]$entry.sha }
+    }
+    $script:RemoteHead = [pscustomobject]@{ Branch = $branch; Commit = [string]$commit; Tree = [string]$treeSha }
+    $script:RemoteBlobs = $blobs
+}
+function Test-VerifiedDirectory($base, $expected) {
+    $blobs = @{}
+    if ($script:RemoteBlobs) {
+        $prefix = "$base/"
+        foreach ($path in $script:RemoteBlobs.Keys) {
+            if (-not $path.StartsWith($prefix)) { continue }
+            $name = $path.Substring($prefix.Length)
+            if ($name -notmatch '/') { $blobs[$name] = $script:RemoteBlobs[$path] }
+        }
+    } else {
+        $rows = @(GhApi "GET" "repos/$Repo/contents/$base")
+        foreach ($row in $rows) {
+            if ($row.type -eq "file") { $blobs[$row.name] = $row.sha }
+        }
     }
     if ($null -eq $expected.manifest -or $expected.manifest -ne $blobs["manifest.json"]) { return $false }
     foreach ($file in $expected.files.PSObject.Properties) {
@@ -736,7 +766,19 @@ function Write-LocalExport($exportDir, $texts) {
     }
     foreach ($name in $texts.Keys) { WriteExactText (Join-Path $exportDir $name) $texts[$name] }
 }
+function Read-RemoteBlob($sha) {
+    $blob = GhApi "GET" "repos/$Repo/git/blobs/$sha"
+    if ($blob -and $blob.content) {
+        return [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($blob.content -replace '\s', '')))
+    }
+    return $null
+}
 function GetRemoteText($path) {
+    if ($script:Staged.Contains($path)) { return $script:Staged[$path] }
+    if ($script:RemoteBlobs) {
+        if (-not $script:RemoteBlobs.ContainsKey($path)) { return $null }
+        return Read-RemoteBlob $script:RemoteBlobs[$path]
+    }
     $res = GhApi "GET" "repos/$Repo/contents/$path"
     if ($null -eq $res) { return $null }
     if ($res.content) {
@@ -744,15 +786,15 @@ function GetRemoteText($path) {
     }
     # The Contents API returns empty content for files over 1 MB;
     # fetch the same file through the Git Blob API instead.
-    if ($res.sha) {
-        $blob = GhApi "GET" "repos/$Repo/git/blobs/$($res.sha)"
-        if ($blob -and $blob.content) {
-            return [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($blob.content -replace '\s', '')))
-        }
-    }
+    if ($res.sha) { return Read-RemoteBlob $res.sha }
     return $null
 }
 function PutFile($path, $contentText, $message) {
+    if ($script:RemoteBlobs) {
+        # Staged for the one commit Publish-Staged makes; identical content creates none.
+        if ($script:RemoteBlobs[$path] -ne (GitBlobId $contentText)) { $script:Staged[$path] = $contentText }
+        return
+    }
     $existingText = GetRemoteText $path
     if ($null -ne $existingText -and (Sha256Hex $existingText) -eq (Sha256Hex $contentText)) {
         return # identical: no unnecessary commit
@@ -763,6 +805,51 @@ function PutFile($path, $contentText, $message) {
     if ($existing -and $existing.sha) { $body.sha = $existing.sha }
     $res = GhApi "PUT" "repos/$Repo/contents/$path" $body
     if ($null -eq $res) { throw "Upload failed for $path. Check your connection and run the script again." }
+}
+# A written file reads back at once on the Contents API path; staged files are
+# checked by Publish-Staged against the committed tree.
+function Confirm-RemoteFile($path, $contentText) {
+    if ($script:RemoteBlobs) { return }
+    $remoteText = GetRemoteText $path
+    if ($null -eq $remoteText -or (Sha256Hex $remoteText) -ne (Sha256Hex $contentText)) {
+        throw "Verification failed for $path. Run the script again to retry."
+    }
+}
+# Every staged file in one commit: a tree per 8 MB of content (each on the one
+# before), the commit, and a fast-forward of the branch, which fails rather than
+# overwrite a commit pushed since the start. The committed tree's blob ids must
+# then equal those of the local texts.
+function Publish-Staged($message) {
+    if ($script:Staged.Count -eq 0) { return }
+    $tree = $script:RemoteHead.Tree
+    $entries = @()
+    $size = 0
+    $paths = @($script:Staged.Keys)
+    for ($i = 0; $i -lt $paths.Count; $i++) {
+        $text = $script:Staged[$paths[$i]]
+        $entries += ,@{ path = $paths[$i]; mode = "100644"; type = "blob"; content = $text }
+        $size += $text.Length
+        if ($size -ge 8388608 -or $i -eq $paths.Count - 1) {
+            $created = GhApi "POST" "repos/$Repo/git/trees" @{ base_tree = $tree; tree = $entries }
+            if (-not ($created -and $created.sha)) { throw "Creating the upload tree failed. Run the script again." }
+            $tree = $created.sha
+            $entries = @()
+            $size = 0
+        }
+    }
+    $commit = GhApi "POST" "repos/$Repo/git/commits" @{ message = $message; tree = $tree; parents = @($script:RemoteHead.Commit) }
+    if (-not ($commit -and $commit.sha)) { throw "Creating the upload commit failed. Run the script again." }
+    $moved = GhApiResult "PATCH" "repos/$Repo/git/refs/heads/$($script:RemoteHead.Branch)" @{ sha = $commit.sha; force = $false }
+    if (-not $moved.Ok) { throw "The repository changed during the upload. Run the script again. $($moved.Error)" }
+    $committed = GhApi "GET" "repos/$Repo/git/trees/$($tree)?recursive=1"
+    $blobs = @{}
+    foreach ($entry in @($committed.tree)) { if ($entry.type -eq "blob") { $blobs[[string]$entry.path] = [string]$entry.sha } }
+    foreach ($path in $paths) {
+        if ($blobs[$path] -ne (GitBlobId $script:Staged[$path])) { throw "Verification failed for $path. Run the script again to retry." }
+    }
+    $script:RemoteHead = [pscustomobject]@{ Branch = $script:RemoteHead.Branch; Commit = [string]$commit.sha; Tree = [string]$tree }
+    foreach ($path in $paths) { $script:RemoteBlobs[$path] = $blobs[$path] }
+    $script:Staged.Clear()
 }
 
 # Sorting a 3,000-event session value by value in script took about five
@@ -834,6 +921,7 @@ try {
 }
 if ($null -eq $repoInfo) { Fail "Repository $Repo was not found or is not accessible." }
 if (-not $repoInfo.private) { Fail "Repository $Repo is public. Refusing to upload diagnostics to a public repository." }
+try { Initialize-RemoteTree $repoInfo.default_branch } catch { $script:RemoteBlobs = $null }
 
 $svPath = $null
 if ($SelfTest) {
@@ -1138,22 +1226,15 @@ function Process-DiagnosticSession($sessionId, $recoveredActive) {
     foreach ($name in $files.Keys) {
         if ($name -ne "manifest.json") { PutFile "$base/$name" $files[$name] "diagnostics: $sessionId $name" }
     }
-    foreach ($name in $manifest.files.Keys) {
-        $remoteText = GetRemoteText "$base/$name"
-        if ($null -eq $remoteText -or (Sha256Hex $remoteText) -ne $manifest.files[$name]) {
-            throw "Verification failed for $base/$name. Run the script again to retry."
-        }
-    }
-    # Manifest last: publish it only after every data file verified.
+    foreach ($name in $manifest.files.Keys) { Confirm-RemoteFile "$base/$name" $files[$name] }
+    # Manifest last: on the Contents API path, publish it only after every data
+    # file verified. A staged upload lands in one commit.
     PutFile "$base/manifest.json" $files["manifest.json"] "diagnostics: $sessionId manifest"
-    $remoteManifestCheck = GetRemoteText "$base/manifest.json"
-    if ($null -eq $remoteManifestCheck -or (Sha256Hex $remoteManifestCheck) -ne (Sha256Hex $files["manifest.json"])) {
-        throw "Verification failed for $base/manifest.json. Run the script again to retry."
-    }
+    Confirm-RemoteFile "$base/manifest.json" $files["manifest.json"]
     $verifiedBlobs = @{}
     foreach ($name in $manifest.files.Keys) { $verifiedBlobs[$name] = GitBlobId $files[$name] }
     $script:VerifiedIndex[$sessionId] = [pscustomobject]@{
-        fingerprint = $fingerprint; manifest = (GitBlobId $remoteManifestCheck); files = [pscustomobject]$verifiedBlobs
+        fingerprint = $fingerprint; manifest = (GitBlobId $files["manifest.json"]); files = [pscustomobject]$verifiedBlobs
     }
     return $result
 }
@@ -1195,6 +1276,35 @@ foreach ($entry in $eligible) {
     }
 }
 
+if (-not $SelfTest -and $verified.Count -gt 0) {
+    $newest = $verified | Sort-Object StartedAt | Select-Object -Last 1
+    $updateLatest = $true
+    if ($existingLatest -and $existingLatest.startedAt -and $newest.StartedAt -and [double]$existingLatest.startedAt -gt [double]$newest.StartedAt) {
+        $updateLatest = $false
+    }
+    if ($updateLatest) {
+        $latest = [ordered]@{ sessionId = $newest.SessionId; path = $newest.Path; addonCommit = $newest.AddonCommit; eventCount = $newest.EventCount; runCount = $newest.RunCount; startedAt = $newest.StartedAt }
+        PutFile "latest.json" ($latest | ConvertTo-Json -Depth 10 -Compress) "diagnostics: latest $($newest.SessionId)"
+    }
+}
+
+if ($script:Staged.Count -gt 0) {
+    $sent = @($verified | Where-Object { $path = "$($_.Path)/"; @($script:Staged.Keys | Where-Object { $_.StartsWith($path) }).Count -gt 0 })
+    $names = @($sent | ForEach-Object { $_.SessionId })
+    $message = if ($names.Count -gt 0) { "diagnostics: $($names -join ', ')" } else { "diagnostics: latest" }
+    try {
+        Publish-Staged $message
+    } catch {
+        Write-Host "failed: upload commit: $($_.Exception.Message)" -ForegroundColor Red
+        foreach ($r in $sent) {
+            $script:VerifiedIndex.Remove($r.SessionId)
+            $failed += ,$r.SessionId
+        }
+        $uploaded = @($uploaded | Where-Object { $names -notcontains $_.SessionId })
+        $recovered = @($recovered | Where-Object { $names -notcontains $_.SessionId })
+    }
+}
+
 if (-not $SelfTest) {
     $entries = @{}
     foreach ($entry in $eligible) {
@@ -1206,18 +1316,6 @@ if (-not $SelfTest) {
         if (Test-Path -LiteralPath $indexPath) { [IO.File]::Replace($indexTemp, $indexPath, $null) }
         else { [IO.File]::Move($indexTemp, $indexPath) }
     } catch { Write-Host "Verification index could not be saved. The next run will check full remote contents." }
-}
-
-if (-not $SelfTest -and $verified.Count -gt 0) {
-    $newest = $verified | Sort-Object StartedAt | Select-Object -Last 1
-    $updateLatest = $true
-    if ($existingLatest -and $existingLatest.startedAt -and $newest.StartedAt -and [double]$existingLatest.startedAt -gt [double]$newest.StartedAt) {
-        $updateLatest = $false
-    }
-    if ($updateLatest) {
-        $latest = [ordered]@{ sessionId = $newest.SessionId; path = $newest.Path; addonCommit = $newest.AddonCommit; eventCount = $newest.EventCount; runCount = $newest.RunCount; startedAt = $newest.StartedAt }
-        PutFile "latest.json" ($latest | ConvertTo-Json -Depth 10 -Compress) "diagnostics: latest $($newest.SessionId)"
-    }
 }
 
 Write-Host ""
