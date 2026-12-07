@@ -179,8 +179,8 @@ local function ModifierRows(hand, card, label, detail)
 						local floored
 						gain, floored, during = SurvivorUI_RebornDamage.CooldownGain(card, boost.before, boost.after, model.Number(sheet.cdr))
 						local cap = SurvivorUI_RebornDamage.CooldownCap and SurvivorUI_RebornDamage.CooldownCap(card, boost.before, model.Number(sheet.cdr))
-						-- Below 0.05 it would read 0%; the floor note says it then.
-						if cap and cap - boost.after >= 0.05 then capLeft = cap - boost.after end
+						-- Already at the floor it would read 0% → 0%; the floor note says it then.
+						if cap and cap - boost.before >= 0.05 then capLeft = { cap - boost.before, math.max(cap - boost.after, 0) } end
 						if floored then
 							capNote = SurvivorUI_T("Cooldown floor: 20% of the base")
 						elseif during and during.floored then
@@ -702,7 +702,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 	for index, spec in ipairs(rows or {}) do
 		if spec.capLeft then
 			notes[index] = notes[index] or {}
-			table.insert(notes[index], 1, Line(SurvivorUI_T("Left to the cooldown cap"), Number(spec.capLeft, false, 1).."%"))
+			table.insert(notes[index], 1, Line(SurvivorUI_T("Left to the cooldown cap"),
+				Transition(spec.capLeft[1], spec.capLeft[2], "%", false, 1)))
 		end
 		if spec.capNote then
 			notes[index] = notes[index] or {}

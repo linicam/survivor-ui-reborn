@@ -212,9 +212,9 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			locale .. ": a self buff's cooldown buys coverage, not a damage gain")
 		local capLabel = zh and "距冷却上限还差" or "Left to the cooldown cap"
 		-- 40% hero reduction: the floor comes at 1 - 0.2 / 0.6 = 66.7% skill total.
-		Check(Find(open, capLabel) and Find(open, "19.7%"), locale .. ": 47% after the pick leaves 19.7% to 66.7%")
-		Check(not Find(floored, capLabel), locale .. ": a pick that reaches the floor leaves nothing, the floor note says so")
-		Check(Find(buff, "44.7%"), locale .. ": a self buff's line too, 22% to 66.7%")
+		Check(Find(open, capLabel) and Find(open, "35.7% → 19.7%"), locale .. ": 31% → 47% leaves 35.7% → 19.7% to 66.7%")
+		Check(Find(floored, "6.7% → 0%"), locale .. ": a pick that reaches the floor leaves none")
+		Check(Find(buff, "56.7% → 44.7%"), locale .. ": a self buff's line too, 10% → 22% to 66.7%")
 
 		scene.Show("spell-effects")
 		local hasted = scene.frames.Dump(scene.native.buttons[1])

@@ -1005,17 +1005,23 @@ function Damage.CooldownGain(card, before, after, heroReduction)
 	return 100 * (from / to - 1), to <= 0.2
 end
 
--- The skill total at which a rank's cooldown line reaches the floor. The rank-aligned unhasted
--- interval carries every talent and the sheet; without it, the base and the hero's reduction
--- alone (rank lines multiply the remaining cooldown) put it at 1 - 0.2 / (1 - reduction).
+-- The skill total at which a rank's cooldown line reaches the floor. Rank lines multiply the
+-- remaining cooldown, so the hero's reduction puts it at 1 - 0.2 / (1 - reduction). The sheet
+-- leads: the descriptions round intervals to 0.1 s, which moves this by points. Without a
+-- sheet, the rank-aligned unhasted interval stands in; unlike the sheet, it also carries
+-- talents that shorten a single spell.
 function Damage.CooldownCap(card, before, heroReduction)
 	if Model.SkillCap(card.key, "c") or not before or before >= 100 then return end
 	local floor = CooldownFloor(card.key)
-	local unhasted = floor and scope and select(3, Intervals(scope, card))
-	local remaining = unhasted and (1 - before / 100) * floor / unhasted
-		or (floor and floor / SurvivorUI_RebornSpellCooldowns[card.key] or 0.2)
-		/ (1 - math.min(math.max(heroReduction or 0, 0), 80) / 100)
-	return math.max(100 * (1 - remaining), 0)
+	local remaining
+	if heroReduction then
+		remaining = (floor and floor / SurvivorUI_RebornSpellCooldowns[card.key] or 0.2)
+			/ (1 - math.min(math.max(heroReduction, 0), 80) / 100)
+	elseif floor and scope then
+		local unhasted = select(3, Intervals(scope, card))
+		remaining = unhasted and (1 - before / 100) * floor / unhasted
+	end
+	return remaining and math.max(100 * (1 - remaining), 0)
 end
 
 function Damage.Preview(hand, card)
