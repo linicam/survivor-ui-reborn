@@ -651,34 +651,45 @@ do
 	local file = assert(io.open("SurvivorUI/SurvivorUI.lua", "rb"))
 	local source = file:read("*a")
 	file:close()
-	local chunk = assert(source:match("(function SurvivorUI_RebornActionCooldown.-\nend)\n"))
+	local chunk = assert(source:match("\n(do\n\t%-%- By spell key.-\nend)\n"))
 	assert((loadstring or load)(chunk))()
 	local active, savedSpells, savedAt, savedRun = SurvivorUI_RebornActive, AZS_SPELLS, AZS_SPELLS_AT, AZS_RUN
 	AZS_RUN = { ph = "choosing" }
 	local function Button(name) return { GetName = function() return name end } end
+	local function Near(a, b) return a and math.abs(a - b) < 1e-6 end
 	SurvivorUI_RebornActive = function() return true end
 	AZS_SPELLS = { { key = "frostbolt", cd = 0, cdmax = 0.9 }, { key = "cone_of_cold", cd = 1.2, cdmax = 1.7 } }
 	AZS_SPELLS_AT = 100
 	local start, duration, enable = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 100.5)
-	assert(math.abs(start - 99.5) < 1e-9 and duration == 1.7 and enable == 1,
+	assert(Near(start, 99.5) and duration == 1.7 and enable == 1,
 		"Cone of Cold: 0.7 s left of its 1.7 s, counted from the line")
 	start, duration, enable = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 101.3)
 	assert(start == 0 and duration == 0 and enable == 0, "out of play, past its cd the sweep clears")
 	start = SurvivorUI_RebornActionCooldown(Button("ActionButton1"), 100.5)
 	assert(start == 0, "a ready spell clears a client sweep (no global cooldown flicker)")
 	-- The user's Immolate at 1.4 s read 0.6 or 1.2: the line comes about once a second, and the
-	-- spell recast between lines while the button sat ready.
+	-- spell recast between lines while the button sat ready. Sessions 076-078 recast it every 1.5 s.
 	AZS_RUN = { ph = "playing" }
 	AZS_SPELLS[2] = { key = "immolate", cd = 0.6, cdmax = 1.4 }
-	start, duration, enable = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 101)
-	assert(math.abs(start - 100.6) < 1e-9 and duration == 1.4 and enable == 1,
-		"in play the next cycle starts where the line's cd ran out: 1.0 s left at the next line")
-	start, duration = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 102)
-	assert(math.abs(start - 102) < 1e-9 and duration == 1.4, "and the next whole cycle after it")
-	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 102.6) == 0, "a line over 2 s old runs out")
+	local change
+	start, duration, enable, change = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 101)
+	assert(Near(start, 100.6) and duration == 1.4 and enable == 1 and Near(change, 102),
+		"before a period is measured, the next cycle follows cdmax: 1.0 s left at 101")
+	AZS_SPELLS[2], AZS_SPELLS_AT = { key = "immolate", cd = 1.1, cdmax = 1.4 }, 101
+	start = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 101)
+	assert(Near(start, 100.7), "the line's own cast, 1.5 s after the last")
+	start, duration, enable, change = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 102.15)
+	assert(start == 0 and enable == 0 and Near(change, 102.2), "the step between cooldown and recast reads ready")
+	start, duration = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 102.5)
+	assert(Near(start, 102.2) and duration == 1.4, "the next cycle starts a measured 1.5 s after the line's cast")
+	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 103.1) == 0, "a line over 2 s old runs out")
 	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton1"), 101) == 0, "a ready line stays ready")
 	AZS_RUN.ph = "choosing"
-	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 101) == 0, "a card choice pauses the schedule")
+	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 102.5) == 0, "a card choice pauses the schedule")
+	AZS_RUN.ph = "playing"
+	AZS_SPELLS[2], AZS_SPELLS_AT = { key = "immolate", cd = 0.8, cdmax = 1.2 }, 102
+	start, duration = SurvivorUI_RebornActionCooldown(Button("ActionButton2"), 103.3)
+	assert(Near(start, 102.8) and duration == 1.2, "a new cdmax measures its period afresh")
 	assert(SurvivorUI_RebornActionCooldown(Button("ActionButton3"), 100.5) == nil
 		and SurvivorUI_RebornActionCooldown(Button("BonusActionButton2"), 100.5) == nil,
 		"a button without a Reborn spell keeps the client's cooldown")

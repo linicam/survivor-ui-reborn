@@ -1533,45 +1533,73 @@ end
 -- AZS_SPELLS_AT (the native Spells.lua) out of its cdmax. The client's action cooldown is the stock
 -- spell's: Cone of Cold swept its classic 10 s while Reborn recast it every 1.7 s. On Reborn,
 -- button N holds AZS_SPELLS[N] (SurvivorUI_SpellSlot), so its sweep and number follow that entry;
--- nil leaves a button to the client.
-function SurvivorUI_RebornActionCooldown(button, now)
-	if not (button and SurvivorUI_RebornActive and SurvivorUI_RebornActive() and type(AZS_SPELLS) == "table") then
-		return
+-- nil leaves a button to the client. The fourth value is when the button next needs painting.
+do
+	-- By spell key: the cdmax, line time and cast of the last line, and the recast period measured
+	-- between two lines' casts.
+	local spellCycles = {}
+	function SurvivorUI_RebornActionCooldown(button, now)
+		if not (button and SurvivorUI_RebornActive and SurvivorUI_RebornActive() and type(AZS_SPELLS) == "table") then
+			return
+		end
+		local id = string.match(button:GetName() or "", "^ActionButton(%d+)$")
+		local entry = id and AZS_SPELLS[tonumber(id)]
+		if type(entry) ~= "table" then
+			return
+		end
+		local cd, cdmax = tonumber(entry.cd or entry[4]) or 0, tonumber(entry.cdmax or entry[5]) or 0
+		if cd <= 0 or cdmax <= 0 then
+			return 0, 0, 0
+		end
+		local at = tonumber(AZS_SPELLS_AT) or tonumber(AZS_SPELLS_UPDATED) or now
+		local cast = at + cd - cdmax
+		local key = entry.key or entry[1] or id
+		local cycle = spellCycles[key]
+		if not cycle or cycle.cdmax ~= cdmax then
+			cycle = { cdmax = cdmax }
+			spellCycles[key] = cycle
+		end
+		-- Recasts land on 0.1 s steps: 1246 of 2345 consecutive casts in Sessions 001-078 came
+		-- cdmax apart and 838 a step later (Immolate at 1.4 s every 1.5 s, Sessions 076-078), as
+		-- the unrounded cooldown falls. Two lines' casts measure which.
+		if cycle.at ~= at then
+			local interval = cycle.cast and cast - cycle.cast
+			if interval and interval > cdmax - 0.05 and interval < cdmax + 0.25 then
+				cycle.period = math.floor(interval * 10 + 0.5) / 10
+			end
+			cycle.at, cycle.cast = at, cast
+		end
+		local since = math.max(now - cast, 0)
+		if since >= cdmax then
+			-- The line comes about once a second (Session 018: searing_pain at 0.9 s read 0.7, 0.6,
+			-- 0.5 on consecutive lines), and a spell off cooldown in fight recasts on the next step.
+			-- Counting only to the line's cd left a faster spell ready until the next line restarted
+			-- the number mid-cycle (an Immolate at 1.4 s read 0.6 or 1.2). In play, a line under 2 s
+			-- old runs on whole periods; a paused or stalled line still runs out.
+			local period = cycle.period or cdmax
+			if not (now - at <= 2 and type(AZS_RUN) == "table" and AZS_RUN.ph == "playing") then
+				return 0, 0, 0
+			end
+			since = since - math.floor(since / period) * period
+			if since >= cdmax then
+				return 0, 0, 0, now - since + period
+			end
+		end
+		return now - since, cdmax, 1, now - since + cdmax
 	end
-	local id = string.match(button:GetName() or "", "^ActionButton(%d+)$")
-	local entry = id and AZS_SPELLS[tonumber(id)]
-	if type(entry) ~= "table" then
-		return
-	end
-	local cd, cdmax = tonumber(entry.cd or entry[4]) or 0, tonumber(entry.cdmax or entry[5]) or 0
-	local age = now - (tonumber(AZS_SPELLS_AT) or tonumber(AZS_SPELLS_UPDATED) or now)
-	local left = cd - age
-	-- The line comes about once a second (Session 018: searing_pain at 0.9 s read 0.7, 0.6, 0.5 on
-	-- consecutive lines), and a spell that comes off cooldown in fight recasts at once. Counting
-	-- only to the line's cd left a faster spell ready until the next line, which then restarted
-	-- the number mid-cycle (an Immolate at 1.4 s read 0.6 or 1.2). In play, a line under 2 s old
-	-- runs on whole cycles; a ready spell's line has cd 0 and stays ready, and a paused or
-	-- stalled line still runs out.
-	if left <= 0 and cd > 0 and cdmax > 0 and age <= 2 and type(AZS_RUN) == "table" and AZS_RUN.ph == "playing" then
-		left = cdmax - (-left) % cdmax
-	end
-	if left > 0 and cdmax > 0 then
-		return now - (cdmax - math.min(left, cdmax)), cdmax, 1
-	end
-	return 0, 0, 0
 end
 
 do
 	local stockUpdateCooldown = ActionButton_UpdateCooldown
 	if stockUpdateCooldown and CooldownFrame_SetTimer then
-		-- The earliest end of a painted sweep, when the next cycle needs painting.
+		-- The earliest time a painted button changes: its sweep ends or its next cast begins.
 		local repaintAt
 		local function RebornCooldown(button)
-			local start, duration, enable = SurvivorUI_RebornActionCooldown(button, GetTime())
+			local start, duration, enable, change = SurvivorUI_RebornActionCooldown(button, GetTime())
 			local sweep = start and getglobal(button:GetName().."Cooldown")
 			if sweep then
 				CooldownFrame_SetTimer(sweep, start, duration, enable)
-				if enable == 1 and (not repaintAt or start + duration < repaintAt) then repaintAt = start + duration end
+				if change and (not repaintAt or change < repaintAt) then repaintAt = change end
 			end
 			return sweep
 		end
@@ -1580,8 +1608,8 @@ do
 				stockUpdateCooldown(self)
 			end
 		end
-		-- The client repaints a button only on its own cooldown events; each new spell line and the
-		-- end of each painted cycle do too.
+		-- The client repaints a button only on its own cooldown events; each new spell line and each
+		-- painted change do too.
 		local spellsSeen
 		CreateFrame("Frame"):SetScript("OnUpdate", function()
 			local at = AZS_SPELLS_AT or AZS_SPELLS_UPDATED
