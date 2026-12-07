@@ -26,9 +26,12 @@ def generate(source: Path, target: Path) -> None:
         page = zone["page"]
         position = positions.get(page, 0)
         positions[page] = position + 1
-        rarity = zone["gear_rarity"] or pairs[position // 2]
+        # Each page's twelve campaign maps take two per tier. A further map on a page
+        # (Torghast, an endless climb listed on page 3 since content 839ea406fdbb52e2)
+        # has no stated tier.
+        rarity = zone["gear_rarity"] or (pairs[position // 2] if position < 2 * len(pairs) else None)
         lines.append("\t[" + json.dumps(zone["key"], ensure_ascii=True) + "] = { "
-                     + ", ".join([*map(str, values), str(page), json.dumps(rarity)]) + " },")
+                     + ", ".join([*map(str, values), str(page), json.dumps(rarity) if rarity else "nil"]) + " },")
     target.write_text("\n".join([*lines, "}", ""]), encoding="utf-8", newline="\n")
 
 

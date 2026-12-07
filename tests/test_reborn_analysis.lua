@@ -90,7 +90,20 @@ for key in pairs(reference) do
 	for tier = 0, 5 do assert(model.Map(reference, key, tier)) end
 	maps = maps + 1
 end
-assert(maps == 48 and not model.Map(reference, "community", 0))
+assert(maps == 61 and not model.Map(reference, "community", 0))
+-- Rift bosses have health factor × final boss health × the tier's 1, 2.2, 2.7, 3.3, 4.0 × 15.6 maximum
+-- health (Sessions 033-067): Heroic II's 10405138 in Blackwing Descent, 15015000 in Dragon Soul and
+-- 12870000 in Icecrown Citadel, and Normal's 588432 in Deepholm. Content 21071e86fee66ca7's factors
+-- (92.4 and 99.79) put Dragon Soul only 8% above Blackwing Descent.
+local function Rift(key, observed)
+	local ratio = reference[key][1] * reference[key][3] / (reference.blackwing_descent[1] * reference.blackwing_descent[3])
+	assert(math.abs(ratio / (observed / 10405138) - 1) < 1e-4, key .. " " .. ratio)
+end
+Rift("dragon_soul", 15015000)
+Rift("icc", 12870000)
+Rift("grim_batol", 12574505)
+Rift("uldum", 2582237)
+near(reference.deepholm[1] * reference.deepholm[3] * 15.6, 588432)
 assert(not model.Map(reference, "naxx", 6))
 local map = model.Map(reference, "naxx", 0)
 assert(map.health == 100 and map.bossHealth == 100 and map.bossHit == 100 and map.firstBossHealth == 100)

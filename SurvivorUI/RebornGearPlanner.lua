@@ -2,7 +2,7 @@
 if SurvivorUI_Standby or not SurvivorUI_RebornGearModel then return end
 
 local Gear = SurvivorUI_RebornGearModel
-local Planner = { schema = 1, version = 4, data = "Reborn 0.7.4 / zones-v1 21071e86fee66ca7", tolerance = 0.000001 }
+local Planner = { schema = 1, version = 4, data = "Reborn 0.7.4 / zones-v1 839ea406fdbb52e2", tolerance = 0.000001 }
 SurvivorUI_RebornGearPlanner = Planner
 local EPS = Planner.tolerance
 local ARMOR_CAP = 0.60
