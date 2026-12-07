@@ -1544,7 +1544,17 @@ function SurvivorUI_RebornActionCooldown(button, now)
 		return
 	end
 	local cd, cdmax = tonumber(entry.cd or entry[4]) or 0, tonumber(entry.cdmax or entry[5]) or 0
-	local left = cd - (now - (tonumber(AZS_SPELLS_AT) or tonumber(AZS_SPELLS_UPDATED) or now))
+	local age = now - (tonumber(AZS_SPELLS_AT) or tonumber(AZS_SPELLS_UPDATED) or now)
+	local left = cd - age
+	-- The line comes about once a second (Session 018: searing_pain at 0.9 s read 0.7, 0.6, 0.5 on
+	-- consecutive lines), and a spell that comes off cooldown in fight recasts at once. Counting
+	-- only to the line's cd left a faster spell ready until the next line, which then restarted
+	-- the number mid-cycle (an Immolate at 1.4 s read 0.6 or 1.2). In play, a line under 2 s old
+	-- runs on whole cycles; a ready spell's line has cd 0 and stays ready, and a paused or
+	-- stalled line still runs out.
+	if left <= 0 and cd > 0 and cdmax > 0 and age <= 2 and type(AZS_RUN) == "table" and AZS_RUN.ph == "playing" then
+		left = cdmax - (-left) % cdmax
+	end
 	if left > 0 and cdmax > 0 then
 		return now - (cdmax - math.min(left, cdmax)), cdmax, 1
 	end
@@ -1554,11 +1564,14 @@ end
 do
 	local stockUpdateCooldown = ActionButton_UpdateCooldown
 	if stockUpdateCooldown and CooldownFrame_SetTimer then
+		-- The earliest end of a painted sweep, when the next cycle needs painting.
+		local repaintAt
 		local function RebornCooldown(button)
 			local start, duration, enable = SurvivorUI_RebornActionCooldown(button, GetTime())
 			local sweep = start and getglobal(button:GetName().."Cooldown")
 			if sweep then
 				CooldownFrame_SetTimer(sweep, start, duration, enable)
+				if enable == 1 and (not repaintAt or start + duration < repaintAt) then repaintAt = start + duration end
 			end
 			return sweep
 		end
@@ -1567,14 +1580,15 @@ do
 				stockUpdateCooldown(self)
 			end
 		end
-		-- The client repaints a button only on its own cooldown events; each new spell line does too.
+		-- The client repaints a button only on its own cooldown events; each new spell line and the
+		-- end of each painted cycle do too.
 		local spellsSeen
 		CreateFrame("Frame"):SetScript("OnUpdate", function()
 			local at = AZS_SPELLS_AT or AZS_SPELLS_UPDATED
-			if at == spellsSeen then
+			if at == spellsSeen and not (repaintAt and GetTime() >= repaintAt) then
 				return
 			end
-			spellsSeen = at
+			spellsSeen, repaintAt = at, nil
 			for id = 1, 12 do
 				local button = getglobal("ActionButton"..id)
 				if button then
