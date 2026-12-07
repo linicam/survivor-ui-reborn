@@ -1406,6 +1406,12 @@ local function Frame()
 	end
 	local ok, p = pcall(AZS_GetPlayerPosition)
 	heroAt = ok and p and p.x and { x = p.x, y = p.y, z = p.z or 0 } or nil
+	-- Reborn: until a cache or a lair is in the catalog (none before the
+	-- first guardian), the hero's own unit, "player", is the anchor. It
+	-- moves, so it is taken again each frame, where heroAt was read.
+	if (not base or base.id == "player") and heroAt and SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
+		base = { id = "player", x = heroAt.x, y = heroAt.y, z = heroAt.z }
+	end
 	Draw()
 	DrawRing()
 end
