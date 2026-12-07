@@ -613,8 +613,9 @@ end
 
 -- Intervals returns the recast interval before and after a rank card without the haste
 -- buff ({ before, after, gain, floored }) and while it runs (the same with key and the haste
--- buff's coverage). The state the hero is in reads the native descriptions; the other is
--- the unhasted interval times the haste's slowdown, or divided by it, held to the floor.
+-- buff's coverage), then the unhasted interval before the card. The state the hero is in reads
+-- the native descriptions; the other is the unhasted interval times the haste's slowdown, or
+-- divided by it, held to the floor.
 -- Gains come from the card's raw totals, which the 0.1 s rounding of the seconds would blur.
 local function Intervals(current, card)
 	local floor = CooldownFloor(card.key)
@@ -665,7 +666,7 @@ local function Intervals(current, card)
 		hasted.key = haste.key
 		hasted.coverage = own.duration and own.seconds and math.min(1, own.duration / own.seconds)
 	end
-	return plain, hasted
+	return plain, hasted, unhasted
 end
 
 -- Recast interval, frequency and buff coverage from the rank-aligned current
@@ -1004,7 +1005,18 @@ function Damage.CooldownGain(card, before, after, heroReduction)
 	return 100 * (from / to - 1), to <= 0.2
 end
 
-Damage.CooldownFloor = CooldownFloor
+-- The skill total at which a rank's cooldown line reaches the floor. The rank-aligned unhasted
+-- interval carries every talent and the sheet; without it, the base and the hero's reduction
+-- alone (rank lines multiply the remaining cooldown) put it at 1 - 0.2 / (1 - reduction).
+function Damage.CooldownCap(card, before, heroReduction)
+	if Model.SkillCap(card.key, "c") or not before or before >= 100 then return end
+	local floor = CooldownFloor(card.key)
+	local unhasted = floor and scope and select(3, Intervals(scope, card))
+	local remaining = unhasted and (1 - before / 100) * floor / unhasted
+		or (floor and floor / SurvivorUI_RebornSpellCooldowns[card.key] or 0.2)
+		/ (1 - math.min(math.max(heroReduction or 0, 0), 80) / 100)
+	return math.max(100 * (1 - remaining), 0)
+end
 
 function Damage.Preview(hand, card)
 	if not card or (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false) then return end

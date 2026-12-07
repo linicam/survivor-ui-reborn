@@ -210,6 +210,11 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 		local buff = scene.frames.Dump(scene.native.buttons[3])
 		Check(not Find(buff, zh and "技能伤害提升" or "Skill damage gain"),
 			locale .. ": a self buff's cooldown buys coverage, not a damage gain")
+		local capLabel = zh and "距冷却上限还差" or "Left to the cooldown cap"
+		-- 40% hero reduction: the floor comes at 1 - 0.2 / 0.6 = 66.7% skill total.
+		Check(Find(open, capLabel) and Find(open, "19.7%"), locale .. ": 47% after the pick leaves 19.7% to 66.7%")
+		Check(not Find(floored, capLabel), locale .. ": a pick that reaches the floor leaves nothing, the floor note says so")
+		Check(Find(buff, "44.7%"), locale .. ": a self buff's line too, 22% to 66.7%")
 
 		scene.Show("spell-effects")
 		local hasted = scene.frames.Dump(scene.native.buttons[1])
@@ -217,8 +222,6 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			and Find(hasted, zh and "1.4 秒" or "1.4 s") and Find(hasted, "+13.97%")
 			and Find(hasted, zh and "冰冷血脉期间冷却到下限" or "Cooldown floor during Icy Veins"),
 			locale .. ": image 4: both intervals and both gains of a cooldown pick, Icy Veins holding Pyroblast at its floor")
-		Check(Find(hasted, zh and "2.3 → 2 秒（下限 1.4 秒）" or "2.3 → 2 s (floor 1.4 s)"),
-			locale .. ": a cooldown line in seconds ends with its floor, 20% of Pyroblast's 7 s")
 		local ground = scene.frames.Dump(scene.native.buttons[2])
 		Check(Find(ground, zh and "9.8 → 14 秒" or "9.8 → 14 s") and Find(ground, zh and "12 → 17 码" or "12 → 17 yd")
 			and Find(ground, "+42.86%") and not Find(ground, "35% → 85%") and not Find(ground, "40% → 100%"),
@@ -228,8 +231,6 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 			and Find(shield, zh and "11 → 9.6 秒" or "11 → 9.6 s") and Find(shield, zh and "6.6 → 5.7 秒" or "6.6 → 5.7 s")
 			and not Find(shield, "12% → 40%") and not Find(shield, zh and "技能伤害提升" or "Skill damage gain"),
 			locale .. ": image 3: a shield's share and its two intervals, no damage gain")
-		Check(Find(shield, zh and "11 → 9.6 秒（下限 3 秒）" or "11 → 9.6 s (floor 3 s)"),
-			locale .. ": a shield's cooldown line too, 20% of Ice Barrier's 15 s")
 		local lasting = scene.frames.Dump(scene.native.buttons[4])
 		Check(Find(lasting, zh and "12 → 15.6 秒" or "12 → 15.6 s") and Find(lasting, zh and "18.2 秒" or "18.2 s")
 			and Find(lasting, zh and "10.9 秒" or "10.9 s") and Find(lasting, "65.9% → ")

@@ -1273,6 +1273,11 @@ assert(damage.Preview(jewelHand, endlessRing) == nil, "a new run starts without 
 	gain, floored, during = damage.CooldownGain(pyro, 51, 57)
 	assert(near(gain, 100 * (2.3 / (2.3 * 43 / 49) - 1)) and during.floored,
 		"the same pick, offered while Icy Veins is down")
+	assert(near(damage.CooldownCap(pyro, 51, 30), 100 * (1 - 0.49 * 1.4 / 2.3)),
+		"the cap from the described 2.3 s at 51%: 1.4 s comes at 70.2%, whatever the sheet says")
+	assert(near(damage.CooldownCap({ key = "searing_pain" }, 31, 59), 100 * (1 - 0.2 / 0.41)),
+		"without a description, a 59% hero reduction leaves the floor at 51.2%")
+	assert(damage.CooldownCap({ key = "demonic_knowledge" }, 10, 40) == nil, "Demonic Knowledge's line has its own cap")
 
 	-- Both haste states of one pick: the hero's from the descriptions, the other modelled.
 	AZS_BUFFS = { { spell = 12472, left = 12, stacks = 1 } }

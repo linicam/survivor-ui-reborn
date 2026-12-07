@@ -163,7 +163,7 @@ local function ModifierRows(hand, card, label, detail)
 			elseif card.key == "demonic_knowledge" and boost.code == "c" then
 				name = SurvivorUI_TF("Attack interval −{1}%", boost.amount)
 			end
-			local total, unit, capNote, gain, during
+			local total, unit, capNote, gain, during, capLeft
 			local acquired = tonumber(card.new) == 1 and boost.before == 0
 			if boost.before and boost.after and not acquired then
 				unit = string.find(name, "%", 1, true) and "%" or ""
@@ -178,6 +178,9 @@ local function ModifierRows(hand, card, label, detail)
 						local sheet = type(AZS_RUNSTATS) == "table" and AZS_RUNSTATS or {}
 						local floored
 						gain, floored, during = SurvivorUI_RebornDamage.CooldownGain(card, boost.before, boost.after, model.Number(sheet.cdr))
+						local cap = SurvivorUI_RebornDamage.CooldownCap and SurvivorUI_RebornDamage.CooldownCap(card, boost.before, model.Number(sheet.cdr))
+						-- Below 0.05 it would read 0%; the floor note says it then.
+						if cap and cap - boost.after >= 0.05 then capLeft = cap - boost.after end
 						if floored then
 							capNote = SurvivorUI_T("Cooldown floor: 20% of the base")
 						elseif during and during.floored then
@@ -198,7 +201,8 @@ local function ModifierRows(hand, card, label, detail)
 				end
 			end
 			rows[index] = { name = name, total = total, prefix = "Skill total {1}", before = boost.before, after = boost.after,
-				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain, during = during }
+				unit = unit, improved = true, code = boost.code, capNote = capNote, gain = gain, during = during,
+				capLeft = capLeft }
 		end
 		return rows, {}, nil, false
 	end
@@ -685,12 +689,6 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			if extra then
 				absorbed[extra] = true
 				spec.total = extra.after and SurvivorUI_TF("Skill total {1}", Seconds(extra, timedFormats[extra.unit])) or nil
-				local floor = spec.code == "c" and extra.unit == "cooldown" and SurvivorUI_RebornDamage
-					and SurvivorUI_RebornDamage.CooldownFloor and SurvivorUI_RebornDamage.CooldownFloor(card.key)
-				if spec.total and floor then
-					spec.brokenTotal = string.gsub(SurvivorUI_TF("{1} (floor {2} s)", spec.total.."\n", Number(floor)), "\n%s+", "\n")
-					spec.total = SurvivorUI_TF("{1} (floor {2} s)", spec.total, Number(floor))
-				end
 				spec.unit = nil
 				if extra.hasted then
 					notes[index] = notes[index] or {}
@@ -702,6 +700,10 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 		end
 	end
 	for index, spec in ipairs(rows or {}) do
+		if spec.capLeft then
+			notes[index] = notes[index] or {}
+			table.insert(notes[index], 1, Line(SurvivorUI_T("Left to the cooldown cap"), Number(spec.capLeft, false, 1).."%"))
+		end
 		if spec.capNote then
 			notes[index] = notes[index] or {}
 			table.insert(notes[index], { text = spec.capNote, color = WARN })
@@ -864,8 +866,6 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Font(row.total, secondary, "LEFT", MUTED)
 			row.total:SetText(spec.total)
 			row.total:SetWidth(0)
-			-- A floor that does not fit after the seconds starts the next line instead of splitting.
-			if spec.brokenTotal and row.total:GetStringWidth() > inner then row.total:SetText(spec.brokenTotal) end
 			if spec.unit and (row.total:GetStringWidth() > inner or math.max(spec.before, spec.after) >= 10000) then
 				local function Abbreviate(coarse)
 					row.total:SetText(SurvivorUI_TF(spec.prefix, Transition(spec.before, spec.after, spec.unit, true, coarse and 0 or 2)))
