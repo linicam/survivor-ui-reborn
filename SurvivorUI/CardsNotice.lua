@@ -685,6 +685,12 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			if extra then
 				absorbed[extra] = true
 				spec.total = extra.after and SurvivorUI_TF("Skill total {1}", Seconds(extra, timedFormats[extra.unit])) or nil
+				local floor = spec.code == "c" and extra.unit == "cooldown" and SurvivorUI_RebornDamage
+					and SurvivorUI_RebornDamage.CooldownFloor and SurvivorUI_RebornDamage.CooldownFloor(card.key)
+				if spec.total and floor then
+					spec.brokenTotal = string.gsub(SurvivorUI_TF("{1} (floor {2} s)", spec.total.."\n", Number(floor)), "\n%s+", "\n")
+					spec.total = SurvivorUI_TF("{1} (floor {2} s)", spec.total, Number(floor))
+				end
 				spec.unit = nil
 				if extra.hasted then
 					notes[index] = notes[index] or {}
@@ -858,6 +864,8 @@ local function ClassicLayout(button, enabled, hand, card, forecast, nativeBody, 
 			Font(row.total, secondary, "LEFT", MUTED)
 			row.total:SetText(spec.total)
 			row.total:SetWidth(0)
+			-- A floor that does not fit after the seconds starts the next line instead of splitting.
+			if spec.brokenTotal and row.total:GetStringWidth() > inner then row.total:SetText(spec.brokenTotal) end
 			if spec.unit and (row.total:GetStringWidth() > inner or math.max(spec.before, spec.after) >= 10000) then
 				local function Abbreviate(coarse)
 					row.total:SetText(SurvivorUI_TF(spec.prefix, Transition(spec.before, spec.after, spec.unit, true, coarse and 0 or 2)))

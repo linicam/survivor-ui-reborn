@@ -365,6 +365,12 @@ local durationPatterns = { "持续([%d.]+)秒", "在([%d.]+)秒内" }
 -- 0.8.11 class content; the public Data API does not carry it). Every reduction and haste
 -- respects it. Soul Fire's 1 s is above its 0.86 s; no other spell of any class has one.
 local minimumIntervals = { soul_fire = 1.0, divine_shield = 12.0 }
+
+local function CooldownFloor(key)
+	local base = SurvivorUI_RebornSpellCooldowns and SurvivorUI_RebornSpellCooldowns[key]
+	return base and base > 0 and math.max(0.2 * base, minimumIntervals[key] or 0) or nil
+end
+
 local distancePatterns = { "([%d.]+)码" }
 
 local function Numbers(text, patterns)
@@ -611,17 +617,16 @@ end
 -- the unhasted interval times the haste's slowdown, or divided by it, held to the floor.
 -- Gains come from the card's raw totals, which the 0.1 s rounding of the seconds would blur.
 local function Intervals(current, card)
-	local base = SurvivorUI_RebornSpellCooldowns and SurvivorUI_RebornSpellCooldowns[card.key]
+	local floor = CooldownFloor(card.key)
 	local tip = current.tips[card.key]
 	local offered = current.offerTips and current.offerTips[card]
-	if not (base and base > 0 and tip and tip.seconds and offered and offered.seconds and EffectiveContext(current)
+	if not (floor and tip and tip.seconds and offered and offered.seconds and EffectiveContext(current)
 		and tip.rank + 1 == Model.Number(card.rank) and AZS_SPELLTIPS and AZS_SPELLTIPS[card.key] == tip.text) then
 		return
 	end
 	local line = Boost(card, "c")
 	local ratio = line and line.before and line.after and line.before < 100 and line.after < 100
 		and (100 - line.after) / (100 - line.before) or 1
-	local floor = math.max(0.2 * base, minimumIntervals[card.key] or 0)
 	local haste = Haste(current)
 	local slower = haste and 1 - haste.share or 1
 	local unhasted
@@ -998,6 +1003,8 @@ function Damage.CooldownGain(card, before, after, heroReduction)
 	local from, to = math.max((1 - before / 100) * hero, 0.2), math.max((1 - after / 100) * hero, 0.2)
 	return 100 * (from / to - 1), to <= 0.2
 end
+
+Damage.CooldownFloor = CooldownFloor
 
 function Damage.Preview(hand, card)
 	if not card or (SurvivorUIDB and SurvivorUIDB.rebornDamagePreview == false) then return end

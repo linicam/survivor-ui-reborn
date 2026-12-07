@@ -53,6 +53,7 @@ SurvivorUI_WORDS.zh = {
 	["Cooldown floor: 20% of the base"] = "冷却到下限：基础的20%",
 	["Expected damage gain"] = "伤害期望提升",
 	["Skill total {1}"] = "最终效果 {1}",
+	["{1} (floor {2} s)"] = "{1}（下限 {2} 秒）",
 	["Jewelry total {1}"] = "首饰累计 {1}",
 	["At next rank"] = "下一等级效果",
 	["At cap {1}%: {2}% wasted"] = "已达上限 {1}%：浪费 {2}%",

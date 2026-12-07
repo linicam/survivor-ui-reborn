@@ -59,6 +59,7 @@ return function(options)
 	}
 	dofile("SurvivorUI/RebornAnalysisModel.lua")
 	SurvivorUI_RebornRegisterReset = function() end
+	dofile("SurvivorUI/RebornSpellReference.lua")
 	dofile("SurvivorUI/RebornDamage.lua")
 	SurvivorUI_RebornDamage.Preview = function(hand, offer)
 		for slot, card in ipairs(hand.cards) do
