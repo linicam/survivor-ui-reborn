@@ -246,10 +246,26 @@ function Damage.Equipment(kind, rows)
 		if kind == "armor" and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
 			SurvivorUI_RebornRecord("native_armor", { rows = rows })
 		end
-		RefreshCards()
 	elseif settled then
 		Research("jewelry_reobserved")
 	end
+	-- The native resends the sheet only when it changes: a legendary amulet and each of its
+	-- empowerings brought none (Session 069 seq 1326-1335 and 1491-1499), and every jewelry
+	-- card waited for the next sheet-changing pick. A settled pick that moved no worn sheet
+	-- bonus, with no sheet seen since, keeps the sheet accepted at the pick.
+	local sheet = current.pickSheet
+	if settled and sheet and not current.stats and not Pending(current) and current.observedDamage == sheet.dmg then
+		local unchanged = true
+		for stat, value in pairs(current.bonuses) do
+			unchanged = unchanged and math.abs(value - sheet.bonuses[stat]) < 1e-6
+		end
+		if unchanged then
+			sheet.bonuses, current.stats = current.bonuses, sheet
+			current.gearBaselineMatched = current.gearBaseline ~= nil or nil
+			Invalidate()
+		end
+	end
+	RefreshCards()
 end
 
 function Damage.Abilities(rows, observed, complete)
@@ -301,7 +317,7 @@ function Damage.CardPick(hand, card)
 		if current.stats then
 			current.gearBaseline, current.sheetDrift = current.stats, nil
 		end
-		current.gearBaselineMatched = nil
+		current.gearBaselineMatched, current.pickSheet = nil, current.stats
 		current.pendingJewelry[key] = { offer = offer, before = before, gear = current.jewelry, hand = signature }
 		current.stats = nil
 	elseif hand.kind == "spell" and type(card.key) == "string" and card.key ~= "" and not string.find(card.key, "^dash_") then

@@ -825,6 +825,7 @@ Offer("jewel", pairedRing)
 Pick()
 Gear(Row(ring, { 210, "伤害+209.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }))
 local laterRing = Jewel(ring, "grow", "伤害+15%", "伤害=209.6%=224.6%=+", 1)
+assert(not damage.Preview(jewelHand, laterRing), "a damage pick waits for a sheet of its own")
 Stats(291, 20, 80)
 assert(not damage.Preview(jewelHand, laterRing), "the pre-pick sheet still cannot settle a known upgrade")
 Stats(311, 20, 80)
@@ -836,8 +837,23 @@ Offer("jewel", Jewel(remade, "amulet", "重塑：炎爆术, 目标+1, 伤害+20%
 Pick()
 Gear(Row(ring, { 210, "伤害+209.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }),
 	Row(remade, { 1, "重塑：炎爆术 · 目标+1 · 伤害+20% · 攻击以30%的伤害额外跳跃至2个目标", 4 }))
+assert(damage.Preview(jewelHand, laterRing).statBefore == 311,
+	"Session 069 seq 1326-1335: a legendary amulet brings no sheet, and the pick's sheet stands")
 Stats(311, 20, 80)
 assert(damage.Preview(jewelHand, laterRing).statBefore == 311, "a remade spell's damage is not the hero's")
+local remadeTwice = { 2, "重塑：炎爆术 · 目标+1 · 伤害+20% · 攻击以30%的伤害额外跳跃至2个目标", 4 }
+Offer("jewel", Jewel(remade, "empower", "等级+1", "等级=1=2=+", 4))
+Pick()
+Gear(Row(ring, { 210, "伤害+209.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }), Row(remade, remadeTwice))
+assert(damage.Preview(jewelHand, laterRing).statBefore == 311, "Session 069 seq 1491-1499: nor does its empowering")
+Offer("jewel", Jewel(remade, "empower", "等级+1", "等级=2=3=+", 4))
+Pick()
+Stats(316, 20, 80)
+Gear(Row(ring, { 210, "伤害+209.6%", 4 }), Row(luckTrinket, { 30, "幸运+30%", 1 }),
+	Row(remade, { 3, remadeTwice[2], 4 }))
+assert(not damage.Preview(jewelHand, laterRing), "a sheet seen while the pick was pending is not the pick's")
+Stats(316, 20, 80)
+assert(damage.Preview(jewelHand, laterRing).statBefore == 316, "the guardian's five points then settle as before")
 
 AZS_RUN.endless = 1
 Emit("AZSRUN")
