@@ -121,6 +121,32 @@ Tick(1.5)
 near("the camera turned: straight up turns with it", SurvivorUI_GuardianHeading(), -2.0)
 near("the camera turned: the arrow turns with it", Angle(), Bearing() + 2.0)
 
+-- One frame of 16 ms, short of the list's next read.
+local function Frame()
+	now, runTime = now + 0.016, runTime + 0.016
+	arg1 = 0.016
+	for _, update in ipairs(updaters) do
+		update()
+	end
+end
+
+camera.way = 0.3
+Frame()
+near("one frame after the camera turns, the arrow has turned with it", Angle(), Bearing() - 0.3)
+near("the Tracker Ring's angle has too", SurvivorUI_GuardianAngle(1), Bearing() - 0.3)
+camera.way = 0.5
+Frame()
+near("and on the next frame, again", Angle(), Bearing() - 0.5)
+
+Tick(1.5)
+local settled = Angle()
+hero.x, hero.y = lairs[1].x, lairs[1].y + 60
+Tick(0.1)
+check("the hero moved round the lair: its own way turns smoothly, not at once",
+	math.abs(Angle() - (Bearing() - 0.5)) > 0.3, "angle=" .. tostring(Angle()) .. " was " .. tostring(settled))
+Tick(1.5)
+near("and then settles", Angle(), Bearing() - 0.5)
+
 camera.way = Bearing()
 Tick(1.5)
 near("the camera looking at the guardian: its arrow points straight up", Angle(), 0)
@@ -138,7 +164,7 @@ camera.mirror = nil
 
 SurvivorUIDB.guardiansNorth = true
 camera.way = 2.4
-Tick(1.5)
+Frame()
 near("North up: the arrow keeps the guardian's bearing whichever way the camera looks", Angle(), Bearing())
 check("North up: nothing is ahead", not SurvivorUI_GuardianCompass()[1].ahead)
 

@@ -10,8 +10,9 @@
 -- lit faintly in its color. A name too long for its room goes by its first
 -- words' initials ("K. Taskmaster").
 --
--- The arrows turn with the camera: straight up is the way it looks, and they
--- turn smoothly. /sui guardians north points them north up instead, as the
+-- The arrows turn with the camera, read every frame: straight up is the way
+-- it looks. As the hero moves, each lair's own way turns smoothly. /sui
+-- guardians north points them north up instead, as the
 -- minimap does.
 --
 -- Over the list, the achievement "Slay four guardians before 8:00": how many
@@ -253,10 +254,10 @@ local fallen = {}       -- [lair index] = the run second its guardian last fell
 local lastState = {}    -- [lair index] = its state at the last look
 local before = 0        -- guardians slain before 8:00
 local lastTime          -- the run clock at the last look
-local heading           -- the way the arrows take as straight up: the camera's, else the game's facing
+local heading           -- the way the arrows take as straight up: the camera's, else the game's facing (each frame)
 local order = {}        -- the lairs' indexes, in the order shown
-local wanted = {}       -- [lair index] = the way its arrow should point
-local shownAngle = {}   -- [lair index] = the way its arrow points now, on its way there
+local wanted = {}       -- [lair index] = its bearing from the hero (radians, clockwise from north)
+local shownAngle = {}   -- [lair index] = the bearing its arrow shows now, on its way there
 local byPlace = {}      -- [lair index] = its entry at the last look (the bar reads it)
 local active = false    -- a run with lairs, and the guardians on
 local goalText, goalColor = "", MUTED  -- the achievement's line, for the bar too
@@ -279,15 +280,17 @@ end
 -- and east of them on the screen. Reborn's client has no GetPlayerFacing
 -- (!AzerothSurvivorsCompat stands in 0), and its camera turns on its own (the
 -- right stick, Controller.lua). Nil while any of the three is off the screen.
+-- Asked every frame, so the requests are made once.
+local PROBES = {
+	{ anchorId = "player", attachment = "position", offset = { x = 0, y = 0, z = 0 } },
+	{ anchorId = "player", attachment = "position", offset = { x = PROBE, y = 0, z = 0 } },
+	{ anchorId = "player", attachment = "position", offset = { x = 0, y = -PROBE, z = 0 } },
+}
 local function CameraWay()
 	if not AZS_ProjectWorldAnchors then
 		return nil
 	end
-	local ok, answer = pcall(AZS_ProjectWorldAnchors, {
-		{ anchorId = "player", attachment = "position", offset = { x = 0, y = 0, z = 0 } },
-		{ anchorId = "player", attachment = "position", offset = { x = PROBE, y = 0, z = 0 } },
-		{ anchorId = "player", attachment = "position", offset = { x = 0, y = -PROBE, z = 0 } },
-	})
+	local ok, answer = pcall(AZS_ProjectWorldAnchors, PROBES)
 	local points = ok and answer and answer.entries
 	if not points then
 		return nil
@@ -305,6 +308,30 @@ local function CameraWay()
 		return nil
 	end
 	return math.atan2(-nx, ex)
+end
+
+local function Heading()
+	local way = CameraWay()
+	if way then
+		return way
+	end
+	if SurvivorUI_HeroWorld then
+		local _, _, facing = SurvivorUI_HeroWorld()
+		if facing then
+			return facing
+		end
+	end
+	return GetPlayerFacing and -GetPlayerFacing() or nil
+end
+
+-- The way a lair's arrow points now (radians, clockwise from up): the bearing
+-- it shows less the camera's way, or the bearing itself north up.
+local function Shown(place)
+	local bearing = wanted[place] and (shownAngle[place] or wanted[place])
+	if not bearing or not heading or Settings().guardiansNorth then
+		return bearing
+	end
+	return Wrap(bearing - heading)
 end
 
 -- Each awake guardian's health, by its id (the game's AZS_UNITS).
@@ -408,12 +435,9 @@ local function Draw()
 
 	-- The hero's place: in the world's yards when the game sends it (0.97 on,
 	-- every map); else on the map.
-	local px, py, facing
+	local px, py
 	if SurvivorUI_HeroWorld then
-		px, py, facing = SurvivorUI_HeroWorld()
-	end
-	if not facing and GetPlayerFacing then
-		facing = -GetPlayerFacing()
+		px, py = SurvivorUI_HeroWorld()
 	end
 	local heroX, heroY, span
 	if not px then
@@ -422,8 +446,6 @@ local function Draw()
 		end
 		span = SurvivorUI_MapSpan and SurvivorUI_MapSpan()
 	end
-	heading = CameraWay() or facing
-	local north = Settings().guardiansNorth
 	local healths = Healths()
 	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
 	local since = AZS_LAIRS_UPDATED and (GetTime() - AZS_LAIRS_UPDATED) or 0
@@ -489,8 +511,7 @@ local function Draw()
 		end
 		if east then
 			entry.yards = math.sqrt(east * east + south * south)
-			local bearing = math.atan2(east, -south)
-			wanted[place] = (north or not heading) and bearing or bearing - heading
+			wanted[place] = math.atan2(east, -south)
 		else
 			wanted[place] = nil
 		end
@@ -911,7 +932,7 @@ function SurvivorUI_GuardianCompass()
 	for index = 1, table.getn(places) do
 		local place = places[index]
 		local entry = byPlace[place]
-		local angle = wanted[place] and (shownAngle[place] or wanted[place]) or nil
+		local angle = Shown(place)
 		table.insert(out, { place = place, name = entry.name, state = entry.state, yards = entry.yards,
 			angle = angle, left = entry.left, share = entry.share,
 			ahead = angle and entry.alive and heading and not north and math.abs(Wrap(angle)) < AHEAD or nil })
@@ -921,7 +942,7 @@ end
 
 -- The way a lair's arrow points now, turning smoothly (each frame, Turn).
 function SurvivorUI_GuardianAngle(place)
-	return wanted[place] and (shownAngle[place] or wanted[place]) or nil
+	return Shown(place)
 end
 
 -- The way the arrows take as straight ahead (radians, clockwise from north),
@@ -1141,7 +1162,8 @@ function SurvivorUI_GuardianBar(head, y)
 	return y - BAR_TOP - LINE - thick
 end
 
--- Every frame, each arrow turns a little toward its way, the short way round.
+-- Every frame, each arrow's bearing turns a little toward its lair's, the
+-- short way round, and the camera's way is taken off it as it is now.
 -- The nearest living guardian's arrow is larger and breathes; its shadow
 -- turns with it. Straight up the screen, it turns gold over a glow; within 10
 -- yards, its line or stretch flashes.
@@ -1153,9 +1175,9 @@ local function TurnOne(piece, place, step)
 		piece.flash:Hide()
 		return
 	end
-	local now = shownAngle[place] or target
-	now = Wrap(now + Wrap(target - now) * step)
-	shownAngle[place] = now
+	local bearing = shownAngle[place] or target
+	shownAngle[place] = Wrap(bearing + Wrap(target - bearing) * step)
+	local now = Shown(place)
 	Point(arrow, now)
 	Point(shadow, now)
 	local size = ARROW
@@ -1192,6 +1214,7 @@ end
 
 local function Turn(elapsed)
 	clock = clock + elapsed
+	heading = Heading()
 	local step = math.min(1, elapsed * TURN)
 	for _, row in pairs(rows) do
 		TurnOne(row, row.place, step)
