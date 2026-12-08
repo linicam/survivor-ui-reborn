@@ -1,10 +1,10 @@
 # SurvivorUI for AZ Reborn — Compatibility Notes
 
-Fork of [morderous/survivor-ui](https://github.com/morderous/survivor-ui)
-(v3.0.68, GPL-3.0, author morderous) adapted for
-[AZ Reborn](https://azreborn.com/). This branch (`reborn-compat`) is the
-Reborn version; do not send its changes upstream as-is — see
-[Synchronizing with upstream](#synchronizing-with-upstream) below.
+Survivor UI Reborn is forked from
+[morderous/survivor-ui](https://github.com/morderous/survivor-ui)
+(v3.0.68, GPL-3.0, author morderous) and developed as a project of its own
+for [AZ Reborn](https://azreborn.com/); see
+[Relationship to the original](#relationship-to-the-original) below.
 
 Primary reference: the official AZ Reborn Addon API,
 <https://azreborn.com/guides/addon-api>, read in full on 2026-11-25.
@@ -649,9 +649,9 @@ asset — never create a tag or a release without explicit approval.
 
 ## Installation and rollback
 
-1. Download `SurvivorUI-Reborn.zip` — from a GitHub Release asset, or
-   from a workflow run's `SurvivorUI-Reborn` artifact (Actions tab →
-   the run → Artifacts).
+1. Download `SurvivorUI-Reborn-vX.Y.Z.zip` from a GitHub Release, or
+   `SurvivorUI-Reborn.zip` from a workflow run's `SurvivorUI-Reborn`
+   artifact (Actions tab → the run → Artifacts).
 2. Close AZ Reborn completely.
 3. Back up `Interface\AddOns\SurvivorUI` and
    `Interface\AddOns\SurvivorPlates` (copy them elsewhere).
@@ -665,23 +665,18 @@ asset — never create a tag or a release without explicit approval.
    back, close the game, delete the two folders, and restore your
    backup copies.
 
-## Synchronizing with upstream
+## Relationship to the original
 
-Keep Reborn changes small and local so upstream merges stay cheap:
+Survivor UI Reborn has its own name and version line from 1.0.0
+(`docs/RELEASING.md`). The original's later releases are not merged in;
+a change worth taking is ported on its own, with its tests. Reborn-only
+behaviour (loadout parsing, Rift-mode UI, the native card and gear feeds)
+is never sent to `morderous/survivor-ui`.
 
-- **Do not edit upstream files more than necessary.** Reborn logic
-  lives in `RebornCompat.lua`; the patches in `Tracker.lua`,
-  `Dial.lua`, `BuildList.lua`, and `SurvivorUI.lua` are narrow call
-  sites that degrade gracefully when the compat functions are absent
-  (every call is guarded with `SurvivorUI_Reborn… and …`).
-- When upstream releases a new version: merge/sync `main` from
-  `morderous/survivor-ui` into this fork's `main`, then rebase or merge
-  `reborn-compat` onto it. Expect conflicts only in the patched call
-  sites listed in the commit history; `RebornCompat.lua` itself should
-  merge cleanly.
-- Never submit a pull request to `morderous/survivor-ui` from this
-  branch, and never copy Reborn-only behaviour (loadout parsing,
-  Rift-mode UI) into an upstream PR.
+- Reborn logic lives in `RebornCompat.lua`; the call sites in
+  `Tracker.lua`, `Dial.lua`, `BuildList.lua`, and `SurvivorUI.lua` degrade
+  gracefully when the compat functions are absent (every call is guarded
+  with `SurvivorUI_Reborn… and …`).
 - If Reborn documents new APIs (notably curse data, `AZSGEAR` rows, or
   per-ability upgrade selections), update `RebornCompat.lua` and the
   "Known limitations" section here first, then the UI — and re-run the

@@ -1,54 +1,72 @@
-# Survivor UI 与 Survivor Plates
+# Survivor UI Reborn
 
 [English](README.md) | 简体中文
 
-Reborn 0.8.0 改为随机装备后，本分支暂停了基于旧固定装备规则的装备分析器和装备模拟器。请在游戏原生装备界面查看和升级当前装备。
+[![Latest release](https://img.shields.io/github/v/release/linicam/survivor-ui-reborn?label=download&color=2ea44f)](https://github.com/linicam/survivor-ui-reborn/releases/latest)
 
-[![Latest release](https://img.shields.io/github/v/release/morderous/survivor-ui?label=download&color=2ea44f)](https://github.com/morderous/survivor-ui/releases/latest) [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/morderous)
+为 [Azeroth Survivors Reborn](https://azreborn.com/)（AZ Reborn）制作的界面插件：**Survivor UI**，扁平深色风格的战斗界面；**Survivor Plates**，姓名板。支持英文和简体中文。
 
-![冒险中的 Survivor UI：右侧是冒险追踪、带首饰的构筑列表和伤害统计，左侧是本次冒险和最高暴击，顶部是拾取列表，还有首领血条、动作条与单位框体，以及英雄身旁带技能图标的伤害数字](docs/screenshot.jpg)
+Survivor UI Reborn 从 morderous 为原版 Azeroth Survivors 制作的 [Survivor UI](https://github.com/morderous/survivor-ui) v3.0.68 分支而来，现作为独立项目为 Reborn 继续开发。本插件由玩家制作，与游戏及其作者无关。
 
-为《Azeroth Survivors》制作的两个界面插件。这是一款类似《吸血鬼幸存者》（Vampire Survivors）的游戏，运行在 [benilla](https://github.com/samwhosung/benilla)（魔兽世界 1.12.1 客户端）上。两个插件相互独立：可以只用其中一个，也可以两个都用。
-
-本插件由玩家制作，与游戏及其作者无关。
-
-> **安装器（.exe）是可选的。** 插件只是普通的 Lua 文件：从[最新版本](https://github.com/morderous/survivor-ui/releases/latest)下载 `SurvivorUI-vX.Y.zip`，解压后把 `SurvivorUI` 和 `SurvivorPlates` 两个文件夹放进游戏的 `benilla-config\AddOns` 文件夹即可（见[手动安装](#手动安装)）。安装器只是帮你省去这些步骤，它的源代码在 [`installer/`](installer) 中，任何人都可以查看。
-
-## 中文支持
-
-游戏语言为中文时，Survivor UI 以中文显示：冒险追踪、伤害统计、首领血条、冒险历史、守护者、经验条以及各种提示。中文使用插件自带的 **Noto Sans SC** 字体，避免游戏引擎在中英文混排时把字形弄错（英文字母被画成汉字，或反过来）。
-
-选项窗口（`/sui opt`）和聊天命令暂时仍为英文。
+> **不能和原版 Survivor UI 同时安装。** 两者都使用 `SurvivorUI` 和 `SurvivorPlates` 文件夹，装其中一个会替换另一个。
 
 ## 安装
 
-两种方式，结果相同：用安装器，或手动解压。
+1. 从[最新版本](https://github.com/linicam/survivor-ui-reborn/releases/latest)下载 `SurvivorUI-Reborn-vX.Y.Z.zip`。
+2. 关闭游戏。如果已经装过 Survivor UI，先备份 AZ Reborn 的 `Interface\AddOns\` 中的 `SurvivorUI` 和 `SurvivorPlates` 文件夹，再删除它们。
+3. 把下载的文件解压到 `Interface\AddOns\`，得到 `AddOns\SurvivorUI` 和 `AddOns\SurvivorPlates`。
+4. 启动游戏。插件列表里显示 **Survivor UI Reborn** 和 **Survivor Plates Reborn**。
 
-### 用安装器（最简单）
+删除这两个文件夹即可卸载；放回备份的文件夹即可恢复原来的版本。
 
-1. 从[最新版本](https://github.com/morderous/survivor-ui/releases/latest)下载 `SurvivorUI-Installer.zip` 并解压。
-2. 打开 `SurvivorInstaller.exe`。程序较新且没有签名，Windows 可能提示“Windows 已保护你的电脑”：点击 **更多信息**，再点击 **仍要运行**。
-3. 安装器会自己找到游戏。如果你的游戏在别处，点击 **Find game...**，选择游戏文件夹中的 `AzerothSurvivors.exe`。常见位置：
-   ```
-   C:\Git\wenilla\benilla-config\AzerothSurvivors.exe
-   ```
-4. 在 **Addons** 标签页，Survivor UI 排在第一位（推荐）：点击 **Install**，然后在 **Play** 标签页点击 **Play**。如果游戏开着，重启游戏。
+## Survivor UI
 
-还没有游戏？点击 **Get the game**：它从作者 Aethus 自己的服务器（wow.aethus.pl，经他同意）或镜像下载《Azeroth Survivors》，先测速：优先使用我们自己的镜像（速度过慢时除外），否则选最快的，按 Aethus 给出的大小和 sha256 校验后放到常用位置，并一起装好 Survivor UI。
+**点击小地图旁的 S 按钮**（或输入 `/sui opt`）打开选项：每个部件的开关、外观和大小，以及 **Move UI**（带网格的移动模式）。随时**按住 Alt** 可以看到所有可移动的部件并拖动它们。
 
-安装器（Azeroth SurvivorUI Launcher）还可以：启动游戏（**Play**）、在托盘中等待并每半小时检查一次更新、自我更新、备份和恢复存档（**Savegame**）、显示游戏时长与存档统计（**Statistics**）、查看 Survivor UI 的冒险历史（**Run History**），并在 **Addons** 标签页安装 morderous 检查过的其他插件，每个都取自作者自己的最新版本（只放入插件自己的文件夹和插件类文件，从不放程序）；也可以用 **Add from GitHub...** 粘贴一个 GitHub 仓库链接，把插件加入自己的列表（只保存在你的电脑上，不会发送到任何地方）。在从未用过本安装器的电脑上，它会在游戏就绪后自动安装 Survivor UI 和 SurvivorUI Classic；这些插件有新版本时，只要游戏已关闭就会自动更新（在 **Addons** 标签页取消勾选 **Auto Update when ready** 即可关闭）。界面支持英文和中文：在 **Play** 标签页的 **Language** 中切换，未选择时跟随游戏语言。
+### 冒险
 
-### 手动安装
+- **冒险追踪**（小地图下方，类似大秘境计时器）：区域、剩余生命、已用时间与区域总时长、带首领刻度的加粗进度条，下方一行显示当前或下一个首领和它在本区域首领中的序号（如“卡扎克 3/5”）。也显示英雄难度、本周词缀和无尽模式。
+- **守护者**：在首领下方以方块显示，每个巢穴一块，带指向守护者的箭头和距离，以及沉睡、苏醒或几秒后重生。也可在选项中改为列表或计数。
+- **射程指示圈**：围绕角色，半径为构筑中射程最远的技能。
+- **射程圈上的标记**：小地图上标记的东西都会显示在圈上：宝箱（诅咒宝箱用游戏的诅咒图标，首领宝箱为金色）、守护者、首领、裂隙祭坛和传送门、地精宝库、水晶以及倒地的队友。每个都是对应方向上的图标加距离，默认放大并带发光。
+  - 屏幕偏下的目标显示在角色下方的一排，这一排的高度可以自己调。
+  - 屏幕外或镜头背后的目标，显示在角色指向它的连线与屏幕边缘的交点。
+  - 射程圈和圈上的标记各有独立开关，标记的大小和发光也可以单独设置。
+- **首领血条**：屏幕顶部显示所有存活的首领和已苏醒的守护者，带生命值和减益效果，不限距离。点击即可选中。
+- **击杀节奏**：冒险追踪时钟旁的光球，把当前击杀速度和你在同一区域、同样词缀下的历史冒险比较。
+- **小地图标记**：宝箱和巢穴；超出范围的停在小地图边缘指示方向。
 
-1. 从[最新版本](https://github.com/morderous/survivor-ui/releases/latest)下载 `SurvivorUI-vX.Y.zip`。
-2. 解压到游戏的插件文件夹 `benilla-config\AddOns\`，得到 `AddOns\SurvivorPlates` 和 `AddOns\SurvivorUI`。只想用其中一个就只保留那一个。
-3. 重启游戏。
+### 构筑
 
-删除插件只需删除它的文件夹。
+- **构筑列表**：每个技能槽位的图标、等级和伤害占比，包括被动和种族技能；下面是首饰，每件按品质着色并显示属性。
+- **升级卡牌**：经典风格。在选项的 Level Up! 中打开 **Reborn analysis** 后，每张卡显示它带来的变化：已有技能显示服务器给出的伤害预览，首饰显示每条属性的差值。
+- **经验条**：幸运值，以及每种稀有度卡牌的出现几率。
+- **冒险历史**（`/sui history`）：每次冒险结束时的追踪、数据、构筑、伤害、暴击和战利品。
+- **首饰收藏**（`/sui collection`）：游戏图鉴中所有的项链、戒指和饰品，已找到的和尚未找到的。
+- **指南**（`/sui guide`）：幸运、伤害、暴击、急速和速度在 Reborn 中如何计算，以及印记、套装和宝石的效果。
+
+### 战斗
+
+- **伤害统计**：每个伤害来源一条，显示伤害和占比；悬停查看每秒伤害和暴击。可切换为每秒伤害、最近 30 秒、治疗量、首领战，以及合作模式中的队伍伤害。名称跟随游戏语言，包括 Reborn 自己的技能、宝石、项链和天赋。
+- **战斗数字**：显示在角色身旁，每次命中带来源图标和伤害统计中的颜色，暴击在右侧，治疗向上飘，承受伤害向下落。也可以用游戏自带的，或完全关闭。
+- **本次冒险面板**：实时显示胜利界面上的数据；以及**最高暴击**框。
+- **持续伤害和恐惧计数**：动作条上方显示每个持续伤害技能或恐惧当前作用的敌人数量。
+
+### 框体
+
+- 玩家和目标框体、动作条、增益和减益，排成一行放在角色下方。
+- 方形小地图、扁平聊天框、职业颜色的角色面板，以及重新排版技能信息的扁平提示框。
+- 合作模式：队伍中每位队友一个框体。
+- 每个部件都可以移动、调整大小和单独设置字体；关闭某个部件后，游戏自带的对应部件会恢复。
+
+## Survivor Plates
+
+- 每个敌人一条细血条，名字在上，生命值在条内。每种敌人有自己的颜色：普通怪红色、精英绿色、巢穴守护者蓝色、首领紫色、最终首领橙色。精英、守护者和首领头上有骷髅标记。
+- **默认只显示守护者和首领的姓名板**；精英、普通怪和友方的关闭。每种都可以在选项的 Nameplates 中或用 `/splates` 单独开关。
+- 人多时首领的姓名板在最前，其次是守护者、精英。目标的姓名板有金色描边并显示减益；鼠标下的姓名板会发光并响应点击。
+- 友方姓名板：你的宠物、召唤物和图腾，以及合作模式中按职业着色的队友。
 
 ## 常用命令
-
-**点击小地图旁的 S 按钮**（或输入 `/sui opt`）打开选项：每个部件的开关和外观、面板大小，以及 **Move UI**（带网格的移动模式，右键 S 按钮可直接进入）。随时**按住 Alt** 可以看到所有可移动的部件并拖动它们。每个部件都会记住自己的位置。
 
 | 命令 | 作用 |
 |---|---|
@@ -56,55 +74,60 @@ Reborn 0.8.0 改为随机装备后，本分支暂停了基于旧固定装备规�
 | `/sui` | 在聊天中列出所有命令 |
 | `/sui layout` | 把所有部件放回初始位置 |
 | `/sui scale 0.85` | 整个界面的大小，0.6 到 1.4 |
-| `/sui center` | 把中间的框体和动作条放回英雄下方 |
+| `/sui center` | 把框体和动作条放回角色下方 |
 | `/sui tracker` | 冒险追踪：开或关 |
-| `/sui meter` | 伤害统计：Survivor UI 的或游戏默认的 |
-| `/sui bosses` | 首领血条：开或关 |
-| `/sui damage` | 战斗数字：Survivor UI 的或游戏默认的 |
-| `/sui pace` | 击杀节奏（冒险追踪时钟旁的光球）：开或关 |
-| `/sui guardians` | 守护者列表：开或关 |
+| `/sui guardians` | 守护者：开或关；`/sui guardians bar` 在方块和列表间切换；`/sui guardians north` 让箭头以北为上 |
+| `/sui bosses` | 首领血条：开或关；`/sui bosses elites` 同时列出精英 |
+| `/sui meter` | 伤害统计：Survivor UI 的或游戏自带的；`/sui meter now` 打开实时统计 |
+| `/sui damage` | 战斗数字：Survivor UI 的或游戏自带的；`/sui damage side` 在角色身旁或敌人头上 |
+| `/sui run` | 本次冒险面板：开或关 |
+| `/sui build` | 构筑列表：开或关 |
+| `/sui pace` | 击杀节奏：开或关 |
+| `/sui history` | 冒险历史 |
 | `/sui collection` | 首饰收藏 |
+| `/sui guide` | 指南 |
+| `/sui reborn` | Reborn 诊断；`/sui reborn probe` 打印完整报告 |
 | `/sui chat 10` | 聊天文字大小，8 到 18 |
+| `/splates guardians`、`bosses`、`elites`、`normal` | 每种敌人的姓名板：开或关 |
+| `/splates pets`、`totems`、`party` | 每种友方的姓名板：开或关 |
 | `/splates none` | 关闭所有姓名板，或重新开启 |
-| `/splates all` | 所有敌人都显示姓名板，或只显示精英、守护者和首领 |
-| `/splates suggested` | 推荐设置：友方姓名板开，敌方姓名板关 |
-| `/splates scale 1.3` | 姓名板大小，0.6 到 2 |
-
-## Survivor UI
-
-- **冒险追踪**（小地图下方，类似大秘境计时器）：区域、剩余生命、已用时间与区域总时长、首领进度条，下方只显示当前首领和它在本区域首领中的序号（如“卡扎克 3/5”）、英雄难度与本周词缀（激励、血池、易爆），以及无尽模式。
-- **伤害统计**：每个伤害来源一条，显示伤害和占比；悬停查看每秒伤害和暴击。点击标题切换为治疗量、首领伤害，或合作模式中的队伍伤害。天赋和项链的触发效果带有游戏自己的图标，并标注（天赋）或（项链）。
-- **首领血条**：屏幕顶部显示所有存活的首领和已苏醒的巢穴守护者，带生命值和减益效果，不限距离。
-- **构筑列表**：每个技能槽位的图标、等级和伤害占比，以及首饰（项链、戒指、饰品）的品质和属性。
-- **本次冒险面板**：与游戏胜利界面相同的数据（存活时间、等级、击杀、精英、守护者、首领、伤害、金币、开启宝箱）。
-- **击杀节奏**：与你在同一区域、同一难度的历史冒险比较当前的击杀速度。
-- **经验条**：升级进度、幸运值，以及每种稀有度卡牌的出现几率。
-- **守护者**：每个巢穴的方向、距离、状态和重生时间。默认在冒险追踪的首领下方以方块显示（与追踪环的罗盘相同），每块一个箭头和距离；也可在 `/sui opt` 的冒险追踪中改为列表或计数。
-- **小地图**：宝箱和巢穴的标记，超出范围的会停在小地图边缘指示方向。
-- **冒险历史**：每次冒险的伤害、构筑、首饰、首领、难度和词缀。
-- **首饰收藏**：游戏图鉴中所有的项链、戒指和饰品，已找到的和尚未找到的。
-- 单位框体、动作条、Buff、平面风格的聊天框和提示框、拾取列表、最高暴击，以及英雄身旁带技能图标的战斗数字。
-
-## Survivor Plates
-
-姓名板插件。**默认只显示守护者和首领的姓名板**，精英、普通敌人和友方的关闭。每种都可以在 `/sui opt` 的 Nameplates 中单独开关。
-
-- 扁平的生命条，名字在上，生命值在条上。
-- 30% 生命处有标记（斩杀效果开始的位置），低于它时条变黄。
-- 精英和首领的姓名板更大，有各自的颜色。
-- 目标的姓名板显示它的减益效果和层数。
-- 友方姓名板（默认关闭）：你的图腾、宠物和召唤物，以及合作冒险中的队友（职业颜色）。
+| `/splates scale 1.3` | 姓名板大小，0.5 到 2 |
 
 ## 限制
 
-以下来自 1.12 客户端，插件无法绕过：
+以下来自游戏客户端，插件无法绕过：
 
-- 姓名板只在英雄 20 码内出现。
-- 在副本地图中，客户端不提供英雄的位置，小地图上没有宝箱和巢穴标记，守护者也没有方向和距离。
+- 姓名板只在角色 20 码内出现。
+- 在副本中游戏不提供角色的位置：小地图上没有宝箱和巢穴标记，守护者也没有方向和距离。
 - 减益效果只能从当前目标读取，所以只有目标的姓名板显示它们。
+- Reborn 不告诉插件某张卡具体给了哪项升级，也不提供每件首饰的精确效果；Survivor UI 只显示等级和游戏自己的合计数值，不做臆测。
+
+## 诊断
+
+Survivor UI 可以记录冒险用于报告问题：输入 `/sui reborn record auto on` 后正常游戏。每个版本附带的诊断助手（`SurvivorUI-Reborn-Diagnostics-Helper-vX.Y.Z.zip`）可以上传最新的记录。详见 [`DIAGNOSTICS.md`](DIAGNOSTICS.md)（英文）。
+
+## 版本
+
+版本号为“主版本.次版本.修订号”，两个 `.toc` 文件相同。正式发布提升主版本或次版本；测试版本提升修订号，作为预发布版本发布。详见 [`docs/RELEASING.md`](docs/RELEASING.md)（英文）。
 
 ## 更新记录
 
-完整的说明和每个版本的更新记录见[英文 README](README.md#changes)。
+### v1.1.0，2026-12-08
 
-**Survivor UI Reborn（本分支）**：游戏插件列表里显示为 Survivor UI Reborn，从 1.0.0 起独立编号。它不能和其他 Survivor UI 同时安装：两者都使用 `SurvivorUI` 和 `SurvivorPlates` 文件夹，装其中一个会替换另一个。版本号为“主版本.次版本.修订号”：正式发布提升主版本或次版本（1.1.0、2.0.0），测试版本提升修订号（1.1.1），作为预发布版本发布。详见 [`docs/RELEASING.md`](docs/RELEASING.md)。
+- Survivor Plates：守护者和首领的姓名板默认开启，已有设置也会打开一次；其他种类保持你的选择。Nameplates 中的“恢复默认”效果相同。
+- 射程圈标记小地图上的所有标记：裂隙祭坛和传送门、地精宝库、水晶和倒地的队友。屏幕外、镜头背后或低于那一排的目标，显示在角色指向它的连线离开屏幕的位置，不再有箭头；原来不在圈上的箭头已移除。
+- 圈上的图标放大到 1.5 倍并带发光，大小和发光在世界标记中设置；它们和射程圈各有独立开关。
+- 伤害统计、它的提示和冒险历史中的战利品按你的游戏语言显示名称，包括 Reborn 自己的技能、宝石、项链和天赋。
+- 冒险追踪的进度条加粗，各行间距加大。
+
+### v1.0.0，2026-12-08
+
+从 Survivor UI v3.0.68 分支后的第一个独立版本。
+
+- 冒险追踪在进度条下只显示一行首领：存活的首领，否则是下一个，带它在本区域首领中的序号（如“拉格纳罗斯 2/5”）；首领全部击败后显示击败数量。
+- 冒险追踪中的守护者改为方块，与追踪环的罗盘相同：每个巢穴一块，带指向守护者的箭头和距离。
+- 射程圈上显示圈外的宝箱、守护者和首领，每个都是对应方向上的图标加距离（诅咒宝箱用游戏的诅咒图标，首领宝箱为金色）；屏幕偏下的显示在角色下方的一排，这一排的高度在世界标记中设置。
+
+## 致谢与许可
+
+Survivor UI 和 Survivor Plates 由 morderous 编写（[morderous/survivor-ui](https://github.com/morderous/survivor-ui)）。Survivor UI Reborn 由 linicam 维护。与原版一样以 [GNU GPL v3](LICENSE) 许可发布。
