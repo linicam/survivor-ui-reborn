@@ -10,8 +10,7 @@ Usage:
     python3 scripts/version.py check [--tag v1.2.0]
 
 A version whose PATCH is 0 is a release; any other is a test build, which
-the release workflow publishes as a GitHub prerelease, so the game's addon
-index (Syiana/azs-addons) never pins it. See docs/RELEASING.md.
+the release workflow publishes as a GitHub prerelease. See docs/RELEASING.md.
 """
 import argparse
 import re

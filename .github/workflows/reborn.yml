@@ -124,9 +124,7 @@ jobs:
           name: SurvivorUI-Reborn
           path: dist
 
-      # The game's addon index (Syiana/azs-addons) pins the newest release whose asset matches
-      # SurvivorUI-Reborn-v*.zip; the helper's name does not match it. A test build (PATCH not
-      # 0) is a prerelease, which the index never pins (docs/RELEASING.md).
+      # A test build (PATCH not 0) is a prerelease; a release has PATCH 0 (docs/RELEASING.md).
       - name: Name the ZIPs by version
         id: names
         run: |
