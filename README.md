@@ -90,7 +90,7 @@ lifecycle, privacy, upload, and replay details.
 | `/sui record` | Shows how a new best crit looks in the combat numbers |
 | `/sui sample` | Plays a sample of every combat number as set |
 | `/sui guardians` | The guardians' list: on or off |
-| `/sui guardians north` | Its arrows north up, or turning with the way you face |
+| `/sui guardians north` | Its arrows north up, or turning with the camera |
 | `/sui guardians bar` | The guardians as a bar in the run tracker, or a list beside it |
 | `/sui pins` | Prints what the minimap's cache and lair pins read, to check them |
 | `/sui chat 10` | Chat text size, 8 to 18 |
@@ -154,7 +154,7 @@ Unit frames and the action bar, in one centered row under the hero:
 - A damage meter under the build list, in place of Default, as many lines as fit the screen or as you set, a scroll bar for the rest: one bar per source of damage, with its damage and its share. Hover a line for its card: damage per second, and its critical strikes (biggest, last, average, smallest) and normal hits. The buttons under its title switch pages: each source's damage a second, the last 30 seconds, the run's healing, or in a co-op run each hero's damage. The + at its corner opens more windows, each on a page of its own, and the last button opens the meter now: the last 30 seconds, since its own Reset, or the boss fight.
 - Boss bars at the top of the screen: every boss alive and every awake lair guardian, with its health and its debuffs (icons that drain to grey as they run out), at any distance. Click one to target it. Off for a new install from v3.0.53, the plates showing the bosses: `/sui bosses` brings them.
 - A DoT and fear counter over the action bar: over each damage over time spell's button, how many of it are out on the enemies, counted by their ticks; over a fear's (Psychic Scream, Intimidating Shout...), how many enemies it holds now. In the spell's damage meter color.
-- A guardians' list against the run tracker's left side, small and with no background: a line a lair, with a little arrow toward it, the guardian's name, how far it is, and asleep, awake with its health, or slain at its second and back in so many seconds. The arrows turn with the way you face (or point north up). Over it, the achievement "Slay four guardians before 8:00": how many fell before 8:00.
+- A guardians' list against the run tracker's left side, small and with no background: a line a lair, with a little arrow toward it, the guardian's name, how far it is, and asleep, awake with its health, or slain at its second and back in so many seconds. The arrows turn with the camera (or point north up). In the run tracker (the default), the guardians are tiles under the bosses, as the Tracker Ring's compass: a tile a lair with its arrow and how far; or a bar, or a count, in `/sui opt`, Run tracker. Over it, the achievement "Slay four guardians before 8:00": how many fell before 8:00.
 - Caches and lairs on the minimap, on every map, instances too: a golden chest for each cache, a horned skull for each guardian's lair (grey once empty); one out of range waits on the minimap's edge, pointing the way.
 - With the game's Store Level-Ups, a Level Up! button over the action bar for the levels waiting, in place of the game's; the levels waiting by your level too.
 - Kills, gold and the next cache's price on a line under the minimap (or the action bar), a red skull and a coin that shines when the cache can be paid, in place of the Default box; what it shows and in what order is yours to set (Kills & gold tab).
@@ -182,7 +182,7 @@ Commands:
 | `/sui record` | Shows how a new best crit looks in the combat numbers |
 | `/sui sample` | Plays a sample of every combat number as set |
 | `/sui guardians` | The guardians' list: on or off |
-| `/sui guardians north` | Its arrows north up, or turning with the way you face |
+| `/sui guardians north` | Its arrows north up, or turning with the camera |
 | `/sui guardians bar` | The guardians as a bar in the run tracker, or a list beside it |
 | `/sui pins` | Prints what the minimap's cache and lair pins read, to check them |
 | `/sui chat 10` | Chat text size, 8 to 18 (default 10) |

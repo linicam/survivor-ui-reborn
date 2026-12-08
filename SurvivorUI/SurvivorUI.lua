@@ -2858,7 +2858,8 @@ end)
 local DEFAULTS = {
 	critBox = true,             -- Biggest Crits
 	bossBarsElites = true,      -- elites on the boss bars
-	guardiansDocked = true,     -- the guardians as a bar in the run tracker
+	guardiansDocked = true,     -- the guardians in the run tracker,
+	guardiansTiles = true,      -- as tiles (Dial.lua's); the bar is false
 	trackerHealth = false,      -- the bosses' health in the run tracker (the boss bars have it)
 	jewelryWithPane = true,     -- the Jewelry Collection beside the character pane
 }

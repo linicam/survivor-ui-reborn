@@ -2484,6 +2484,30 @@ function Kit.Segments(page, options, get, set, usable)
 	return holder
 end
 
+-- Kit.Segments narrowed to its column: each part's pad cut from 24 (down
+-- to 8) to share the room out, the kit's parts being as wide as their
+-- words and 24.
+function Kit.NarrowSegments(holder, page)
+	local _, width = Span(page)
+	if holder:GetWidth() <= width then
+		return holder
+	end
+	local count, words = table.getn(holder.parts), 0
+	for index = 1, count do
+		words = words + math.ceil(holder.parts[index].label:GetStringWidth())
+	end
+	local pad, x = math.max(8, math.floor((width - 4 - words) / count)), 2
+	for index = 1, count do
+		local part = holder.parts[index]
+		part:SetWidth(math.ceil(part.label:GetStringWidth()) + pad)
+		part:ClearAllPoints()
+		part:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -2)
+		x = x + part:GetWidth()
+	end
+	holder:SetWidth(x + 2)
+	return holder
+end
+
 -- Simple or Advanced, at the page's top right: Advanced opens every page's
 -- box of fine settings, and stays so.
 function Kit.Mode(page)
@@ -3275,8 +3299,10 @@ do
 	end
 
 	-- The guardians' way to show, as Guardians.lua reads it: guardiansCount
-	-- "count", "line" or "row" (true, before v3.0.37, is "count"), else the
-	-- bar (guardiansDocked) or the list; off with the guardians off.
+	-- "count", "line" or "row" (true, before v3.0.37, is "count"), else in
+	-- the tracker (guardiansDocked) the tiles (guardiansTiles) or the bar, or
+	-- the list; off with the guardians off. The bar keeps guardiansTiles
+	-- false, since a new default fills only an unset key (SurvivorUI.lua).
 	function TR.Way()
 		local db = DB()
 		if db.guardians == false then
@@ -3286,7 +3312,10 @@ do
 		if count then
 			return count == true and "count" or count
 		end
-		return db.guardiansDocked and "bar" or "list"
+		if not db.guardiansDocked then
+			return "list"
+		end
+		return db.guardiansTiles and "tiles" or "bar"
 	end
 
 	function TR.SetWay(choice)
@@ -3295,6 +3324,7 @@ do
 		if choice ~= "off" then
 			db.guardiansDocked = choice ~= "list"
 			db.guardiansCount = TR.COUNTS[choice] and choice or nil
+			db.guardiansTiles = choice == "tiles"
 		end
 	end
 
@@ -3535,6 +3565,20 @@ do
 				pool[index]:Hide()
 			end
 			pool.used = 0
+		end
+		-- The words over all (the Tracker Ring tab's DL.Word), which the
+		-- guardians' Tiles use here too.
+		local words = self.dialText
+		if not words then
+			words = CreateFrame("Frame", nil, self)
+			words:SetAllPoints(self)
+			words:SetFrameLevel(self:GetFrameLevel() + 3)
+			words.words = {}
+			self.dialText = words
+		end
+		words.used = 0
+		for index = 1, table.getn(words.words) do
+			words.words[index]:Hide()
 		end
 	end
 
@@ -4175,6 +4219,8 @@ do
 			y = TR.Bosses(self, m, x0, y)
 			if way == "bar" then
 				y = TR.Bar(self, m, x0, y)
+			elseif way == "tiles" and TR.Tiles then
+				y = TR.Tiles(self, m, x0, y)
 			elseif TR.COUNTS[way] then
 				y = TR.Count(self, m, x0, y, way)
 			end
@@ -4427,7 +4473,7 @@ do
 	end
 
 	-- The thickness of the bar on the section's line, right; the looks under it.
-	Kit.Section(tab, "Guardians","A bar: a stretch a lair in the tracker, red once slain, an arrow toward each guardian there. A list: a line a lair, hung right under the tracker (Free, under Advanced: on its own), with how far. A count: how many lairs hold their guardian, and the next to fill. Lair timers: each lair's time to fill again, on that line. Count and timers: both. Off: none, as in Modules.")
+	Kit.Section(tab, "Guardians","Tiles: a tile a lair in the tracker, an arrow toward its guardian and how far, as the Tracker Ring's compass. A bar: a stretch a lair in the tracker, red once slain, an arrow toward each guardian there. A list: a line a lair, hung right under the tracker (Free, under Advanced: on its own), with how far. A count: how many lairs hold their guardian, and the next to fill. Lair timers: each lair's time to fill again, on that line. Count and timers: both. Off: none, as in Modules.")
 	do
 		local y = tab.y
 		local thick = Kit.Stepper(tab, nil, 4, 16, 1, function() return tonumber(DB().guardiansBarHeight) or 9 end,
@@ -4440,8 +4486,8 @@ do
 		side.Index(tab, "Bar thickness", "guardians bar thick height", y + 20, 24)
 		tab.y = y - 6
 	end
-	Kit.Segments(tab, { { "bar", "A bar" }, { "list", "A list" }, { "count", "A count" }, { "line", "Lair timers" },
-		{ "row", "Count and timers" }, { "off", "Off" } }, TR.Way, TR.SetWay)
+	Kit.NarrowSegments(Kit.Segments(tab, { { "tiles", "Tiles" }, { "bar", "A bar" }, { "list", "A list" }, { "count", "A count" },
+		{ "line", "Lair timers" }, { "row", "Count and timers" }, { "off", "Off" } }, TR.Way, TR.SetWay), tab)
 	Kit.Chips(tab, {
 		{ "Arrows on the bar", OnUnlessOff("guardiansBarArrows"), Flip("guardiansBarArrows"),
 			"An arrow toward each guardian on its stretch. Off: a stretch still flashes as you come near.",
@@ -4538,7 +4584,7 @@ do
 
 	-- Every look on this page back to its first, the list hung again; where
 	-- the tracker stands stays, and the free list's place. The guardians as a
-	-- new install has them (SurvivorUI.lua, v3.0.56): the bar, its arrows on.
+	-- new install has them (SurvivorUI.lua): the tiles in the tracker.
 	function TR.Reset()
 		local db = DB()
 		for _, key in pairs({ "trackerTagWords", "trackerAffixWords", "trackerTagsCentered", "trackerDifficulty", "trackerAffixes",
@@ -4548,7 +4594,7 @@ do
 			db[key] = nil
 		end
 		db.trackerHealth = false
-		db.guardians, db.guardiansDocked = true, true
+		db.guardians, db.guardiansDocked, db.guardiansTiles = true, true, true
 		if SurvivorUI_ApplyBossHud then
 			SurvivorUI_ApplyBossHud()
 		end
@@ -7842,30 +7888,6 @@ do
 	end
 	Kit.Preview(tab, 96, Paint.Units)
 
-	-- Kit.Segments narrowed to its column: each part's pad cut from 24 (down
-	-- to 8) to share the room out, the kit's parts being as wide as their
-	-- words and 24.
-	function Kit.NarrowSegments(holder, page)
-		local _, width = Span(page)
-		if holder:GetWidth() <= width then
-			return holder
-		end
-		local count, words = table.getn(holder.parts), 0
-		for index = 1, count do
-			words = words + math.ceil(holder.parts[index].label:GetStringWidth())
-		end
-		local pad, x = math.max(8, math.floor((width - 4 - words) / count)), 2
-		for index = 1, count do
-			local part = holder.parts[index]
-			part:SetWidth(math.ceil(part.label:GetStringWidth()) + pad)
-			part:ClearAllPoints()
-			part:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -2)
-			x = x + part:GetWidth()
-		end
-		holder:SetWidth(x + 2)
-		return holder
-	end
-
 	-- The health's four looks (HEALTH_LOOKS: 73%, 1.2M, 1.2M / 3.4M,
 	-- 1.2M | 73%), each frame's own.
 	local looks = {}
@@ -9481,7 +9503,7 @@ do
 	-- arrow at HUB from a tile's top, the distance at FOOT from its foot, a
 	-- tile its words' width and PAD, ROOM more while the row has it.
 	DL.D = { R = 82, TOP = 8, OUT = 72, THIN = 62, THIN_INNER = 60.5, RIM = 81, CLOCK = 7, GAP = 8, DOT = 64 / 60, LABEL = 91,
-		TALL = 34, SHORT = 24, HUB = 12, FOOT = 8, PAD = 8, ROOM = 2, TILE_GAP = 6, ARROW = 20 }
+		TALL = 32, SHORT = 24, HUB = 11, FOOT = 7, PAD = 8, ROOM = 2, TILE_GAP = 6, ARROW = 20, LINES_GAP = 4 }
 	DL.C = {
 		green = { 0.40, 0.88, 0.48 }, endless = { 0.70, 0.40, 1.00 }, track = { 0.14, 0.19, 0.125 },
 		orange = { 1.00, 0.60, 0.24 }, orangeTrack = { 0.20, 0.16, 0.09 }, violet = { 0.72, 0.52, 1.00 }, red = { 1.00, 0.35, 0.28 },
@@ -9498,23 +9520,8 @@ do
 
 	----------------------------------------------------------------------------
 	-- The preview's pieces: the disc and its rings on the preview's layers,
-	-- the marks and tags a level up (TR.Up), its words over all (DL.Word).
-
-	function DL.Begin(self)
-		TR.Begin(self)
-		local pool = self.dialText
-		if not pool then
-			pool = CreateFrame("Frame", nil, self)
-			pool:SetAllPoints(self)
-			pool:SetFrameLevel(self:GetFrameLevel() + 3)
-			pool.words = {}
-			self.dialText = pool
-		end
-		pool.used = 0
-		for index = 1, table.getn(pool.words) do
-			pool.words[index]:Hide()
-		end
-	end
+	-- the marks and tags a level up (TR.Up), its words over all (DL.Word,
+	-- their pool made ready by TR.Begin).
 
 	function DL.Word(self, size, flags, color, text)
 		local pool = self.dialText
@@ -9860,15 +9867,16 @@ do
 	-- and PaintTile): green while up, orange in a fight (its health where the
 	-- arrow stands), grey and dim slain (its clock, or with the distance off
 	-- its wait); tall, how far along its foot. Each tile as wide as it needs,
-	-- ROOM more while the row has it, each row in the middle.
-	function DL.Compass(self, m, x0, y)
+	-- ROOM more while the row has it, each row in the middle, above under y.
+	-- The foot comes back (y itself with none).
+	function DL.Compass(self, m, x0, y, tall, above)
 		local d, c = DL.D, DL.C
 		local lairs = m.lairs or {}
 		local count = table.getn(lairs)
-		if DB().guardians == false or DB().trackerDialCompass == false or count == 0 then
-			return
+		if count == 0 then
+			return y
 		end
-		local tall = DB().trackerDialYards ~= false
+		local top = y - above
 		local high, gap = tall and d.TALL or d.SHORT, d.TILE_GAP
 		local most = DL.Widest(self, 10, tall and { "100%" } or { "100%", "0:00", SurvivorUI_T("soon") })
 		if tall then
@@ -9880,7 +9888,6 @@ do
 			perRow = math.ceil(count / 2)
 		end
 		local each = math.floor(math.min(need + d.ROOM, (TR.WIDTH - (perRow - 1) * gap) / perRow))
-		local top = y - d.GAP
 		for index = 1, count do
 			local lair = lairs[index]
 			local column, line = math.mod(index - 1, perRow), math.floor((index - 1) / perRow)
@@ -9922,10 +9929,19 @@ do
 				DL.Put(self, 9, "OUTLINE", text, foot, hx, ty - high + d.FOOT)
 			end
 		end
+		local rows = math.ceil(count / perRow)
+		return top - rows * high - (rows - 1) * gap
+	end
+
+	-- The Run tracker tab's guardians as Tiles (Dial.lua's
+	-- SurvivorUI_GuardianTiles): the compass's tiles under the bosses, always
+	-- with the distance.
+	function TR.Tiles(self, m, x0, y)
+		return DL.Compass(self, m, x0, y, true, DL.D.LINES_GAP)
 	end
 
 	function Paint.Dial(self)
-		DL.Begin(self)
+		TR.Begin(self)
 		self.dialPulses = {}
 		local m, d = DL.Model(self.dialBoss), DL.D
 		local x0, y0 = math.floor((self:GetWidth() - TR.WIDTH) / 2), -16
@@ -9945,7 +9961,9 @@ do
 		DL.Marks(self, m, cx, cy)
 		DL.Middle(self, m, cx, cy)
 		DL.Corners(self, m, x0, y0)
-		DL.Compass(self, m, x0, y0 - d.TOP - 2 * d.R)
+		if DB().guardians ~= false and DB().trackerDialCompass ~= false then
+			DL.Compass(self, m, x0, y0 - d.TOP - 2 * d.R, DB().trackerDialYards ~= false, d.GAP)
+		end
 	end
 
 	----------------------------------------------------------------------------

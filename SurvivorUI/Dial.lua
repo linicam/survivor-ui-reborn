@@ -29,7 +29,8 @@
 -- its place). A tile as wide and as tall as what it holds, each row in the
 -- middle; narrower to fit, two rows past six lairs or when one row cannot hold
 -- them. The guardians' bar and the list hung under the tracker give way to
--- it. In the corners the cache's coin (the tracker's own: Cache coin, Coin
+-- it. The Classic lines' guardians Tiles are these tiles, always with the
+-- distance (SurvivorUI_GuardianTiles). In the corners the cache's coin (the tracker's own: Cache coin, Coin
 -- shines; dim while the gold falls short) with its price, the elites alive (a
 -- green diamond and the count, as the Elites), the lives left and the kill
 -- pace's orb.
@@ -67,8 +68,9 @@ local D = {
 	-- (the clock, the health) at HUB from a tile's top, the distance at FOOT
 	-- from its foot. A tile its words' width and PAD (its edges, a little
 	-- air), ROOM more while the row has it.
-	TALL = 34, SHORT = 24, HUB = 12, FOOT = 8, PAD = 8, ROOM = 2, TILE_GAP = 6,
+	TALL = 32, SHORT = 24, HUB = 11, FOOT = 7, PAD = 8, ROOM = 2, TILE_GAP = 6,
 	ARROW = 20,            -- an arrow's shadow, the least a tile holds
+	LINES_GAP = 4,         -- the Classic lines' last line to their Tiles, as close as the lines sit
 }
 
 -- The rings' art (make_dial_rings.py): each ring's middle radius, of the
@@ -104,7 +106,9 @@ local C = {
 		hyper = { 0.36, 0.84, 1.00 } },
 }
 
-local S = { marks = {}, tiles = {}, full = {}, nbMost = 0 }   -- the dial's pieces and what it saw
+-- The dial's pieces and what it saw. Its compass's tiles, and the Classic
+-- lines' own (the guardians' Tiles, Guardians.lua), each set on its parent.
+local S = { marks = {}, compass = { tiles = {} }, lines = { tiles = {} }, full = {}, nbMost = 0 }
 
 local function Num(value)
 	return tonumber(value) or 0
@@ -282,6 +286,7 @@ dial:SetHeight(D.TOP + 2 * D.RADIUS)
 dial:SetPoint("TOP", head, "TOP", 0, 0)
 dial:Hide()
 S.dial = dial
+S.compass.parent = dial
 
 -- The disc's middle, where the rings and the words hang from.
 local hub = CreateFrame("Frame", nil, dial)
@@ -602,12 +607,12 @@ local function TileTip()
 	GameTooltip:Show()
 end
 
-local function Tile(index)
-	local tile = S.tiles[index]
+local function Tile(set, index)
+	local tile = set.tiles[index]
 	if tile then
 		return tile
 	end
-	tile = CreateFrame("Button", nil, dial)
+	tile = CreateFrame("Button", nil, set.parent)
 	tile:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
 	-- Where the arrow, the clock or the health stands: a tall tile's upper
 	-- middle, a short one's middle.
@@ -652,7 +657,7 @@ local function Tile(index)
 			TargetByName(this.target, true)
 		end
 	end)
-	S.tiles[index] = tile
+	set.tiles[index] = tile
 	return tile
 end
 
@@ -752,39 +757,36 @@ function SurvivorUI_DialSpan(place)
 	return S.full[place]
 end
 
--- The compass under the disc, at y; its foot comes back (y itself with none).
--- Its tiles as wide as they need and ROOM more while the row has it, each row
--- in the middle; two rows past six lairs, or when one cannot hold them.
-local function Compass(y)
-	local db = SurvivorUIDB
-	local lairs = db and db.trackerDialCompass ~= false and SurvivorUI_GuardianCompass
-		and SurvivorUI_GuardianCompass() or {}
+-- A set's tiles, the lairs' (SurvivorUI_GuardianCompass), from top down
+-- across width on its parent; its foot comes back (top itself with none).
+-- Tall: with the distance. Its tiles as wide as they need and ROOM more while
+-- the row has it, each row in the middle; two rows past six lairs, or when
+-- one cannot hold them.
+local function LayTiles(set, lairs, tall, width, top)
 	local count = table.getn(lairs)
-	for index = count + 1, table.getn(S.tiles) do
-		S.tiles[index]:Hide()
-		S.tiles[index].place = nil
+	for index = count + 1, table.getn(set.tiles) do
+		set.tiles[index]:Hide()
+		set.tiles[index].place = nil
 	end
 	if count == 0 then
-		return y
+		return top
 	end
-	local tall = db.trackerDialYards ~= false
 	local high, gap = tall and D.TALL or D.SHORT, D.TILE_GAP
-	local need = TileNeed(Tile(1), tall)
+	local need = TileNeed(Tile(set, 1), tall)
 	local perRow = count
-	if count > 6 or count * need + (count - 1) * gap > D.WIDTH then
+	if count > 6 or count * need + (count - 1) * gap > width then
 		perRow = math.ceil(count / 2)
 	end
-	local each = math.floor(math.min(need + D.ROOM, (D.WIDTH - (perRow - 1) * gap) / perRow))
-	local top = y - D.GAP
+	local each = math.floor(math.min(need + D.ROOM, (width - (perRow - 1) * gap) / perRow))
 	for index = 1, count do
-		local tile = Tile(index)
+		local tile = Tile(set, index)
 		local column, line = math.mod(index - 1, perRow), math.floor((index - 1) / perRow)
 		local inRow = math.min(perRow, count - line * perRow)
-		local left = math.floor((D.WIDTH - inRow * each - (inRow - 1) * gap) / 2 + 0.5)
+		local left = math.floor((width - inRow * each - (inRow - 1) * gap) / 2 + 0.5)
 		tile:SetWidth(each)
 		tile:SetHeight(high)
 		tile:ClearAllPoints()
-		tile:SetPoint("TOPLEFT", dial, "TOPLEFT", left + column * (each + gap), top - line * (high + gap))
+		tile:SetPoint("TOPLEFT", set.parent, "TOPLEFT", left + column * (each + gap), top - line * (high + gap))
 		PaintTile(tile, lairs[index], tall)
 		tile:Show()
 	end
@@ -792,20 +794,14 @@ local function Compass(y)
 	return top - rows * high - (rows - 1) * gap
 end
 
--- Every frame, a boss alive's mark pulsing, and each arrow at the way the
--- guardians' arrows point now (Guardians.lua turns them smoothly).
-dial:SetScript("OnUpdate", function()
-	for index = 1, table.getn(S.marks) do
-		local mark = S.marks[index]
-		if mark.pulse and mark.lit then
-			SurvivorUI_DialPulse(mark.pulse, mark.lit)
-		end
-	end
+-- Each of a set's arrows at the way the guardians' arrows point now
+-- (Guardians.lua turns them smoothly), every frame.
+local function TurnTiles(set)
 	if not SurvivorUI_GuardianAngle then
 		return
 	end
-	for index = 1, table.getn(S.tiles) do
-		local tile = S.tiles[index]
+	for index = 1, table.getn(set.tiles) do
+		local tile = set.tiles[index]
 		if tile.place and tile.arrow:IsShown() then
 			local angle = SurvivorUI_GuardianAngle(tile.place)
 			if angle then
@@ -814,6 +810,50 @@ dial:SetScript("OnUpdate", function()
 			end
 		end
 	end
+end
+
+-- The compass under the disc, at y; its foot comes back (y itself with none).
+local function Compass(y)
+	local db = SurvivorUIDB
+	local lairs = db and db.trackerDialCompass ~= false and SurvivorUI_GuardianCompass
+		and SurvivorUI_GuardianCompass() or {}
+	local foot = LayTiles(S.compass, lairs, db and db.trackerDialYards ~= false, D.WIDTH, y - D.GAP)
+	return table.getn(lairs) > 0 and foot or y
+end
+
+-- The guardians' Tiles in the Classic lines (Guardians.lua): the compass's
+-- tiles under the bosses, at y from the tracker's top, across it, always with
+-- the distance; the y under them comes back. With no head, away.
+function SurvivorUI_GuardianTiles(tracker, y)
+	local set = S.lines
+	if not tracker then
+		if set.parent then
+			set.parent:Hide()
+		end
+		return y
+	end
+	if not set.parent then
+		set.parent = CreateFrame("Frame", nil, tracker)
+		set.parent:SetAllPoints(tracker)
+		set.parent:SetScript("OnUpdate", function()
+			TurnTiles(set)
+		end)
+	end
+	set.parent:Show()
+	local lairs = SurvivorUI_GuardianCompass and SurvivorUI_GuardianCompass() or {}
+	local foot = LayTiles(set, lairs, true, tracker:GetWidth(), y - D.LINES_GAP)
+	return table.getn(lairs) > 0 and foot or y
+end
+
+-- Every frame, a boss alive's mark pulsing, and the compass's arrows turned.
+dial:SetScript("OnUpdate", function()
+	for index = 1, table.getn(S.marks) do
+		local mark = S.marks[index]
+		if mark.pulse and mark.lit then
+			SurvivorUI_DialPulse(mark.pulse, mark.lit)
+		end
+	end
+	TurnTiles(S.compass)
 end)
 
 ------------------------------------------------------------------------------

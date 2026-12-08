@@ -36,12 +36,13 @@ return function(locale)
 		ela = 0, en = 11, endl = 0, endless = 0, enm = 120, fin = 1200, ga = 0, ge = 757, gk = 4, gold = 799, gt = 757, gu = 4,
 		hp = 794, hpm = 794, hunt = "6,15", kills = 618, lairs = 4, left = 835, lives = 1, lvl = 21, nb = -1, nbc = 3,
 		nbin = -1, nbm = "rift", nbn = bosses[3], nbs = "known", pf = 4.96, ph = "playing", rift = 62, rr = 0, rrc = 100,
-		sh = 0, sl = 4, taken = 2880, target = 1320, won = 0, xp = 183, xpn = 225 }
+		sh = 0, sl = 4, taken = 2880, target = 1320, won = 0, xp = 183, xpn = 225, px = 1000, py = 2000 }
+	-- World yards (x north, y west), as AZSLAIRS sends them: 119 and 65 yards off.
 	local lairs = {
-		{ index = 1, id = 0, left = 34, name = "", state = "empty" },
-		{ index = 2, id = 4101, left = 0, name = T("Frostbrood Guardian", "霜翼守护者"), state = "awake" },
-		{ index = 3, id = 0, left = 0, name = T("Ironbound Guardian", "铁缚守护者"), state = "asleep" },
-		{ index = 4, id = 0, left = 0, name = "", state = "slain" },
+		{ index = 1, id = 0, left = 34, name = "", state = "empty", x = 1080, y = 2120 },
+		{ index = 2, id = 4101, left = 0, name = T("Frostbrood Guardian", "霜翼守护者"), state = "awake", x = 940, y = 1900 },
+		{ index = 3, id = 0, left = 0, name = T("Ironbound Guardian", "铁缚守护者"), state = "asleep", x = 1100, y = 1940 },
+		{ index = 4, id = 0, left = 0, name = "", state = "slain", x = 960, y = 2050 },
 	}
 	local elites = {
 		{ kind = "elite", id = 3001, name = T("Scourge Abomination", "天灾憎恶"), hp = 81234, hpm = 120000 },
@@ -83,8 +84,11 @@ return function(locale)
 			text = "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!", time = 50 },
 			{ id = 165, kind = "curse", boss = false, name = "", text = "诅咒降临：怪潮蜂拥而至！", time = 51 } },
 		hexes = { { key = "frailty", ["until"] = 1224, secs = 20, pct = 40 } } })
+	-- The tallest stack, with the guardians' bar: at +2 on this 720-pixel
+	-- screen it has 5 pixels to spare, and the default Tiles take 9 more than
+	-- the bar (docs/reviews/guardian-tiles.md).
 	Scene({ name = "endless-late", label = T("Long Endless run", "长时间无尽"), phase = "playing", time = 4012,
-		before = scenes[table.getn(scenes)],
+		before = scenes[table.getn(scenes)], db = { guardiansTiles = false },
 		run = Copy(run, { endl = 1, endless = 1, won = 1, bs = 4, bk = 27, ek = 23, en = 23, nbs = "unknown", nbm = "time", nb = 47,
 			nbat = 4058, nbn = "", left = 0, lvl = 112, kills = 48211, gk = 57, dealt = 987654321098, gold = 1843920, ge = 2210400, taken = 4421093,
 			hp = 21840, hpm = 25500 }),

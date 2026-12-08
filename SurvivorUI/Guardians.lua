@@ -30,6 +30,11 @@
 -- there), red once slain with the time until its lair is claimed again;
 -- over the bar, a thin line with the 8:00 achievement.
 --
+-- Or, the default, Tiles (guardiansTiles): in the run tracker under its
+-- bosses, the Tracker Ring's compass tiles (Dial.lua's
+-- SurvivorUI_GuardianTiles), a tile a lair with its arrow and how far. The
+-- bar is guardiansTiles false: a new default fills only an unset key.
+--
 -- Or a count (the options, Run tracker), of three kinds: one line in the
 -- tracker, how many lairs hold their guardian, "3 / 5 alive", orange while
 -- one is awake, and the next lair to fill ("· next 0:47"); each lair's time
@@ -686,6 +691,11 @@ local function Docked()
 	return Settings().guardiansDocked
 end
 
+-- In the tracker as Tiles rather than the bar (the counts come first).
+local function Tiled()
+	return Settings().guardiansTiles and not Settings().guardiansCount
+end
+
 -- The tracker's guardians as a count, of three kinds (the options, Run
 -- tracker): "count", the lairs held and the next one to fill; "line", each
 -- lair's time to fill again on the count's line, in place of the count;
@@ -1039,6 +1049,8 @@ end
 -- the middle of the stretch.
 function SurvivorUI_GuardianBar(head, y)
 	-- Away in the Tracker Ring's look (Dial.lua), which has its compass.
+	-- The tiles (Dial.lua) away unless they stand here.
+	local tiles = SurvivorUI_GuardianTiles or function(_, y) return y end
 	if not (active and Docked()) or (SurvivorUI_DialOn and SurvivorUI_DialOn()) then
 		if bar then
 			bar:Hide()
@@ -1046,6 +1058,7 @@ function SurvivorUI_GuardianBar(head, y)
 		if counter then
 			counter:Hide()
 		end
+		tiles()
 		return y
 	end
 	-- A count, of its three kinds.
@@ -1053,11 +1066,19 @@ function SurvivorUI_GuardianBar(head, y)
 		if bar then
 			bar:Hide()
 		end
+		tiles()
 		return DrawCount(head, y)
 	end
 	if counter then
 		counter:Hide()
 	end
+	if Tiled() and SurvivorUI_GuardianTiles then
+		if bar then
+			bar:Hide()
+		end
+		return tiles(head, y)
+	end
+	tiles()
 	if not bar then
 		bar = CreateFrame("Frame", nil, head)
 		bar.title = bar:CreateFontString(nil, "OVERLAY")
@@ -1407,7 +1428,7 @@ end)
 function SurvivorUI_ToggleGuardians(argument)
 	local settings = Settings()
 	if argument == "bar" then
-		settings.guardiansCount = nil
+		settings.guardiansCount, settings.guardiansTiles = nil, false
 		settings.guardiansDocked = not settings.guardiansDocked
 		DEFAULT_CHAT_FRAME:AddMessage("Survivor UI: the guardians "..(settings.guardiansDocked
 			and "are a bar in the run tracker." or "are a list beside the run tracker again."))
@@ -1416,7 +1437,7 @@ function SurvivorUI_ToggleGuardians(argument)
 	if argument == "north" then
 		settings.guardiansNorth = not settings.guardiansNorth or nil
 		DEFAULT_CHAT_FRAME:AddMessage("Survivor UI: the guardians' arrows "..(settings.guardiansNorth
-			and "point north up, as the minimap." or "turn with the way you walk."))
+			and "point north up, as the minimap." or "turn with the camera."))
 		return
 	end
 	settings.guardians = not settings.guardians
