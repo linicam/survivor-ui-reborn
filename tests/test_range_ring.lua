@@ -43,6 +43,14 @@ function AZS_GetPhase() return "playing" end
 
 local hero = { x = 500, y = 800, z = 12 }
 function AZS_GetPlayerPosition() return { x = hero.x, y = hero.y, z = hero.z, facing = 0 } end
+-- The rift's marks are on the zone's map (MapPins.lua's helpers, Rift.lua's AZS_RIFT.m):
+-- the hero at the map's middle, the map 1000 yards each way.
+function SurvivorUI_HeroWorld() return hero.x, hero.y, 0 end
+function SurvivorUI_HeroPlace() return 0.5, 0.5 end
+function SurvivorUI_MapShare(value) return tonumber(value) end
+AZS_ZONE = { mw = 1000, mh = 1000 }
+local downed = {}
+function AZS_GetDownedPartyMembers() return downed end
 
 local catalog = {}
 function AZS_GetWorldAnchors() return { entries = catalog, hasMore = false } end
@@ -106,11 +114,6 @@ for _, ask in ipairs(ring) do
 	round = round and math.abs(Radius(ask, 0, 0) - 30) < 1e-6 and math.abs(ask.z) < 1e-6
 end
 check("each point 30 yards round the hero, at its feet", round)
-local heroSpot = false
-for _, ask in ipairs(asked) do
-	heroSpot = heroSpot or (ask.anchorId == "player" and Radius(ask, 0, 0) < 1e-6)
-end
-check("the hero's own spot is asked for too, for the arrows", heroSpot)
 
 hero.x, hero.y = hero.x + 7, hero.y - 3
 Tick()
@@ -168,6 +171,11 @@ end
 Tick()
 local shown = Guides()
 check("on the ring: one icon for each beyond 30 yards, none for the cache 10 yards off", table.getn(shown) == 5, table.getn(shown))
+local oldArrows = 0
+for _, region in ipairs(Frames.regions) do
+	if region.point and region.icon and region:IsVisible() then oldArrows = oldArrows + 1 end
+end
+check("the old arrows round the hero are gone", oldArrows == 0, oldArrows)
 local cache = Find(shown, "PinCache", "60 yd")
 check("a cache 60 yards east: its chest and how far", cache ~= nil)
 -- The anchor that stays put is cache:1 at (560, 800): the hero is at 400 - 60, 300 on the screen.
@@ -195,15 +203,27 @@ end
 table.sort(row, function(a, b) return a.x < b.x end)
 check("row line at the hero: the lair and the boss below it go to the row", table.getn(row) == 2 and ring == 3, table.getn(row) .. " in the row, " .. ring)
 check("the row: on the line, kept 34 under the hero", row[1] and row[1].y == 266 and row[2].y == 266, row[1] and row[1].y)
-check("the row: left to right by way, 40 apart, round the hero", row[2] and row[1].x == 320 and row[2].x == 360,
-	row[1] and (row[1].x .. "," .. (row[2] and row[2].x or "")))
-check("the row: the lair's way at the left", row[1] and string.find(row[1].icon, "PinLair", 1, true) ~= nil, row[1] and row[1].icon)
+-- The hero stands at x 340: the lair straight down the screen, the boss down and to the right.
+check("the row: each where its way from the hero meets the line", row[2] and math.abs(row[1].x - 340) < 0.01
+	and math.abs(row[2].x - 374) < 0.01, row[1] and (row[1].x .. "," .. (row[2] and row[2].x or "")))
+check("the row: the lair below the hero, the boss to its right", row[1] and string.find(row[1].icon, "PinLair", 1, true) ~= nil, row[1] and row[1].icon)
 SurvivorUIDB.worldGuidesLine = 0
 Tick()
 shown = Guides()
 local anyRow = false
 for _, guide in ipairs(shown) do anyRow = anyRow or guide.way end
 check("row line at the screen's bottom: all on the ring", table.getn(shown) == 5 and not anyRow)
+
+-- The goblin treasury's portal 50 yards north on the map, a friend down 90 yards south.
+AZS_RIFT = { m = "v:0.5:0.45/x:0.1:0.1" }
+downed = { { name = "Friend", positionAvailable = true, x = 410, y = 800, z = 12 } }
+SurvivorUIDB.worldGuidesLine = nil
+Tick()
+shown = Guides()
+check("the goblin treasury's portal from the map: the game's coin, 50 yards", Find(shown, "INV_Misc_Coin_02", "50 yd") ~= nil)
+check("a mark kind the game does not name: none", table.getn(shown) == 7, table.getn(shown))
+check("a friend down: the gold cross, 90 yards", Find(shown, "HealCross", "90 yd") ~= nil)
+AZS_RIFT, downed = nil, {}
 
 SurvivorUIDB.worldGuides = false
 Tick()

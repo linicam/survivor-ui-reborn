@@ -11002,15 +11002,14 @@ do
 	WorldCheck("Caches", "worldCaches", "a chest over each cache still there, and how far")
 	WorldCheck("Light beams over caches", "worldBeams", "a column of gold light over each cache, its chest floating near the top; drawn over the world, it fades where you stand in front of it")
 	WorldCheck("Lairs", "worldLairs", "the guardian's name over its lair while it sleeps, grey; awake, over the guardian itself, orange, following it; slain, back over the lair with the time until it comes back")
-	WorldCheck("Arrows", "worldArrows", "for friends down, caches and lairs out of sight: an arrow on a ring round you toward the nearest few, with how far")
-	WorldCheck("On the ring", "worldGuides", "caches, guardians and bosses beyond your range ring: each its icon where the way to it crosses the ring, with how far; a cursed chest wears the game's curse icon, a boss's chest is gold. The bosses first, then the nearest ten. With it on, the Arrows show only friends down")
+	WorldCheck("On the ring", "worldGuides", "what the minimap marks, beyond your range ring: caches, guardians, bosses, the rift's altar and portal, the goblin treasury, crystals and friends down; each its icon where the way to it crosses the ring, with how far. A cursed chest wears the game's curse icon, a boss's chest is gold")
 	Slider(page, "Row line", 0, 100, 5, function() return SurvivorUIDB and SurvivorUIDB.worldGuidesLine or 50 end,
 		function(value)
 			SurvivorUIDB = SurvivorUIDB or {}
 			value = math.floor(value + 0.5)
 			SurvivorUIDB.worldGuidesLine = value ~= 50 and value or nil
 		end, "%d%%")
-	Note(page, "An icon on the ring below this line moves to a row on the line instead, with a small arrow for its way: 0% is the screen's bottom, 100% your character.")
+	Note(page, "An icon on the ring below this line, or behind the camera, stands on the line where its way from your character meets it, with a small arrow: 0% is the screen's bottom, 100% your character.")
 	-- The guardians' rings (WorldMarks.lua on the ground, MapPins.lua on the
 	-- minimap), by the game's rule as its 0.139.2 has it: set in Range ring.
 	Subheader(page, "Guardians")

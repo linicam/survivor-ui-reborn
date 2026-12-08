@@ -13,15 +13,17 @@
 --   sleeps there (grey); awake, over the guardian itself (orange), following
 --   it out of the lair; slain, back over the lair, greyed, with the time until
 --   the lair is claimed again in red (AZS_LAIRS' left, as Guardians.lua).
--- - Arrows: on a ring round the hero, toward the friends down, the caches and
---   the lairs out of sight, the nearest few, with how far.
--- - On the ring (worldGuides): the caches, the guardians still in their lairs
---   and the bosses alive beyond the range ring, each its icon where the way to
---   it crosses the ring round the hero, how far under it (a boss's chest in
---   gold, the cursed chest the game's own curse icon). One whose spot falls
---   below the row line (worldGuidesLine: a share of the way from the screen's
---   bottom to the hero, half at first) is in a row on that line instead, a
---   small arrow over it its way. With it on, the Arrows keep to friends down.
+-- - On the ring (worldGuides): what the game's minimap marks, beyond the range
+--   ring: the caches (a boss's chest in gold, the cursed chest the game's own
+--   curse icon), the guardians still in their lairs, the bosses alive, the
+--   rift's altar and open portal, the goblin treasury's portal, a crystal, and
+--   friends down; each its icon where the way to it crosses the ring round the
+--   hero, how far under it. One whose spot falls below the row line
+--   (worldGuidesLine: a share of the way from the screen's bottom to the hero,
+--   half at first), or out of sight, stands on that line where the way from
+--   the hero meets it, a small arrow over it its way. (Before 2026-12-08 an
+--   ellipse of arrows round the hero pointed at what was out of sight; the
+--   ring replaces it.)
 -- - Marks drawn (the Raid marks tab, "Draw the enemies' marks"): over every
 --   boss, guardian and elite of a kind ticked there, that kind's mark, all at
 --   once and with no target taken (Marks.lua leaves those kinds then). Only
@@ -59,13 +61,10 @@ local FLAT = "Interface\\ChatFrame\\ChatFrameBackground"
 local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 local READ_EVERY = 0.25
 local CELLS = 8                  -- the arrow sheet (Guardians.lua's): 8 x 8 arrows
--- The arrows' ring round the hero: a share of the screen's width across, of
--- its height up and down.
-local RING_WIDE, RING_TALL = 0.3, 0.3
-local WAY = 6                    -- yards from the hero, for an arrow's way
-local MOST_ARROWS = 6
 local SPECIAL = { "elite", "guardian", "boss", "finalBoss", "cache", "guardianLair", "downedPartyMember" }
 local ORB = "Explosive Orb"
+-- The rift's marks (AZS_RIFT.m's kinds, Rift.lua) on the range ring.
+local RIFT_LOOKS = { p = "altar", o = "portal", v = "vault", c = "crystal" }
 -- Each kind's color, for its bar and its name.
 local COLORS = {
 	elite = { 0.40, 0.90, 0.45 }, guardian = { 1.00, 0.62, 0.22 },
@@ -75,7 +74,7 @@ local MARK_KIND = { elite = "elite", guardian = "guardian", boss = "boss", final
 local GOLD = { 1.00, 0.82, 0.00 }
 local RESPAWN = { 1.00, 0.28, 0.22 }  -- an empty lair's time, as Guardians.lua's
 local DEFAULTS = {
-	worldDowned = true, worldCaches = true, worldLairs = true, worldArrows = true,
+	worldDowned = true, worldCaches = true, worldLairs = true,
 	worldOrbs = true, worldBars = false, markDrawn = true, worldBeams = true,
 	rangeMinimap = true, rangeWorld = true, worldGuides = true,
 	-- The guardians' rings (below, and MapPins.lua's on the minimap).
@@ -485,7 +484,7 @@ local function ReadAll()
 			if entry.state == "present" and On("worldCaches") then
 				local beam = On("worldBeams")
 				spot = { anchor = entry.anchorId, attachment = "position", lift = beam and BEAM_TALL * 0.8 or 1.2,
-					look = "cache", arrow = true, beam = beam }
+					look = "cache", beam = beam }
 			end
 		elseif entry.kind == "guardianLair" and (not reborn or entry.state ~= "empty") then
 			base = base or { id = entry.anchorId, x = entry.x, y = entry.y, z = entry.z }
@@ -513,17 +512,17 @@ local function ReadAll()
 				-- A state this build does not name (Reborn may call
 				-- a spawned guardian something else): still mark
 				-- the lair, as an alive one.
-				spot = { anchor = entry.anchorId, attachment = "position", lift = 3, look = "lair", arrow = true,
+				spot = { anchor = entry.anchorId, attachment = "position", lift = 3, look = "lair",
 					name = entry.name, awake = false }
 			elseif guardian and guardian.spot then
 				guardian.spot.lair = entry.name
 			elseif guardian then
 				local unit = guardian.entry
-				spot = { anchor = unit.anchorId, attachment = "overhead", lift = 0.6, look = "lair", arrow = true,
+				spot = { anchor = unit.anchorId, attachment = "overhead", lift = 0.6, look = "lair",
 					name = entry.name, awake = true, unit = unit.unitId and tostring(unit.unitId) }
 				entry = unit
 			else
-				spot = { anchor = entry.anchorId, attachment = "position", lift = 3, look = "lair", arrow = true,
+				spot = { anchor = entry.anchorId, attachment = "position", lift = 3, look = "lair",
 					name = entry.name, awake = entry.state == "awake" }
 			end
 		elseif entry.kind == "enemy" then
@@ -542,11 +541,41 @@ local function ReadAll()
 		for index = 1, table.getn(downed) do
 			local friend = downed[index]
 			if friend.positionAvailable then
-				local spot = { look = "downed", arrow = true, name = friend.name, x = friend.x, y = friend.y, z = friend.z, lift = 2.5 }
+				table.insert(guides, { look = "downed", x = friend.x, y = friend.y, z = friend.z or 0 })
+				local spot = { look = "downed", name = friend.name, x = friend.x, y = friend.y, z = friend.z, lift = 2.5 }
 				if friend.anchorStatus == "ready" and friend.anchorId then
 					spot.anchor, spot.attachment = friend.anchorId, "position"
 				end
 				table.insert(spots, spot)
+			end
+		end
+	end
+	-- The rift's marks as the game's minimap has them (AZS_RIFT.m, Rift.lua:
+	-- "kind:mx:my" split by "/", on the zone's map): the sealed portal, the
+	-- open one, the goblin treasury's portal, a crystal. Placed in the world
+	-- from the hero's own place on the map and the map's yards (AZS_ZONE's mw
+	-- and mh, as the game's Chests.lua does; else the yards worked out from
+	-- the caches and lairs, MapPins.lua).
+	local riftMarks = AZS_RIFT and AZS_RIFT.m
+	local hmx, hmy, at
+	if SurvivorUI_HeroPlace then
+		hmx, hmy = SurvivorUI_HeroPlace()
+	end
+	if SurvivorUI_HeroWorld then
+		at = { SurvivorUI_HeroWorld() }
+	end
+	if type(riftMarks) == "string" and riftMarks ~= "" and hmx and hmy and at and at[1] then
+		local across, down = tonumber(AZS_ZONE and AZS_ZONE.mw), tonumber(AZS_ZONE and AZS_ZONE.mh)
+		if not (across and down and across > 0 and down > 0) then
+			local span = SurvivorUI_MapSpan and SurvivorUI_MapSpan()
+			across, down = span and span.across, span and span.down
+		end
+		for entry in string.gfind(riftMarks, "[^/]+") do
+			local _, _, kind, mx, my = string.find(entry, "^(%a+):([^:]+):([^:]+)$")
+			mx, my = SurvivorUI_MapShare and SurvivorUI_MapShare(mx), SurvivorUI_MapShare and SurvivorUI_MapShare(my)
+			if RIFT_LOOKS[kind] and mx and my and across and down then
+				local east, south = (mx - hmx) * across, (my - hmy) * down
+				table.insert(guides, { look = RIFT_LOOKS[kind], x = at[1] - south, y = at[2] - east, z = heroAt and heroAt.z or 0 })
 			end
 		end
 	end
@@ -560,7 +589,7 @@ layer:SetAllPoints(UIParent)
 layer:SetFrameStrata("LOW")
 layer:Hide()
 
-local marks, arrows = {}, {}
+local marks = {}
 
 -- The beams under the nameplates' bars: a child of WorldFrame, on the world's
 -- own strata as the plates are (the game draws by strata, then level), placed
@@ -653,27 +682,6 @@ local function Mark(index)
 	mark.fill:SetTexture(FLAT)
 	marks[index] = mark
 	return mark
-end
-
-local function Arrow(index)
-	local arrow = arrows[index]
-	if arrow then
-		return arrow
-	end
-	arrow = CreateFrame("Frame", nil, layer)
-	arrow:SetWidth(1)
-	arrow:SetHeight(1)
-	arrow.point = arrow:CreateTexture(nil, "ARTWORK")
-	arrow.point:SetTexture(ART.."GuardianArrow")
-	arrow.point:SetWidth(26)
-	arrow.point:SetHeight(26)
-	arrow.point:SetPoint("CENTER", arrow, "CENTER", 0, 0)
-	arrow.icon = arrow:CreateTexture(nil, "OVERLAY")
-	arrow.icon:SetWidth(16)
-	arrow.icon:SetHeight(16)
-	arrow.yards = Words(arrow, 9)
-	arrows[index] = arrow
-	return arrow
 end
 
 -- The arrow sheet's cell nearest to an angle (radians, clockwise from up).
@@ -818,41 +826,6 @@ local function Paint(mark, spot, x, y, yards)
 	mark:Show()
 end
 
-local ICONS = { cache = "PinCache", lair = "PinLair", downed = "HealCross" }
-
--- An arrow on a ring round the hero's spot (hx, hy), where the line toward
--- dx, dy meets it: the screen's edge is where the panels stand, and the
--- combat text's columns stand close by the hero, so the ring is wider than
--- tall.
-local function PaintArrow(arrow, spot, hx, hy, dx, dy, yards)
-	local length = math.sqrt(dx * dx + dy * dy)
-	if length < 0.001 then
-		arrow:Hide()
-		return
-	end
-	dx, dy = dx / length, dy / length
-	local wide, tall = UIParent:GetWidth() * RING_WIDE, UIParent:GetHeight() * RING_TALL
-	local reach = 1 / math.sqrt((dx / wide) * (dx / wide) + (dy / tall) * (dy / tall))
-	arrow:ClearAllPoints()
-	arrow:SetPoint("CENTER", UIParent, "BOTTOMLEFT", hx + dx * reach, hy + dy * reach)
-	Point(arrow.point, math.atan2(dx, dy))
-	if spot.look == "downed" then
-		arrow.point:SetVertexColor(1, 0.36, 0.30, 1)
-		arrow.icon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
-	else
-		arrow.point:SetVertexColor(1, 0.82, 0.2, 1)
-		arrow.icon:SetVertexColor(1, 1, 1, 1)
-	end
-	arrow.icon:SetTexture(ART..(ICONS[spot.look] or "PinCache"))
-	arrow.icon:ClearAllPoints()
-	-- The icon and the yards on the inner side, toward the middle.
-	arrow.icon:SetPoint("CENTER", arrow, "CENTER", -dx * 24, -dy * 24)
-	arrow.yards:SetText(Yards(yards))
-	arrow.yards:ClearAllPoints()
-	arrow.yards:SetPoint("TOP", arrow.icon, "BOTTOM", 0, -1)
-	arrow:Show()
-end
-
 ------------------------------------------------------------------------------
 -- Each frame, after the camera: the spots and the arrows where the game says.
 
@@ -899,24 +872,21 @@ local function Draw()
 			table.insert(lit, table.getn(requests) - 1)
 		end
 	end
-	-- The hero's spot, for the arrows' way and the beams it stands in front of.
+	-- The hero's spot, for the beams it stands in front of.
 	local heroIndex
-	local pointing = On("worldArrows")
-	if base and heroAt and (pointing or table.getn(lit) > 0) then
+	if base and heroAt and table.getn(lit) > 0 then
 		table.insert(requests, Spot(heroAt.x, heroAt.y, heroAt.z))
 		heroIndex = table.getn(requests)
 	end
 	if table.getn(requests) == 0 or table.getn(requests) > 256 then
 		HideFrom(marks, 1)
-		HideFrom(arrows, 1)
 		HideLights(1)
 		return
 	end
 	local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
 	local entries = ok and result and result.entries or {}
 	local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	local shown, away = 0, {}
-	local guiding = On("worldGuides")
+	local shown = 0
 	for index = 1, table.getn(wanted) do
 		local entry, spot = entries[index], wanted[index]
 		if entry and entry.state == "onScreen" and entry.x then
@@ -924,9 +894,6 @@ local function Draw()
 			-- A beam's chest floats up and down a little.
 			local bob = spot.beam and 2 * math.sin(GetTime() * 2.2 + index) or 0
 			Paint(Mark(shown), spot, entry.x * ratio, entry.y * ratio + bob, entry.playerDistance or Distance(spot))
-		elseif spot.arrow and entry and (entry.state == "offscreen" or entry.state == "behindCamera")
-				and not (guiding and spot.look ~= "downed") then
-			table.insert(away, spot)
 		end
 	end
 	HideFrom(marks, shown + 1)
@@ -940,47 +907,6 @@ local function Draw()
 		end
 	end
 	HideLights(glowing + 1)
-	-- The arrows: the nearest spots out of sight, each by its way from the hero.
-	local pointed = 0
-	if pointing and hero and hero.state == "onScreen" and hero.x then
-		for index = 1, table.getn(away) do
-			away[index].yards = Distance(away[index]) or 0
-		end
-		table.sort(away, function(a, b)
-			if (a.look == "downed") ~= (b.look == "downed") then
-				return a.look == "downed"
-			end
-			return a.yards < b.yards
-		end)
-		local ways = {}
-		for index = 1, math.min(table.getn(away), MOST_ARROWS) do
-			local spot = away[index]
-			local dx, dy, dz = spot.x - heroAt.x, spot.y - heroAt.y, 0
-			local length = math.sqrt(dx * dx + dy * dy)
-			if length > 0.5 then
-				table.insert(ways, spot)
-				table.insert(requests, Spot(heroAt.x + dx / length * WAY, heroAt.y + dy / length * WAY, heroAt.z))
-			end
-		end
-		if table.getn(ways) > 0 then
-			-- Only the ways this time: the first read's are kept above.
-			local wayRequests = {}
-			for index = heroIndex + 1, table.getn(requests) do
-				table.insert(wayRequests, requests[index])
-			end
-			local fine, answer = pcall(AZS_ProjectWorldAnchors, wayRequests)
-			local points = fine and answer and answer.entries or {}
-			local hx, hy = hero.x * ratio, hero.y * ratio
-			for index = 1, table.getn(ways) do
-				local point = points[index]
-				if point and point.x and point.y then
-					pointed = pointed + 1
-					PaintArrow(Arrow(pointed), ways[index], hx, hy, point.x * ratio - hx, point.y * ratio - hy, ways[index].yards)
-				end
-			end
-		end
-	end
-	HideFrom(arrows, pointed + 1)
 end
 
 ------------------------------------------------------------------------------
@@ -1409,20 +1335,31 @@ local function DrawRing()
 end
 
 ------------------------------------------------------------------------------
--- On the ring (worldGuides): the caches, the guardians and the bosses beyond
--- the range ring, each where the way to it crosses the ring round the hero
--- (the ring's yards, else GUIDE_REACH), how far under it. Below the row line
--- (worldGuidesLine, 0 the screen's bottom to 100 the hero, GUIDE_LINE at
--- first) one leaves the ring for a row on that line, left to right by its
--- way, a small arrow over it. The bosses first, then the nearest, GUIDE_MOST
--- at most.
+-- On the ring (worldGuides): what the minimap marks, beyond the range ring,
+-- each where the way to it crosses the ring round the hero (the ring's yards,
+-- else GUIDE_REACH), how far under it. Below the row line (worldGuidesLine, 0
+-- the screen's bottom to 100 the hero, GUIDE_LINE at first), or out of sight
+-- behind the camera, one stands on that line where the way from the hero
+-- meets it, a small arrow over it; two too close are moved apart along it.
+-- Friends down and the bosses first, then the nearest, GUIDE_MOST at most.
 
 local DrawGuides
 local guideReach                 -- the ring's yards for the icons, this read
 do
-	local GUIDE_REACH, GUIDE_LINE, GUIDE_MOST = 30, 50, 10
-	local ROW_GAP, ROW_FLOOR, ROW_UNDER = 40, 26, 34  -- the row's step, its lowest, its least under the hero
-	local CURSED_ICON = "Interface\\Icons\\Spell_Shadow_CurseOfSargeras"  -- the game's own (Chests.lua)
+	local GUIDE_REACH, GUIDE_LINE, GUIDE_MOST = 30, 50, 12
+	-- The row: its least gap between two, its lowest, its least under the
+	-- hero, its least from the screen's sides and top.
+	local ROW_GAP, ROW_FLOOR, ROW_UNDER, ROW_SIDE = 34, 26, 34, 20
+	local NEAR_WAY = 2               -- yards toward one, for its way on the screen (on it even behind the hero)
+	-- The game's own icons for what its minimap marks (Chests.lua, Rift.lua).
+	local GAME_ICONS = {
+		cursed = "Interface\\Icons\\Spell_Shadow_CurseOfSargeras",
+		altar = "Interface\\Icons\\Spell_Arcane_PortalIronForge",
+		portal = "Interface\\Icons\\Spell_Arcane_PortalIronForge",
+		vault = "Interface\\Icons\\INV_Misc_Coin_02",
+		crystal = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02",
+	}
+	local FIRST = { downed = true, boss = true }
 	local pool, asks = {}, {}
 
 	local function Guide(index)
@@ -1456,16 +1393,21 @@ do
 
 	-- Its icon: a cache's chest (a boss's in gold), the cursed chest the
 	-- game's curse, a lair's skull (orange awake), a boss's (the final boss's
-	-- orange).
+	-- orange), a friend down's gold cross, the rift's marks the game's own.
 	local function PaintGuide(guide, target, x, y, way)
 		local icon = guide.icon
 		icon:SetTexCoord(0, 1, 0, 1)
 		icon:SetVertexColor(1, 1, 1, 1)
 		local size = 20
-		if target.look == "cache" and target.chest == "cursed" then
-			icon:SetTexture(CURSED_ICON)
+		local game = GAME_ICONS[target.look == "cache" and target.chest or target.look]
+		if game then
+			icon:SetTexture(game)
 			icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 			size = 18
+		elseif target.look == "downed" then
+			icon:SetTexture(ART.."HealCross")
+			icon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+			size = 22
 		elseif target.look == "cache" then
 			icon:SetTexture(ART.."PinCache")
 			if target.chest == "boss" then
@@ -1510,8 +1452,8 @@ do
 			end
 		end
 		table.sort(chosen, function(a, b)
-			if (a.look == "boss") ~= (b.look == "boss") then
-				return a.look == "boss"
+			if (FIRST[a.look] or false) ~= (FIRST[b.look] or false) then
+				return FIRST[a.look] or false
 			end
 			return a.yards < b.yards
 		end)
@@ -1520,12 +1462,12 @@ do
 			HideFrom(pool, 1)
 			return
 		end
-		-- The hero's spot; each one's spot on the ring and WAY yards toward it.
+		-- The hero's spot; each one's spot on the ring and NEAR_WAY yards toward it.
 		local requests = { Ask(1, heroAt.x, heroAt.y, heroAt.z) }
 		for index = 1, count do
 			local target = chosen[index]
 			requests[2 * index] = Ask(2 * index, heroAt.x + target.ux * reach, heroAt.y + target.uy * reach, heroAt.z)
-			requests[2 * index + 1] = Ask(2 * index + 1, heroAt.x + target.ux * WAY, heroAt.y + target.uy * WAY, heroAt.z)
+			requests[2 * index + 1] = Ask(2 * index + 1, heroAt.x + target.ux * NEAR_WAY, heroAt.y + target.uy * NEAR_WAY, heroAt.z)
 		end
 		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
 		local entries = ok and result and result.entries or {}
@@ -1551,14 +1493,42 @@ do
 				end
 			end
 		end
-		-- The row, left to right by way, in the middle under the hero.
-		table.sort(row, function(a, b) return a.wx < b.wx end)
+		-- The row: each where the line from the hero along its way meets the
+		-- row line (one whose way points up, out of sight ahead, the screen's
+		-- top; one level with the hero, the line at the screen's side), kept
+		-- off the screen's sides; left to right, two too close moved apart
+		-- from the left.
 		local y = math.max(ROW_FLOOR, math.min(line, hy - ROW_UNDER))
-		local x = hx - (table.getn(row) - 1) * ROW_GAP / 2
+		local width, top = UIParent:GetWidth(), UIParent:GetHeight() - ROW_SIDE
+		for index = 1, table.getn(row) do
+			local target = row[index]
+			local length = math.sqrt(target.wx * target.wx + target.wy * target.wy)
+			local dx, dy = target.wx / math.max(length, 0.001), target.wy / math.max(length, 0.001)
+			local level = dy > 0.05 and top or y
+			local x = hx
+			if math.abs(dy) > 0.05 then
+				x = hx + dx * (level - hy) / dy
+			else
+				x = dx < 0 and ROW_SIDE or width - ROW_SIDE
+			end
+			target.rx, target.ry = math.max(ROW_SIDE, math.min(width - ROW_SIDE, x)), level
+		end
+		table.sort(row, function(a, b)
+			if a.ry ~= b.ry then
+				return a.ry < b.ry
+			end
+			return a.rx < b.rx
+		end)
+		for index = 2, table.getn(row) do
+			local before, target = row[index - 1], row[index]
+			if target.ry == before.ry and target.rx < before.rx + ROW_GAP then
+				target.rx = before.rx + ROW_GAP
+			end
+		end
 		for index = 1, table.getn(row) do
 			local target = row[index]
 			shown = shown + 1
-			PaintGuide(Guide(shown), target, x + (index - 1) * ROW_GAP, y, math.atan2(target.wx, target.wy))
+			PaintGuide(Guide(shown), target, target.rx, target.ry, math.atan2(target.wx, target.wy))
 		end
 		HideFrom(pool, shown + 1)
 	end
