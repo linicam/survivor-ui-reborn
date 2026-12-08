@@ -1685,7 +1685,7 @@ local function MakeBar(parent)
 			for index = 1, table.getn(folded) do
 				local line = folded[index]
 				local color = line.color or ColorOf(line.name)
-				GameTooltip:AddDoubleLine(line.name, Short(line.dmg).."  |cffa0a0a0"..math.floor(line.share * 100 + 0.5).."%|r",
+				GameTooltip:AddDoubleLine(Shown(line.name, this.view), Short(line.dmg).."  |cffa0a0a0"..math.floor(line.share * 100 + 0.5).."%|r",
 					color[1], color[2], color[3], 1, 1, 1)
 			end
 			GameTooltip:AddLine(SurvivorUI_TF("Each under {1}% of the total. The button at the top shows them on their own again; /sui opt, Damage meter changes the share.",
@@ -1695,7 +1695,7 @@ local function MakeBar(parent)
 			local window = this:GetParent()
 			GameTooltip:SetOwner(window, "ANCHOR_NONE")
 			GameTooltip:SetPoint("TOPRIGHT", window, "TOPLEFT", -4, 0)
-			GameTooltip:SetText(this.line.name, this.color[1], this.color[2], this.color[3])
+			GameTooltip:SetText(Shown(this.line.name, this.view), this.color[1], this.color[2], this.color[3])
 			local word = (this.view == "healing" and "Healing") or (this.view == "party" and "Damage") or "Damage to bosses"
 			GameTooltip:AddDoubleLine(word, Short(this.line.dmg), 0.8, 0.8, 0.8, 1, 1, 1)
 			GameTooltip:AddDoubleLine(SurvivorUI_T("Share"), math.floor(this.line.share * 100 + 0.5).."%", 0.8, 0.8, 0.8, 1, 1, 1)
@@ -1881,6 +1881,18 @@ local function LastLines()
 	return lines or {}, total or 0, rate or 0
 end
 
+-- A source's name as the player's language says it, for display only (`name`
+-- stays the line's key): the game's meter names some sources in English in
+-- every language, the white damage, the summons and an amulet's proc ("The
+-- Eye of Hakkar" in the zhCN client, 2026-12-08), while others come in the
+-- client's own. A party's heroes keep their names.
+local function Shown(name, key)
+	if key == "party" or not SurvivorUI_Native then
+		return name
+	end
+	return SurvivorUI_Native(name)
+end
+
 -- A bar painted from a line of the page key: filled to its share of the top
 -- line's (top), in its color (a hero's class's), its icon, its name and rank,
 -- "(proc)", its amount and share.
@@ -1975,18 +1987,7 @@ local function PaintBar(bar, line, top, key)
 		bar.name:SetWidth(room)
 	end
 	local ranked = rank and rank > 0 and SurvivorUIDB and SurvivorUIDB.meterRanks
-	-- The white damage's row, which the game names in English in every
-	-- language: in the game's own word for it (Ближний бой, 近战).
-	-- A summon's row the same way (Felhunter, Succubus, Doomguard,
-	-- Infernal, Dreadlord, Imp, and any other summon the game reports):
-	-- shown in the game's word for it. Display only — `name` stays the
-	-- line's key, so aggregation and matching still run on English.
-	local shown = name
-	if SurvivorUI_Native then
-		if MELEE[name] or SurvivorUI_IsPet(name) or (SurvivorUI_MeterPetIcon and SurvivorUI_MeterPetIcon(name)) then
-			shown = SurvivorUI_Native(name)
-		end
-	end
+	local shown = folded and name or Shown(name, key)
 	bar.name:SetText(shown..(ranked and "  |cffbdbdbd"..SurvivorUI_RankText(rank, true).."|r" or ""))
 	-- Others: grey, as its bar.
 	if folded then

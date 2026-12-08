@@ -15,6 +15,7 @@ Popups.lua
 BuildInfo.lua
 RebornDiagnostics.lua
 LocaleData.lua
+RebornNames.lua
 Locale.lua
 Locale_zh.lua
 Locale_ru.lua

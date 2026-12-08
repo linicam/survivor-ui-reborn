@@ -3953,7 +3953,7 @@ local function DrawLoot(run)
 		-- A long name is cut, the count and "new" after it not.
 		local room = INNER - 48 - extraWidth
 		row.name:SetWidth(room)
-		row.name:SetText(item.name or "?")
+		row.name:SetText(SurvivorUI_Native(item.name or "?"))
 		local nameWidth = math.min(row.name:GetStringWidth(), room)
 		row.extra:ClearAllPoints()
 		row.extra:SetPoint("LEFT", row, "LEFT", 5 + nameWidth, 0)

@@ -16,6 +16,22 @@
 if SurvivorUI_Standby then return end
 
 local LOCALE = SurvivorUI_LOCALE or {}
+-- Reborn's own names (RebornNames.lua, from its content tables), English to
+-- each language it has, for what the original game's table lacks.
+local REBORN = SurvivorUI_REBORN_NAMES or {}
+local rebornEnglish                -- the same, each language's name to English, made at first need
+
+local function RebornEnglish(name)
+	if not rebornEnglish then
+		rebornEnglish = {}
+		for _, byEnglish in pairs(REBORN) do
+			for english, native in pairs(byEnglish) do
+				rebornEnglish[native] = rebornEnglish[native] or english
+			end
+		end
+	end
+	return rebornEnglish[name]
+end
 
 -- The game's language: its meter API names it (AZS_GetMeterCapabilities,
 -- languageCode, from the game's 0.139), as the files run and before any run,
@@ -178,6 +194,9 @@ function SurvivorUI_English(name)
 			end
 		end
 	end
+	if english == name then
+		english = RebornEnglish(name) or name
+	end
 	if english == name and language then
 		english = TalentEnglish(name)
 		if english == name then
@@ -328,7 +347,7 @@ function SurvivorUI_Native(name)
 			end
 		end
 	end
-	local native = natives[name] or loose[Loose(name)]
+	local native = natives[name] or loose[Loose(name)] or (REBORN[language] and REBORN[language][name])
 	if not native then
 		-- A pet's own spell as the combat log names it: "Imp's Fireball".
 		local _, _, pet, spell = string.find(name, "^(.-)'s (.+)$")
