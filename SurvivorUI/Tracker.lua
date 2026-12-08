@@ -24,6 +24,11 @@ local FLAT = "Interface\\ChatFrame\\ChatFrameBackground"
 local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 
 local WIDTH = 220
+-- The progress bar's thickness and the room round it, and the lines' pitch:
+-- the bar the tracker's boldest piece, the lines a little apart (the user,
+-- 2026-12-08: the panel read cramped and the bar too faint).
+local BAR_TALL, BAR_ABOVE, BAR_BELOW = 14, 3, 6
+local PITCH = 15
 local BOSS_SLOTS = 5             -- lines kept for bosses, more if the zone has more
 
 local function Settings()
@@ -241,19 +246,19 @@ head.coin:SetScript("OnUpdate", function()
 		coin.spark:Hide()
 	end
 end)
-head.timeline = HeadBar(6)
+head.timeline = HeadBar(BAR_TALL)
 head.timeline:SetStatusBarColor(0.30, 0.80, 0.35, 1)
 -- Now, at the fill's end: a thin white cap, over the fill and under the pips.
 head.now = head.timeline:CreateTexture(nil, "OVERLAY")
 head.now:SetTexture(FLAT)
 head.now:SetWidth(2)
-head.now:SetHeight(10)
+head.now:SetHeight(BAR_TALL + 4)
 head.now:SetVertexColor(1, 1, 1, 0.95)
 -- Reborn: the next boss's progress, written on the timeline itself
 -- ("Rift NN%", "in M:SS", "Boss up"). Hidden in the original game,
 -- where the timeline stays run elapsed.
 head.bossProgress = head.timeline:CreateFontString(nil, "OVERLAY")
-head.bossProgress:SetFont(SurvivorUI_FONT, 9 + FONT_BUMP, "OUTLINE")
+head.bossProgress:SetFont(SurvivorUI_FONT, 10 + FONT_BUMP, "OUTLINE")
 head.bossProgress:SetPoint("CENTER", head.timeline, "CENTER", 0, 0)
 head.bossProgress:Hide()
 head.ticks = {}
@@ -1307,8 +1312,7 @@ local function Draw(game, phase)
 			head.now:Show()
 		end
 	end
-	-- Room under it for the pips' lower half.
-	y = Put(head.timeline, y, 13)
+	y = Put(head.timeline, y - BAR_ABOVE, BAR_TALL + BAR_BELOW)
 
 	local schedule = AZS_SCHEDULE or {}
 	local count = table.getn(schedule)
@@ -1389,7 +1393,7 @@ local function Draw(game, phase)
 			line.target = nil
 			line:EnableMouse(false)
 		end
-		y = Put(line, y, 13)
+		y = Put(line, y, PITCH)
 	end
 	if reborn and endless then campaignFrozen = true end
 	for index = count + 1, table.getn(head.ticks) do
@@ -1420,14 +1424,14 @@ local function Draw(game, phase)
 		nextLine.name:SetText(SurvivorUI_T("Next boss"))
 		nextLine.name:SetTextColor(1, 1, 1)
 		nextLine.time:SetText("|cffffd24d"..SurvivorUI_TF("in {1}", Clock(nextIn)).."|r")
-		y = Put(nextLine, y, 13)
+		y = Put(nextLine, y, PITCH)
 	elseif not endless and not nextShown and rebornNext and (rebornNext.mode == "rift" or rebornNext.mode == "time") then
 		local text = SurvivorUI_RebornNextBossText and SurvivorUI_RebornNextBossText(rebornNext) or nil
 		if text then
 			nextLine.name:SetText(rebornNext.name or SurvivorUI_T("Next boss"))
 			nextLine.name:SetTextColor(1, 1, 1)
 			nextLine.time:SetText("|cffffd24d"..text.."|r")
-			y = Put(nextLine, y, 13)
+			y = Put(nextLine, y, PITCH)
 		else
 			nextLine:Hide()
 		end
@@ -1441,7 +1445,7 @@ local function Draw(game, phase)
 		slainLine.name:SetTextColor(0.82, 0.50, 1.00)
 		slainLine.time:SetText(minis and SurvivorUI_TF("Bosses {1} · minibosses {2}", slain, minis) or slain)
 		slainLine.time:SetTextColor(1, 1, 1)
-		y = Put(slainLine, y, 13)
+		y = Put(slainLine, y, PITCH)
 	else
 		head.endlessSlain:Hide()
 	end
@@ -1489,7 +1493,7 @@ local function Draw(game, phase)
 				line:EnableMouse(line.target ~= nil)
 			end
 			line.time:SetTextColor(1, 1, 1)
-			y = Put(line, y, 13)
+			y = Put(line, y, PITCH)
 		end
 		for i = table.getn(riftBosses) + 1, table.getn(head.riftBossLines) do
 			head.riftBossLines[i]:Hide()
@@ -1524,7 +1528,7 @@ local function Draw(game, phase)
 				line.name:SetHeight(13)
 			end
 			line.name:SetTextColor(1, 0.45, 0.45)
-			y = Put(line, y, 13)
+			y = Put(line, y, PITCH)
 		end
 		for i = table.getn(curseItems) + 1, table.getn(head.curseLines) do
 			head.curseLines[i]:Hide()
@@ -1544,7 +1548,7 @@ local function Draw(game, phase)
 			head.riftLine.name:SetTextColor(0.75, 0.55, 1.00)
 			head.riftLine.time:SetText(got .. " / " .. need)
 			head.riftLine.time:SetTextColor(1, 1, 1)
-			y = Put(head.riftLine, y, 13)
+			y = Put(head.riftLine, y, PITCH)
 		elseif head.riftLine then
 			head.riftLine:Hide()
 		end

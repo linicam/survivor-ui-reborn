@@ -70,7 +70,7 @@ local D = {
 	-- air), ROOM more while the row has it.
 	TALL = 32, SHORT = 24, HUB = 11, FOOT = 7, PAD = 8, ROOM = 2, TILE_GAP = 6,
 	ARROW = 20,            -- an arrow's shadow, the least a tile holds
-	LINES_GAP = 4,         -- the Classic lines' last line to their Tiles, as close as the lines sit
+	LINES_GAP = 6,         -- the Classic lines' last line to their Tiles, as the progress bar to the lines
 }
 
 -- The rings' art (make_dial_rings.py): each ring's middle radius, of the

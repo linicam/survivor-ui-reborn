@@ -3892,13 +3892,15 @@ do
 		end
 		y = y - 1 - 24 - 12
 		local gone = length > 0 and math.min(1, seconds / length) or 1
-		TR.Box(self, 0.12, 0.12, 0.15, 0.9, nil, "BORDER", x0, y, TR.WIDTH, 6)
+		-- Tracker.lua's bar: BAR_TALL thick, BAR_ABOVE and BAR_BELOW round it.
+		y = y - 3
+		TR.Box(self, 0.12, 0.12, 0.15, 0.9, nil, "BORDER", x0, y, TR.WIDTH, 14)
 		local fill = m.endless and { 0.70, 0.40, 1.00 } or { 0.30, 0.80, 0.35 }
 		if gone > 0 then
-			TR.Box(self, fill[1], fill[2], fill[3], 1, nil, "ARTWORK", x0, y, TR.WIDTH * gone, 6)
+			TR.Box(self, fill[1], fill[2], fill[3], 1, nil, "ARTWORK", x0, y, TR.WIDTH * gone, 14)
 		end
 		if not m.endless and gone < 1 then
-			TR.Box(self, 1, 1, 1, 0.95, nil, "OVERLAY", nil, nil, 2, 10):SetPoint("CENTER", self, "TOPLEFT", x0 + TR.WIDTH * gone, y - 3)
+			TR.Box(self, 1, 1, 1, 0.95, nil, "OVERLAY", nil, nil, 2, 18):SetPoint("CENTER", self, "TOPLEFT", x0 + TR.WIDTH * gone, y - 7)
 		end
 		local nextShown
 		for index = 1, table.getn(m.bosses or {}) do
@@ -3910,14 +3912,14 @@ do
 			end
 			local at = tonumber(boss.at) or 0
 			local spot = length > 0 and TR.WIDTH * math.min(1, at / length) or TR.WIDTH
-			local edge = TR.Pip(self, x0 + spot, y - 3, isNext and "next" or state, boss.final)
+			local edge = TR.Pip(self, x0 + spot, y - 7, isNext and "next" or state, boss.final)
 			if isNext and at > seconds then
 				local label = TR.Word(self, 8, "OUTLINE", { 1, 0.55, 0.15 }, TR.Clock(at - seconds))
 				local half = label:GetStringWidth() / 2 + 1
 				label:SetPoint("BOTTOM", edge, "TOP", math.max(half, math.min(TR.WIDTH - half, spot)) - spot, -1)
 			end
 		end
-		return y - 13
+		return y - 14 - 6
 	end
 
 	-- A boss's line (Tracker.lua's FillBossLine), kind "up", "next", "due" or
@@ -3950,7 +3952,7 @@ do
 		elseif kind == "dead" and boss.fell then
 			time:SetText("|cff8a8a8a"..TR.Clock(at).."  /|r  "..TR.Clock(boss.fell))
 		end
-		return y - 13
+		return y - 15
 	end
 
 	-- Two of the bosses' lines: the one alive (else the next, as it will look
@@ -3980,7 +3982,7 @@ do
 			end
 			TR.Word(self, 9, "OUTLINE", TR.STATE.dead, SurvivorUI_T("Bosses slain")):SetPoint("LEFT", self, "TOPLEFT", x0, y - 6.5)
 			TR.Word(self, 9, "OUTLINE", TR.WHITE, fell.." / "..count):SetPoint("RIGHT", self, "TOPLEFT", x0 + TR.WIDTH, y - 6.5)
-			return y - 13
+			return y - 15
 		end
 		local boss = {}
 		for key, value in pairs(bosses[first]) do
@@ -9450,7 +9452,7 @@ do
 	-- arrow at HUB from a tile's top, the distance at FOOT from its foot, a
 	-- tile its words' width and PAD, ROOM more while the row has it.
 	DL.D = { R = 82, TOP = 8, OUT = 72, THIN = 62, THIN_INNER = 60.5, RIM = 81, CLOCK = 7, GAP = 8, DOT = 64 / 60, LABEL = 91,
-		TALL = 32, SHORT = 24, HUB = 11, FOOT = 7, PAD = 8, ROOM = 2, TILE_GAP = 6, ARROW = 20, LINES_GAP = 4 }
+		TALL = 32, SHORT = 24, HUB = 11, FOOT = 7, PAD = 8, ROOM = 2, TILE_GAP = 6, ARROW = 20, LINES_GAP = 6 }
 	DL.C = {
 		green = { 0.40, 0.88, 0.48 }, endless = { 0.70, 0.40, 1.00 }, track = { 0.14, 0.19, 0.125 },
 		orange = { 1.00, 0.60, 0.24 }, orangeTrack = { 0.20, 0.16, 0.09 }, violet = { 0.72, 0.52, 1.00 }, red = { 1.00, 0.35, 0.28 },
