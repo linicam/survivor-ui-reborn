@@ -1,6 +1,6 @@
 -- Host regressions for the guardians' arrows (Guardians.lua) on the frame
--- stand-in: straight up is the way the hero last walked, not the facing the
--- game reports, which stays the camera's way as the hero walks.
+-- stand-in: straight up is the way the camera looks, read from the hero and
+-- two points beside them projected to the screen, whichever way the hero walks.
 -- Run from the repository root: lua tests/test_guardian_arrows.lua
 table.getn = table.getn or function(t) return #t end
 math.mod = math.mod or math.fmod
@@ -17,7 +17,8 @@ local function check(name, condition, detail)
 	end
 end
 local function near(name, got, want)
-	check(name, got and math.abs(got - want) < 0.06, "got=" .. tostring(got) .. " want=" .. tostring(want))
+	local off = got and math.abs(math.mod(got - want + 3 * math.pi, 2 * math.pi) - math.pi)
+	check(name, off and off < 0.06, "got=" .. tostring(got) .. " want=" .. tostring(want))
 end
 
 local Frames = dofile("tests/support/frames.lua").Install()
@@ -34,11 +35,30 @@ DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 GameTooltip = Frames.CreateFrame("GameTooltip", "GameTooltip")
 function SurvivorUI_RebornActive() return true end
 
--- The game's facing: the camera's way, the same whichever way the hero walks.
-local CAMERA = 1.6
+-- Reborn's GetPlayerFacing stand-in: always 0, whichever way the camera looks.
 local hero = { x = 1000, y = 2000 }
-function SurvivorUI_HeroWorld() return hero.x, hero.y, -CAMERA end
+function SurvivorUI_HeroWorld() return hero.x, hero.y, 0 end
 function SurvivorUI_WorldWay(px, py, x, y) return py - y, px - x end
+
+-- A camera looking `camera.way` (radians, clockwise from north) and tilted, so
+-- the ground's depth shows at `camera.tilt` of its width. Offsets from the
+-- hero in yards: x north, y west. `camera.off` puts every point off the
+-- screen, `camera.mirror` flips the screen.
+local camera = { way = 0.9, tilt = 0.55 }
+function AZS_ProjectWorldAnchors(requests)
+	local entries = {}
+	for index, request in ipairs(requests) do
+		local north, east = request.offset.x, -request.offset.y
+		local ahead = north * math.cos(camera.way) + east * math.sin(camera.way)
+		local right = -north * math.sin(camera.way) + east * math.cos(camera.way)
+		if camera.mirror then
+			right = -right
+		end
+		entries[index] = camera.off and { state = "offscreen" }
+			or { state = "onScreen", x = 640 + 20 * right, y = 360 + 20 * camera.tilt * ahead }
+	end
+	return { entries = entries }
+end
 
 local runTime = 30
 function AZS_GetPhase() return "playing" end
@@ -88,33 +108,38 @@ local function Angle()
 	return compass and compass[1] and compass[1].angle
 end
 
-Tick(1)
-near("standing at the start, the game's facing stands in", SurvivorUI_GuardianHeading(), -CAMERA)
+Tick(1.5)
+near("the camera's way is straight up", SurvivorUI_GuardianHeading(), 0.9)
+near("the guardian to the north points by its bearing less the camera's way", Angle(), Bearing() - 0.9)
 
 Walk(0, 10)
-near("walked east: straight ahead is east", SurvivorUI_GuardianHeading(), math.pi / 2)
-near("walked east: the guardian to the north points left", Angle(), Bearing() - math.pi / 2)
+near("walking east keeps the camera's way", SurvivorUI_GuardianHeading(), 0.9)
+near("walking east: the arrow still turns by the camera", Angle(), Bearing() - 0.9)
 
-Tick(3)
-near("standing still keeps the way last walked", Angle(), Bearing() - math.pi / 2)
+camera.way = -2.0
+Tick(1.5)
+near("the camera turned: straight up turns with it", SurvivorUI_GuardianHeading(), -2.0)
+near("the camera turned: the arrow turns with it", Angle(), Bearing() + 2.0)
 
-Walk(10, 0)
-near("walked north: straight ahead is north", SurvivorUI_GuardianHeading(), 0)
-near("walked north: the guardian ahead points by its bearing", Angle(), Bearing())
-check("walked straight at it: the guardian is ahead", SurvivorUI_GuardianCompass()[1].ahead == true)
+camera.way = Bearing()
+Tick(1.5)
+near("the camera looking at the guardian: its arrow points straight up", Angle(), 0)
+check("the camera looking at the guardian: it is ahead", SurvivorUI_GuardianCompass()[1].ahead == true)
 
-Walk(0, -10)
-near("walked west: the guardian to the north points right", Angle(), Bearing() + math.pi / 2)
+camera.off = true
+Tick(1.5)
+near("the hero off the screen: the game's facing stands in", SurvivorUI_GuardianHeading(), 0)
+camera.off = nil
 
-hero.x = hero.x - 100
-Tick(1)
-near("a 100-yard jump is no walk", SurvivorUI_GuardianHeading(), -math.pi / 2)
+camera.mirror = true
+Tick(0.2)
+near("a mirrored answer: the game's facing stands in", SurvivorUI_GuardianHeading(), 0)
+camera.mirror = nil
 
 SurvivorUIDB.guardiansNorth = true
-hero.x, hero.y = 1000, 2000
-Tick(0.2)
-Walk(0, 10)
-near("North up: the arrow keeps the guardian's bearing whichever way walked", Angle(), Bearing())
+camera.way = 2.4
+Tick(1.5)
+near("North up: the arrow keeps the guardian's bearing whichever way the camera looks", Angle(), Bearing())
 check("North up: nothing is ahead", not SurvivorUI_GuardianCompass()[1].ahead)
 
 print(string.format("%d passed, %d failed", passed, failed))

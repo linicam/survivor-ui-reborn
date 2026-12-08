@@ -10,20 +10,17 @@
 -- lit faintly in its color. A name too long for its room goes by its first
 -- words' initials ("K. Taskmaster").
 --
--- The arrows turn with the way the hero last walked: straight up is straight
--- ahead, and they turn smoothly. The facing AZS_GetPlayerPosition reports
--- (GetPlayerFacing first) follows the camera, not the hero's model, as the
--- hero walks (MapPins.lua, "You on the minimap"; in Reborn the arrows kept
--- the map's way), so it only stands in until the hero first moves. /sui
--- guardians north points them north up instead, as the minimap does.
+-- The arrows turn with the camera: straight up is the way it looks, and they
+-- turn smoothly. /sui guardians north points them north up instead, as the
+-- minimap does.
 --
 -- Over the list, the achievement "Slay four guardians before 8:00": how many
 -- fell before 8:00 and the time left, green once four did. (Original game
 -- only: the Reborn API documents no such goal, so in Reborn the line is
 -- not drawn; the lairs' positions, health and respawn countdowns are.)
 --
--- Walking straight at a guardian turns its arrow gold, with a glow; within 10
--- yards of a living one, its line (or stretch) flashes.
+-- A living guardian straight up the screen turns its arrow gold, with a
+-- glow; within 10 yards of a living one, its line (or stretch) flashes.
 --
 -- Or, with "Guardians as a bar in the run tracker" (/sui guardians bar), a bar
 -- inside the tracker, under its bosses: a stretch a lair, in the lairs'
@@ -62,8 +59,7 @@ local WIDTH = 210
 local ROW = 14
 local CELLS = 8               -- the arrow sheet: 8 x 8 arrows, each turned 360/64 more
 local GOAL, GOAL_TIME = 4, 480
-local STEP = 1.5              -- yards walked before the way walked counts
-local JUMP = 40               -- yards at once: a port, not a walk
+local PROBE = 5              -- yards from the hero to the points projected for the camera's way
 local MARGIN = 10             -- yards nearer before a line passes another
 local TURN = 8                -- how quickly an arrow turns to its way (per second)
 local ARROW, NEAR = 12, 15    -- an arrow's size, and the nearest living guardian's
@@ -257,9 +253,7 @@ local fallen = {}       -- [lair index] = the run second its guardian last fell
 local lastState = {}    -- [lair index] = its state at the last look
 local before = 0        -- guardians slain before 8:00
 local lastTime          -- the run clock at the last look
-local wayX, wayY        -- where the hero stood when the way was last taken, in yards east and south
-local walked            -- the way last walked (radians, clockwise from north), nil until walked
-local heading           -- the way the arrows take as straight ahead: walked, else the game's facing
+local heading           -- the way the arrows take as straight up: the camera's, else the game's facing
 local order = {}        -- the lairs' indexes, in the order shown
 local wanted = {}       -- [lair index] = the way its arrow should point
 local shownAngle = {}   -- [lair index] = the way its arrow points now, on its way there
@@ -272,7 +266,7 @@ local handle            -- the list's move handle (Mover.lua), off while the bar
 
 local function NewRun()
 	fallen, lastState, before, order = {}, {}, 0, {}
-	wayX, wayY, walked, heading = nil, nil, nil, nil
+	heading = nil
 end
 
 local function Running()
@@ -280,21 +274,37 @@ local function Running()
 	return phase == "playing" or phase == "choosing" or phase == "paused"
 end
 
--- The way walked, from the hero's last few yards (east and south). A jump of
--- 40 yards at once, a port or a new map, starts again from there.
-local function Walked(atEast, atSouth)
-	if not wayX then
-		wayX, wayY = atEast, atSouth
-		return
+-- The way the camera looks (radians, clockwise from north): the ground's
+-- line straight up the screen, from the hero and the points PROBE yards north
+-- and east of them on the screen. Reborn's client has no GetPlayerFacing
+-- (!AzerothSurvivorsCompat stands in 0), and its camera turns on its own (the
+-- right stick, Controller.lua). Nil while any of the three is off the screen.
+local function CameraWay()
+	if not AZS_ProjectWorldAnchors then
+		return nil
 	end
-	local east, south = atEast - wayX, atSouth - wayY
-	local far = east * east + south * south
-	if far > JUMP * JUMP then
-		wayX, wayY = atEast, atSouth
-	elseif far >= STEP * STEP then
-		walked = math.atan2(east, -south)
-		wayX, wayY = atEast, atSouth
+	local ok, answer = pcall(AZS_ProjectWorldAnchors, {
+		{ anchorId = "player", attachment = "position", offset = { x = 0, y = 0, z = 0 } },
+		{ anchorId = "player", attachment = "position", offset = { x = PROBE, y = 0, z = 0 } },
+		{ anchorId = "player", attachment = "position", offset = { x = 0, y = -PROBE, z = 0 } },
+	})
+	local points = ok and answer and answer.entries
+	if not points then
+		return nil
 	end
+	for index = 1, 3 do
+		if not (points[index] and points[index].state == "onScreen" and points[index].x and points[index].y) then
+			return nil
+		end
+	end
+	local nx, ny = points[2].x - points[1].x, points[2].y - points[1].y
+	local ex, ey = points[3].x - points[1].x, points[3].y - points[1].y
+	-- Seen from above, north lies a quarter turn anticlockwise of east; a
+	-- flat or mirrored answer says nothing of the camera.
+	if ex * ny - nx * ey <= 0 then
+		return nil
+	end
+	return math.atan2(-nx, ex)
 end
 
 -- Each awake guardian's health, by its id (the game's AZS_UNITS).
@@ -397,8 +407,7 @@ local function Draw()
 	lastTime = time
 
 	-- The hero's place: in the world's yards when the game sends it (0.97 on,
-	-- every map); else on the map. The arrows' ahead is the way walked from
-	-- either; till the hero walks, the game's facing.
+	-- every map); else on the map.
 	local px, py, facing
 	if SurvivorUI_HeroWorld then
 		px, py, facing = SurvivorUI_HeroWorld()
@@ -407,18 +416,13 @@ local function Draw()
 		facing = -GetPlayerFacing()
 	end
 	local heroX, heroY, span
-	if px then
-		Walked(-py, -px)
-	else
+	if not px then
 		if SurvivorUI_HeroPlace then
 			heroX, heroY = SurvivorUI_HeroPlace()
 		end
 		span = SurvivorUI_MapSpan and SurvivorUI_MapSpan()
-		if heroX and span then
-			Walked(heroX * span.across, heroY * span.down)
-		end
 	end
-	heading = walked or facing
+	heading = CameraWay() or facing
 	local north = Settings().guardiansNorth
 	local healths = Healths()
 	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
@@ -896,7 +900,7 @@ end
 -- order, from the last look, each its place, name, state ("asleep", "awake",
 -- "empty"), how far, the way its arrow points (radians, clockwise from up,
 -- as the bar's: North up as chosen; nil not known), the time to its return
--- slain, its health awake, and whether walked straight at. nil out of a run
+-- slain, its health awake, and whether straight up the screen. nil out of a run
 -- or with the guardians off.
 function SurvivorUI_GuardianCompass()
 	if not active then
@@ -1139,7 +1143,7 @@ end
 
 -- Every frame, each arrow turns a little toward its way, the short way round.
 -- The nearest living guardian's arrow is larger and breathes; its shadow
--- turns with it. Walked straight at, it turns gold over a glow; within 10
+-- turns with it. Straight up the screen, it turns gold over a glow; within 10
 -- yards, its line or stretch flashes.
 local function TurnOne(piece, place, step)
 	local arrow, shadow = piece.arrow, piece.shadow

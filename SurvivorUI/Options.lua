@@ -4447,7 +4447,7 @@ do
 			"An arrow toward each guardian on its stretch. Off: a stretch still flashes as you come near.",
 			usable = function() return TR.Way() == "bar" end, why = "Only for the bar: A bar, under Guardians." },
 		{ "North up", OnlyIfOn("guardiansNorth"), Call("SurvivorUI_ToggleGuardians", "north"),
-			"The arrows point north up, as the minimap does. Off: they turn with you, straight up straight ahead." },
+			"The arrows point north up, as the minimap does. Off: they turn with the camera, straight up the way it looks." },
 	})
 
 	Kit.Section(tab, "Coin","The coin, left of the clock: gold while your gold pays for the next cache, red while not. The Kills & gold line's coin has a shine of its own, in that tab. Your level and its experience: the XP bar tab.")
@@ -10001,7 +10001,7 @@ do
 			"How far each lair is, under its arrow. Off: the tiles shorter, a slain one's wait in place of its clock; the distance still under the mouse.",
 			usable = DL.CompassOn, why = "The compass is off." },
 		{ "North up", OnlyIfOn("guardiansNorth"), Call("SurvivorUI_ToggleGuardians", "north"),
-			"The arrows point north up, as the minimap does. Off: they turn with you, straight up straight ahead.",
+			"The arrows point north up, as the minimap does. Off: they turn with the camera, straight up the way it looks.",
 			usable = DL.CompassOn, why = "The compass is off." },
 	})
 	Kit.Size(tab, "Size", 0.5, 2, 0.05,
