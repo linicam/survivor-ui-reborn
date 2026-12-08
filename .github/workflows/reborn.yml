@@ -131,7 +131,6 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mv dist/SurvivorUI-Reborn.zip "dist/SurvivorUI-Reborn-v$version.zip"
-          mv dist/SurvivorUI-Reborn-Diagnostics-Helper.zip "dist/SurvivorUI-Reborn-Diagnostics-Helper-v$version.zip"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ "${version##*.}" = "0" ]; then echo "prerelease=false"; else echo "prerelease=true"; fi >> "$GITHUB_OUTPUT"
 
@@ -149,6 +148,7 @@ jobs:
           } > dist/notes.md
           cat dist/notes.md
 
+      # The diagnostics helper stays in the CI artifact: it uploads only to the private diagnostics repository.
       - name: Attach ZIP to the release
         uses: softprops/action-gh-release@v2
         with:
@@ -156,6 +156,5 @@ jobs:
           prerelease: ${{ steps.names.outputs.prerelease }}
           files: |
             dist/SurvivorUI-Reborn-v${{ steps.names.outputs.version }}.zip
-            dist/SurvivorUI-Reborn-Diagnostics-Helper-v${{ steps.names.outputs.version }}.zip
           fail_on_unmatched_files: true
           body_path: dist/notes.md

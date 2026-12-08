@@ -35,5 +35,4 @@ a part the game already discarded reports a gap, and the capture is
 incomplete. The local `export` folder mirrors what was verified on GitHub.
 See `DIAGNOSTICS.md` in the addon repository for the fields.
 
-After a successful upload, tell Muse or ChatGPT:
-"Analyze the latest diagnostic session."
+After a successful upload, ask for an analysis of the latest diagnostic session.

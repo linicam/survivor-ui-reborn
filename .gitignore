@@ -20,9 +20,6 @@ SurvivorUI/Fonts/*
 !SurvivorUI/Fonts/Numbers/
 # A face kept for local development only
 SurvivorUI/Media/
-# The installer is built by installer\build.bat and attached to releases
-installer/*.exe
-
 # Built packages (scripts/package.sh output; rebuilt by CI)
 dist/
 

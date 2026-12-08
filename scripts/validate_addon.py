@@ -95,7 +95,7 @@ def main():
             errors.append(f"{addon}: version {version!r} is not MAJOR.MINOR.PATCH")
 
     if args.zip_path:
-        for forbidden in ("tests/", "scripts/", ".github/", "installer/", "docs/"):
+        for forbidden in ("tests/", "scripts/", ".github/", "docs/"):
             if any(n.startswith(forbidden) or f"/{forbidden}" in n for n in names):
                 errors.append(f"zip must not contain {forbidden}")
 

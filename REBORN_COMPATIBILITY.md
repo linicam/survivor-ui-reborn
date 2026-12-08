@@ -638,7 +638,7 @@ SurvivorUI-Reborn.zip
 ```
 
 No parent directory inside the archive, no `.git`, tests, scripts, CI
-config, installer, or docs. `dist/` is git-ignored; CI rebuilds it.
+config, or docs. `dist/` is git-ignored; CI rebuilds it.
 
 GitHub Actions (`.github/workflows/reborn.yml`) runs on pushes to
 `main` / `reborn-compat`, pull requests to `main`, and manual dispatch:

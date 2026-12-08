@@ -3,7 +3,7 @@
 ## Setup (once)
 
 1. Install `SurvivorUI-Reborn.zip` into `Interface/AddOns/`.
-2. Extract `SurvivorUI-Reborn-Diagnostics-Helper.zip` anywhere.
+2. Extract `SurvivorUI-Reborn-Diagnostics-Helper.zip` anywhere. It is in the `SurvivorUI-Reborn` artifact of a CI run, not in the releases: it uploads only to the maintainer's private diagnostics repository.
 3. In game: `/sui reborn record auto on`
 4. Run `Test-Diagnostics.bat` once (no gameplay needed). It uploads a
    synthetic session to `test/` in the private diagnostics
@@ -15,7 +15,7 @@
 2. Complete one run and briefly start a second.
 3. Exit the game completely.
 4. Double-click `Upload-Diagnostics.bat`.
-5. Ask Muse or ChatGPT to analyze the latest diagnostic session.
+5. Ask for an analysis of the latest diagnostic session.
 
 ## Recording
 

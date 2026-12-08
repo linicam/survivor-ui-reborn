@@ -104,7 +104,7 @@ These come from the game client and cannot be worked around by an addon:
 
 ## Diagnostics
 
-Survivor UI can record a run for bug reports: `/sui reborn record auto on`, then play. The diagnostics helper (`SurvivorUI-Reborn-Diagnostics-Helper-vX.Y.Z.zip` in each release) uploads the newest session. See [`DIAGNOSTICS.md`](DIAGNOSTICS.md).
+Found a bug? Open an [issue](https://github.com/linicam/survivor-ui-reborn/issues). For testing, Survivor UI can record runs (`/sui reborn record`); see [`DIAGNOSTICS.md`](DIAGNOSTICS.md).
 
 ## Versions
 

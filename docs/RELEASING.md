@@ -34,9 +34,7 @@ A version whose PATCH is 0 is a release; any other is a test build.
    git push origin v1.1.0
    ```
 
-4. The tag's CI run builds the addons again. It first checks that the tag matches the `.toc` version (`scripts/version.py check --tag`), then creates the GitHub release "Survivor UI Reborn v<version>" with two assets:
-   - `SurvivorUI-Reborn-v<version>.zip`, the addons;
-   - `SurvivorUI-Reborn-Diagnostics-Helper-v<version>.zip`, the diagnostics helper.
+4. The tag's CI run builds the addons again. It first checks that the tag matches the `.toc` version (`scripts/version.py check --tag`), then creates the GitHub release "Survivor UI Reborn v<version>" with `SurvivorUI-Reborn-v<version>.zip`, the addons. The diagnostics helper is only in the run's `SurvivorUI-Reborn` artifact: it uploads to the private diagnostics repository, which players cannot reach.
 
    The release's notes are how to install it, then its entries in both changelogs (`scripts/version.py notes v<version>`). A test build's release is marked as a prerelease; its notes have its changelog entries only if it has any.
 

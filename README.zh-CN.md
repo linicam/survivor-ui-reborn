@@ -104,7 +104,7 @@ Survivor UI Reborn 从 morderous 为原版 Azeroth Survivors 制作的 [Survivor
 
 ## 诊断
 
-Survivor UI 可以记录冒险用于报告问题：输入 `/sui reborn record auto on` 后正常游戏。每个版本附带的诊断助手（`SurvivorUI-Reborn-Diagnostics-Helper-vX.Y.Z.zip`）可以上传最新的记录。详见 [`DIAGNOSTICS.md`](DIAGNOSTICS.md)（英文）。
+发现问题请提交 [issue](https://github.com/linicam/survivor-ui-reborn/issues)。Survivor UI 可以记录冒险用于测试（`/sui reborn record`），详见 [`DIAGNOSTICS.md`](DIAGNOSTICS.md)（英文）。
 
 ## 版本
 
