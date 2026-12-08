@@ -267,9 +267,8 @@ the terminal reserve: a window cut by the stop is dropped and counted there
 rather than displacing `session_stop`.
 
 **`spell_cd` rows** (`key,edge,cd,cdmax,at,prev,t,runTime,phase,cast`): casts
-and readies of Drain Life, Corruption, Curse of Agony, Shadow Bolt, Searing
-Pain, Immolate, Unstable Affliction, Metamorphosis and Demonic Empowerment
-while their `cdmax` is below 10 s (longer cooldowns are `effect_edge`
+and readies of every spell on the `AZSSPELLS` line, any class, while its
+`cdmax` is below 10 s (longer cooldowns are `effect_edge`
 cooldown edges). `cast` is a `cd` above the previous line's `cd` less the run
 seconds since, by more than 0.25 s: a hold stops the run clock, so neither a
 frozen nor a counting `cd` in a hold is a cast. `ready` is `cd` reaching 0. `at`

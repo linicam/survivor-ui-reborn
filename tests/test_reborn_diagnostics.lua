@@ -972,11 +972,11 @@ group("cooldown samples", function()
 	AZS_SPELLS[3].cd, AZS_SPELLS[4].cd = 3.0, 2.8
 	local lineAt = clock + 1 - 1000
 	line(1)
-	AZS_SPELLS[3].cd = 2.0
+	AZS_SPELLS[3].cd, AZS_SPELLS[4].cd = 2.0, 1.8
 	line(1)
-	AZS_SPELLS[3].cd = 1.0
+	AZS_SPELLS[3].cd, AZS_SPELLS[4].cd = 1.0, 0.8
 	line(1)
-	AZS_SPELLS[3].cd = 0
+	AZS_SPELLS[3].cd, AZS_SPELLS[4].cd = 0, 0
 	line(1)
 	line(1)
 	-- A cast just before a choice hold, then the hold: the run clock stops
@@ -1009,16 +1009,16 @@ group("cooldown samples", function()
 		table.insert(kinds, f[1] .. ":" .. f[2])
 	end
 	eq("samples: the format names the fields", samples and samples.data.format, "key,edge,cd,cdmax,at,prev,t,runTime,phase,cast")
-	eq("samples: casts and a ready, none in the hold", table.concat(kinds, " "),
-		"drain_life:cast drain_life:ready drain_life:cast drain_life:cast")
+	eq("samples: every spell's casts and readies, none in the hold", table.concat(kinds, " "),
+		"drain_life:cast fear:cast drain_life:ready fear:ready drain_life:cast drain_life:cast")
 	local cast = rows[1] and split(rows[1], ",")
 	check("samples: the cast estimate is on the client clock, from the line's stamp",
 		cast and math.abs(tonumber(cast[10]) - (tonumber(cast[5]) - 0.2)) < 0.011, cast and cast[10])
 	eq("samples: raw cd and cdmax", cast and (cast[3] .. "/" .. cast[4]), "3/3.2")
 	eq("samples: the phase", cast and cast[9], "playing")
-	local ready = rows[2] and split(rows[2], ",")
+	local ready = rows[3] and split(rows[3], ",")
 	check("samples: the previous line's stamp bounds a ready", ready and math.abs(tonumber(ready[5]) - tonumber(ready[6]) - 1) < 0.011)
-	local held = rows[3] and split(rows[3], ",")
+	local held = rows[5] and split(rows[5], ",")
 	eq("samples: a cast before the hold keeps its phase", held and held[9], "choosing")
 	eq("samples: rate limited within half a second", samples and samples.data.dropped and samples.data.dropped.spacing, 1)
 	UnitAura, UnitExists = nil, nil

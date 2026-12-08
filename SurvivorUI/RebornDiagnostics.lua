@@ -85,11 +85,9 @@ local AURA_EVENTS = { SPELL_AURA_APPLIED = "applied", SPELL_AURA_REFRESH = "refr
 	SPELL_CAST_SUCCESS = "cast" }
 local AURA_FORMAT, AURA_RUN_ROWS = "event,spell,src,dst,t,runTime,phase", 400
 -- Raw cooldown samples for short cooldowns (research mode): casts and readies
--- of these keys while their cdmax is below COOLDOWN_EDGE_MIN, at most one per
+-- of every spell on the line while its cdmax is below COOLDOWN_EDGE_MIN, at most one per
 -- key every SAMPLE_SPACING client seconds and SAMPLE_PER_CDMAX of each edge per
 -- effective cooldown.
-local SAMPLE_KEYS = { drain_life = 689, corruption = 172, curse_of_agony = 980, shadow_bolt = 686, searing_pain = 5676,
-	immolate = 348, unstable_affliction = 30108, metamorphosis = 47241, demonic_empowerment = 47193 }
 local SAMPLE_SPACING, SAMPLE_PER_CDMAX, SAMPLE_RUN_ROWS = 0.5, 8, 1200
 -- cd arrives in tenths and the run clock interpolates between lines.
 local CAST_TOLERANCE = 0.25
@@ -780,7 +778,7 @@ local function SampleSpells(rows)
 	local at = (tonumber(AZS_SPELLS_AT) or Now()) - sessionStart
 	for _, row in ipairs(rows) do
 		local key = type(row) == "table" and row.key
-		local spell, cd, cdmax = SAMPLE_KEYS[key], key and tonumber(row.cd), key and tonumber(row.cdmax)
+		local spell, cd, cdmax = key and tonumber(row.spell), key and tonumber(row.cd), key and tonumber(row.cdmax)
 		if spell and cd and cdmax then
 			local prior, edge = sampleState[key], nil
 			if prior and cdmax < COOLDOWN_EDGE_MIN then
