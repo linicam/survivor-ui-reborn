@@ -201,11 +201,17 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 				Check(text.left >= -0.5 and text.bottom >= -0.5 and text.right <= W + 0.5 and text.top <= H + 0.5,
 					name .. ": '" .. Plain(text.region.text) .. "' stays on screen")
 			end
+			-- A hover's tooltip, like the popups, stands above the HUD and may cover
+			-- it while it shows, but never the list it belongs to.
+			if spec.hover then
+				local tip, list = Box(scene, GameTooltip), Box(scene, SurvivorUIBuild)
+				Check(tip and list and not Overlap(tip, list), name .. ": the hovered row's tooltip clears the Build list")
+			end
 			if not spec.popups then
 				for i = 1, table.getn(texts) do
 					for j = i + 1, table.getn(texts) do
 						local a, b = texts[i], texts[j]
-						if a.owner ~= b.owner then
+						if a.owner ~= b.owner and a.owner ~= GameTooltip and b.owner ~= GameTooltip then
 							Check(not Overlap(a, b), name .. ": '" .. Plain(a.region.text) .. "' (" .. tostring(a.owner:GetName())
 								.. ") overlaps '" .. Plain(b.region.text) .. "' (" .. tostring(b.owner:GetName()) .. ")")
 						end

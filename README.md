@@ -100,7 +100,7 @@ lifecycle, privacy, upload, and replay details.
 | `/sui sample` | Plays a sample of every combat number as set |
 | `/sui guardians` | The guardians' list: on or off |
 | `/sui guardians north` | Its arrows north up, or turning with the camera |
-| `/sui guardians bar` | The guardians as a bar in the run tracker, or a list beside it |
+| `/sui guardians bar` | The guardians as tiles in the run tracker, or a list beside it |
 | `/sui pins` | Prints what the minimap's cache and lair pins read, to check them |
 | `/sui chat 10` | Chat text size, 8 to 18 |
 | `/splates normal` | Plates on the rank and file too, or not (the default); also `elites`, `guardians`, `bosses` |
@@ -158,12 +158,12 @@ Unit frames and the action bar, in one centered row under the hero:
 - A flat, dark tooltip with smaller type. An ability's tooltip is laid out again: its name in its school's color, the school, the cooldown, the range and the crit at a glance, the description's numbers standing out, then its upgrades, bonuses and talents, a line each.
 - Friz Quadrata on every piece of interface text, chat and nameplates included, or a face of your own (see Font below).
 - Combat text in place of Default: beside the hero, each hit with its source's icon (a weapon for melee and shots) in its damage meter color, the crits on the right, the heals rising over the hero and the hits taken falling under the action bar; each column moves where you want it, and one source's hits close together add up (`1.2k x3`). Where, how far, the look and what shows are all yours to set; or Default, or none at all.
-- A run tracker under the minimap, in the manner of a Mythic+ timer: the zone, the lives left, the time gone against the zone's full length (the time gone alone in endless mode), a timeline with a tick for every boss, under it the boss alive or next with its place among the zone's bosses ("Ragnaros 2/5"; or every boss on a line of its own, in `/sui opt`, Run tracker), colored by where it stands (grey to come, white next, orange alive, green slain), and the level's progress. It stands in for the Default clock.
+- A run tracker under the minimap, in the manner of a Mythic+ timer: the zone, the lives left, the time gone against the zone's full length (the time gone alone in endless mode), a timeline with a tick for every boss, under it the boss alive or next with its place among the zone's bosses ("Ragnaros 2/5"), colored by where it stands (grey to come, white next, orange alive, green slain), and the level's progress. It stands in for the Default clock.
 - A run panel on the left, under the loot list: the run so far, the same numbers as the game's victory screen (time survived, level, kills, elites, guardians and bosses slain, damage dealt and taken, damage per second, gold earned, caches opened). Hover a row for more: the damage meter, damage taken by source, gold and rerolls.
 - A damage meter under the build list, in place of Default, as many lines as fit the screen or as you set, a scroll bar for the rest: one bar per source of damage, with its damage and its share. Hover a line for its card: damage per second, and its critical strikes (biggest, last, average, smallest) and normal hits. The buttons under its title switch pages: each source's damage a second, the last 30 seconds, the run's healing, or in a co-op run each hero's damage. The + at its corner opens more windows, each on a page of its own, and the last button opens the meter now: the last 30 seconds, since its own Reset, or the boss fight.
 - Boss bars at the top of the screen: every boss alive and every awake lair guardian, with its health and its debuffs (icons that drain to grey as they run out), at any distance. Click one to target it. Off for a new install from v3.0.53, the plates showing the bosses: `/sui bosses` brings them.
 - A DoT and fear counter over the action bar: over each damage over time spell's button, how many of it are out on the enemies, counted by their ticks; over a fear's (Psychic Scream, Intimidating Shout...), how many enemies it holds now. In the spell's damage meter color.
-- A guardians' list against the run tracker's left side, small and with no background: a line a lair, with a little arrow toward it, the guardian's name, how far it is, and asleep, awake with its health, or slain at its second and back in so many seconds. The arrows turn with the camera (or point north up). In the run tracker (the default), the guardians are tiles under the bosses, as the Tracker Ring's compass: a tile a lair with its arrow and how far; or a bar, or a count, in `/sui opt`, Run tracker. Over it, the achievement "Slay four guardians before 8:00": how many fell before 8:00.
+- A guardians' list against the run tracker's left side, small and with no background: a line a lair, with a little arrow toward it, the guardian's name, how far it is, and asleep, awake with its health, or slain at its second and back in so many seconds. The arrows turn with the camera (or point north up). In the run tracker (the default), the guardians are tiles under the bosses, as the Tracker Ring's compass: a tile a lair with its arrow and how far; or a list or a count, in `/sui opt`, Run tracker. Over it, the achievement "Slay four guardians before 8:00": how many fell before 8:00.
 - Caches and lairs on the minimap, on every map, instances too: a golden chest for each cache, a horned skull for each guardian's lair (grey once empty); one out of range waits on the minimap's edge, pointing the way.
 - With the game's Store Level-Ups, a Level Up! button over the action bar for the levels waiting, in place of the game's; the levels waiting by your level too.
 - Kills, gold and the next cache's price on a line under the minimap (or the action bar), a red skull and a coin that shines when the cache can be paid, in place of the Default box; what it shows and in what order is yours to set (Kills & gold tab).
@@ -192,7 +192,7 @@ Commands:
 | `/sui sample` | Plays a sample of every combat number as set |
 | `/sui guardians` | The guardians' list: on or off |
 | `/sui guardians north` | Its arrows north up, or turning with the camera |
-| `/sui guardians bar` | The guardians as a bar in the run tracker, or a list beside it |
+| `/sui guardians bar` | The guardians as tiles in the run tracker, or a list beside it |
 | `/sui pins` | Prints what the minimap's cache and lair pins read, to check them |
 | `/sui chat 10` | Chat text size, 8 to 18 (default 10) |
 | `/sui run` | Shows or hides the run panel |
@@ -279,6 +279,10 @@ Newest first. The version is also in each addon's `.toc`, so it shows in the gam
 ### Survivor UI Reborn v1.0.0
 
 The first version of this fork under its own name and version line, for Azeroth Survivors Reborn. It starts from Survivor UI v3.0.68; what it changes for Reborn is in [`REBORN_COMPATIBILITY.md`](REBORN_COMPATIBILITY.md) and the reports in [`docs/reviews`](docs/reviews). It cannot be installed together with Survivor UI: both use the same folders.
+
+- The run tracker shows one boss line under its progress bar: the boss alive, else the next, with its place among the zone's bosses ("Ragnaros 2/5"); once none is left, how many fell.
+- The guardians in the run tracker are tiles, as the Tracker Ring's compass: a tile a lair with an arrow toward its guardian and how far. The thin bar and its options are gone; the list and the counts stay.
+- On the range ring: chests, guardians and bosses beyond it, each its icon in its direction with how far (a cursed chest with the game's curse icon, a boss's chest in gold); those low on the screen in a row under your character, the row's line set in World markers.
 
 ### v3.0.68, 2026-11-13
 

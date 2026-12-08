@@ -169,20 +169,12 @@ AZS_SCHEDULE[1].state, AZS_SCHEDULE[2].state = "up", "due"
 Draw()
 check("one line: the boss alive comes first", Has(head, "First  1/2") and not Has(head, "Last"), Shown(head))
 AZS_SCHEDULE[1].state = "dead"
-SurvivorUIDB.trackerBossList = "all"
-Draw()
-check("every boss: a line each", Has(head, "First") and Has(head, "Last") and not Has(head, "2/2"), Shown(head))
-SurvivorUIDB.trackerBossList = nil
 Line({ ph = "playing", t = 905, endl = 1, endless = 1, nbs = "unknown", nbm = "time", nbin = 120, nbc = 3, nbn = "",
 	nbat = 1025, bk = 2, bt = 2, left = -1 })
 Draw(1.5)
 eq("endless: the Endless line takes over", NextTime(), "in 1:58")
 check("endless, one line: how many of the Campaign's fell", Has(head, "Bosses slain") and Has(head, "1 / 2")
 	and not Has(head, "First"), Shown(head))
-SurvivorUIDB.trackerBossList = "all"
-Draw()
-check("endless, every boss: the Campaign rows stay", Has(head, "First") and Has(head, "Last"), Shown(head))
-SurvivorUIDB.trackerBossList = nil
 check("endless: no Campaign countdown left", not Has(head, "in 14:"), Shown(head))
 Draw(60)
 eq("endless: counts down", NextTime(), "in 0:58")

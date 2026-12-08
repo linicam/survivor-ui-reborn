@@ -1,7 +1,7 @@
 -- Host regressions for the guardians' Tiles in the run tracker's Classic
 -- lines: Tracker.lua, Guardians.lua and Dial.lua on the frame stand-in. A
 -- tile a lair under the bosses, its arrow turning with the camera and how far,
--- the default; the bar, a count and the Tracker Ring's compass in its place
+-- the default; the list, a count and the Tracker Ring's compass in its place
 -- when chosen.
 -- Run from the repository root: lua tests/test_guardian_tiles.lua
 table.getn = table.getn or function(t) return #t end
@@ -30,7 +30,7 @@ function SurvivorUI_TF(text, ...)
 	return (string.gsub(text, "{(%d)}", function(i) return tostring(values[tonumber(i)]) end))
 end
 -- A new install's guardians (SurvivorUI.lua's DEFAULTS).
-SurvivorUIDB = { tracker = true, guardiansDocked = true, guardiansTiles = true }
+SurvivorUIDB = { tracker = true, guardiansDocked = true }
 DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 GameTooltip = Frames.CreateFrame("GameTooltip", "GameTooltip")
 AZS_RequestAbilities = function() end
@@ -147,14 +147,16 @@ camera.way = -1.2
 Frame(0.016)
 check("tiles: one frame after the camera turns, the arrow has turned", north.arrow.cell == Cell(1.2), north.arrow.cell)
 
--- The bar, chosen (Options' "A bar" keeps guardiansTiles false).
-SurvivorUIDB.guardiansTiles = false
+-- The list, chosen: out of the tracker.
+SurvivorUIDB.guardiansDocked = false
 Settle()
-check("bar: no tile shown", Count(Tiles(head)) == 0, Count(Tiles(head)))
-check("bar: its title shown", string.find(Words(head), "| Guardians |", 1, true), Words(head))
+check("list: no tile in the tracker", Count(Tiles(head)) == 0, Count(Tiles(head)))
+check("list: the list shows the guardians' distances", SurvivorUIGuardians:IsVisible()
+	and string.find(Words(SurvivorUIGuardians), "60 yd", 1, true), Words(SurvivorUIGuardians))
+SurvivorUIDB.guardiansDocked = true
 
 -- A count stands in for the tiles too.
-SurvivorUIDB.guardiansTiles, SurvivorUIDB.guardiansCount = true, "count"
+SurvivorUIDB.guardiansCount = "count"
 Settle()
 check("count: no tile shown", Count(Tiles(head)) == 0, Count(Tiles(head)))
 check("count: the count shown", string.find(Words(head), "2 / 3 alive", 1, true), Words(head))

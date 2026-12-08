@@ -21,19 +21,12 @@
 -- not drawn; the lairs' positions, health and respawn countdowns are.)
 --
 -- A living guardian straight up the screen turns its arrow gold, with a
--- glow; within 10 yards of a living one, its line (or stretch) flashes.
+-- glow; within 10 yards of a living one, its line flashes.
 --
--- Or, with "Guardians as a bar in the run tracker" (/sui guardians bar), a bar
--- inside the tracker, under its bosses: a stretch a lair, in the lairs'
--- order, green while its guardian is there (orange while awake) with its arrow
--- in the middle (while awake, its health in its place: the fight is right
--- there), red once slain with the time until its lair is claimed again;
--- over the bar, a thin line with the 8:00 achievement.
---
--- Or, the default, Tiles (guardiansTiles): in the run tracker under its
--- bosses, the Tracker Ring's compass tiles (Dial.lua's
--- SurvivorUI_GuardianTiles), a tile a lair with its arrow and how far. The
--- bar is guardiansTiles false: a new default fills only an unset key.
+-- Or, the default (guardiansDocked; /sui guardians bar switches it with the
+-- list), tiles in the run tracker under its bosses: the Tracker Ring's compass
+-- tiles (Dial.lua's SurvivorUI_GuardianTiles), a tile a lair with its arrow
+-- and how far.
 --
 -- Or a count (the options, Run tracker), of three kinds: one line in the
 -- tracker, how many lairs hold their guardian, "3 / 5 alive", orange while
@@ -51,7 +44,7 @@
 -- with it (v3.0.56); or, Free (the options, Run tracker, Advanced), it
 -- stands on its own: hold Alt to move it. /sui guardians hides it.
 --
--- In the tracker's Tracker Ring look (Dial.lua), the bar and the count give way
+-- In the tracker's Tracker Ring look (Dial.lua), the tiles and the count give way
 -- to the dial's compass, a tile a lair (SurvivorUI_GuardianCompass), and so
 -- does the list while it hangs there.
 
@@ -79,13 +72,12 @@ local AWAKE = { 1.00, 0.55, 0.15 }
 local RESPAWN = { 1.00, 0.28, 0.22 }
 local NAME = { 0.88, 0.88, 0.90 }
 local GREEN = { 0.35, 0.90, 0.40 }
-local HELD = { 0.30, 0.80, 0.35 }  -- the bar's green, the tracker timeline's
 -- The living by how near: the nearest lightest, the farthest darkest.
 local NEARNESS = {
 	{ 0.78, 1.00, 0.62 }, { 0.36, 0.86, 0.40 }, { 0.15, 0.56, 0.22 }, { 0.06, 0.30, 0.10 },
 }
-local BAR_HEIGHT, BAR_GAP, BAR_TOP = 9, 3, 6
-local LINE = 12                    -- the thin line over the bar
+local BAR_HEIGHT, BAR_TOP = 9, 6     -- Run History's copy of the guardians (a bar); the count's gap
+local LINE = 12                    -- the count's line in the tracker
 
 local function Settings()
 	SurvivorUIDB = SurvivorUIDB or {}
@@ -263,12 +255,12 @@ local heading           -- the way the arrows take as straight up: the camera's,
 local order = {}        -- the lairs' indexes, in the order shown
 local wanted = {}       -- [lair index] = its bearing from the hero (radians, clockwise from north)
 local shownAngle = {}   -- [lair index] = the bearing its arrow shows now, on its way there
-local byPlace = {}      -- [lair index] = its entry at the last look (the bar reads it)
+local byPlace = {}      -- [lair index] = its entry at the last look (the tiles and the count read it)
 local active = false    -- a run with lairs, and the guardians on
-local goalText, goalColor = "", MUTED  -- the achievement's line, for the bar too
+local goalText, goalColor = "", MUTED  -- the achievement's line, for the count and Run History too
 local nearest           -- the lair of the nearest living guardian
 local clock = 0         -- seconds, for the nearest arrow's breath
-local handle            -- the list's move handle (Mover.lua), off while the bar stands in
+local handle            -- the list's move handle (Mover.lua), off while the tracker holds the guardians
 
 local function NewRun()
 	fallen, lastState, before, order = {}, {}, 0, {}
@@ -596,110 +588,18 @@ local function Draw()
 end
 
 ------------------------------------------------------------------------------
--- The bar in the run tracker.
+-- In the run tracker: the tiles (Dial.lua), or a count.
 
--- A thin white outline, shown under the mouse on what a click can target.
-local function Outline(frame)
-	local edges = {}
-	for _, side in pairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-		local edge = frame:CreateTexture(nil, "OVERLAY")
-		edge:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
-		edge:SetVertexColor(1, 1, 1, 0.9)
-		if side == "TOP" or side == "BOTTOM" then
-			edge:SetHeight(1)
-			edge:SetPoint(side.."LEFT", frame, side.."LEFT", 0, 0)
-			edge:SetPoint(side.."RIGHT", frame, side.."RIGHT", 0, 0)
-		else
-			edge:SetWidth(1)
-			edge:SetPoint("TOP"..side, frame, "TOP"..side, 0, 0)
-			edge:SetPoint("BOTTOM"..side, frame, "BOTTOM"..side, 0, 0)
-		end
-		edge:Hide()
-		table.insert(edges, edge)
-	end
-	frame:SetScript("OnEnter", function()
-		if this.target then
-			for _, edge in pairs(edges) do
-				edge:Show()
-			end
-		end
-	end)
-	frame:SetScript("OnLeave", function()
-		for _, edge in pairs(edges) do
-			edge:Hide()
-		end
-	end)
-end
-
-local bar
 local counter                   -- the count, a line in the tracker
-local segments = {}
-
-local function Segment(index)
-	local segment = segments[index]
-	if segment then
-		return segment
-	end
-	segment = {}
-	-- The stretch's own room (dark, seen where an awake guardian's health has
-	-- drained), its fill over it, the shadow, the arrow on top.
-	segment.back = bar:CreateTexture(nil, "BACKGROUND")
-	segment.back:SetTexture(FLAT)
-	segment.back:SetVertexColor(0.12, 0.12, 0.15, 0.9)
-	segment.fill = bar:CreateTexture(nil, "BORDER")
-	segment.fill:SetTexture(FLAT)
-	segment.fill:SetPoint("TOPLEFT", segment.back, "TOPLEFT", 0, 0)
-	segment.shadow = bar:CreateTexture(nil, "ARTWORK")
-	segment.shadow:SetTexture(ART.."GuardianArrow")
-	segment.shadow:SetVertexColor(0, 0, 0, 0.85)
-	segment.shadow:SetPoint("CENTER", segment.back, "CENTER", 0, 0)
-	segment.glow = bar:CreateTexture(nil, "ARTWORK")
-	segment.glow:SetTexture(ART.."PaceGlow")
-	segment.glow:SetBlendMode("ADD")
-	segment.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
-	segment.glow:SetPoint("CENTER", segment.back, "CENTER", 0, 0)
-	segment.glow:Hide()
-	segment.arrow = bar:CreateTexture(nil, "OVERLAY")
-	segment.arrow:SetTexture(ART.."GuardianArrow")
-	segment.arrow:SetPoint("CENTER", segment.back, "CENTER", 0, 0)
-	segment.flash = bar:CreateTexture(nil, "ARTWORK")
-	segment.flash:SetTexture(FLAT)
-	segment.flash:SetBlendMode("ADD")
-	segment.flash:SetAllPoints(segment.back)
-	segment.flash:Hide()
-	-- With the health in the tracker, a click on a living one's stretch targets
-	-- it (by its name, the only way 1.12 has: an elite of the same name may
-	-- come first).
-	segment.button = CreateFrame("Frame", nil, bar)
-	segment.button:SetAllPoints(segment.back)
-	segment.button:SetScript("OnMouseUp", function()
-		if this.target and TargetByName then
-			TargetByName(this.target, true)
-		end
-	end)
-	Outline(segment.button)
-	segment.color = { 1, 1, 1 }
-	segment.time = bar:CreateFontString(nil, "OVERLAY")
-	segment.time:SetFont(SurvivorUI_FONT, 8 + FONT_BUMP, "OUTLINE")
-	segment.time:SetPoint("CENTER", segment.back, "CENTER", 0, 0)
-	segment.time:SetTextColor(1, 1, 1)
-	segments[index] = segment
-	return segment
-end
 
 local function Docked()
 	return Settings().guardiansDocked
 end
 
--- In the tracker as Tiles rather than the bar (the counts come first).
-local function Tiled()
-	return Settings().guardiansTiles and not Settings().guardiansCount
-end
-
 -- The tracker's guardians as a count, of three kinds (the options, Run
 -- tracker): "count", the lairs held and the next one to fill; "line", each
 -- lair's time to fill again on the count's line, in place of the count;
--- "row", the count, and under it a cell a lair. nil: the bar. (true, before
+-- "row", the count, and under it a cell a lair. nil: the tiles. (true, before
 -- v3.0.37, is "count".)
 local function CountStyle()
 	local count = Settings().guardiansCount
@@ -716,16 +616,6 @@ end
 -- Laid on holder, y under its middle; kept on holder.cells. Each lair:
 -- { empty, awake, text } (the tracker's, or Run History's copy of it).
 local CELL_GAP, PIP = 6, 8
-
--- The bar's own choices (the options, Run tracker): the arrows, and how
--- thick it is.
-local function BarArrows()
-	return Settings().guardiansBarArrows ~= false
-end
-
-local function BarHeight()
-	return tonumber(Settings().guardiansBarHeight) or BAR_HEIGHT
-end
 
 -- A box round the count and the cells under it, so the line reads as one:
 -- a thin grey frame over a dark wash, as the run's tags wear theirs. Its
@@ -898,7 +788,7 @@ function SurvivorUI_GuardianSnapshot()
 	local soonest = Soonest()
 	local shot = {
 		count = CountStyle(), alive = 0, awake = 0, next = soonest and Clock(soonest) or nil,
-		height = not CountStyle() and BarHeight() or nil,
+		height = not CountStyle() and BAR_HEIGHT or nil,
 		goal = goalText, goalColor = { goalColor[1], goalColor[2], goalColor[3] }, lairs = {},
 	}
 	for _, place in pairs(places) do
@@ -930,7 +820,7 @@ end
 -- For the run tracker's Tracker Ring (Dial.lua), its compass: the lairs in their
 -- order, from the last look, each its place, name, state ("asleep", "awake",
 -- "empty"), how far, the way its arrow points (radians, clockwise from up,
--- as the bar's: North up as chosen; nil not known), the time to its return
+-- as the list's: North up as chosen; nil not known), the time to its return
 -- slain, its health awake, and whether straight up the screen. nil out of a run
 -- or with the guardians off.
 function SurvivorUI_GuardianCompass()
@@ -1045,142 +935,26 @@ local function DrawCount(head, y)
 end
 
 -- Laid out by the run tracker (Tracker.lua) under its bosses, at y; the y
--- under it comes back, so the tracker makes room. The arrow and the words in
--- the middle of the stretch.
+-- under it comes back, so the tracker makes room: the tiles (Dial.lua), or a
+-- count of its kinds.
 function SurvivorUI_GuardianBar(head, y)
-	-- Away in the Tracker Ring's look (Dial.lua), which has its compass.
-	-- The tiles (Dial.lua) away unless they stand here.
 	local tiles = SurvivorUI_GuardianTiles or function(_, y) return y end
+	-- Away in the Tracker Ring's look (Dial.lua), which has its compass.
 	if not (active and Docked()) or (SurvivorUI_DialOn and SurvivorUI_DialOn()) then
-		if bar then
-			bar:Hide()
-		end
 		if counter then
 			counter:Hide()
 		end
 		tiles()
 		return y
 	end
-	-- A count, of its three kinds.
 	if CountStyle() then
-		if bar then
-			bar:Hide()
-		end
 		tiles()
 		return DrawCount(head, y)
 	end
 	if counter then
 		counter:Hide()
 	end
-	if Tiled() and SurvivorUI_GuardianTiles then
-		if bar then
-			bar:Hide()
-		end
-		return tiles(head, y)
-	end
-	tiles()
-	if not bar then
-		bar = CreateFrame("Frame", nil, head)
-		bar.title = bar:CreateFontString(nil, "OVERLAY")
-		bar.title:SetFont(SurvivorUI_FONT, 9 + FONT_BUMP, "OUTLINE")
-		bar.title:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 3)
-		bar.title:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-		bar.title:SetText(SurvivorUI_T("Guardians"))
-		bar.goal = bar:CreateFontString(nil, "OVERLAY")
-		bar.goal:SetFont(SurvivorUI_FONT, 9 + FONT_BUMP, "OUTLINE")
-		bar.goal:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 3)
-	end
-	local width, thick = head:GetWidth(), BarHeight()
-	bar:SetWidth(width)
-	bar:SetHeight(thick)
-	bar:ClearAllPoints()
-	bar:SetPoint("TOP", head, "TOP", 0, y - BAR_TOP - LINE)
-	bar.goal:SetText(goalText)
-	bar.goal:SetTextColor(goalColor[1], goalColor[2], goalColor[3])
-	bar:Show()
-	local places = {}
-	for place in pairs(byPlace) do
-		table.insert(places, place)
-	end
-	table.sort(places)
-	local count = table.getn(places)
-	local each = (width - BAR_GAP * (count - 1)) / math.max(count, 1)
-	-- The living, nearest first, for their greens.
-	local living = {}
-	for _, place in pairs(places) do
-		if byPlace[place].alive and byPlace[place].yards then
-			table.insert(living, place)
-		end
-	end
-	table.sort(living, function(a, b) return byPlace[a].yards < byPlace[b].yards end)
-	local rank = {}
-	for index = 1, table.getn(living) do
-		rank[living[index]] = index
-	end
-	for index = 1, count do
-		local place = places[index]
-		local entry = byPlace[place]
-		local segment = Segment(index)
-		segment.back:ClearAllPoints()
-		segment.back:SetPoint("TOPLEFT", bar, "TOPLEFT", (index - 1) * (each + BAR_GAP), 0)
-		segment.back:SetWidth(each)
-		segment.back:SetHeight(thick)
-		segment.fill:SetHeight(thick)
-		segment.back:Show()
-		-- Awake, the fill is its health, draining from the right.
-		local share = 1
-		local color
-		if not entry.alive then
-			color = RESPAWN
-		elseif entry.state == "awake" then
-			color = AWAKE
-			share = entry.share or 1
-		else
-			color = NEARNESS[math.min(rank[place] or 1, table.getn(NEARNESS))]
-		end
-		segment.fill:SetWidth(math.max(1, each * share))
-		segment.fill:SetVertexColor(color[1], color[2], color[3], 0.9)
-		segment.fill:Show()
-		local clickable = entry.alive
-		segment.button.target = clickable and entry.name or nil
-		segment.button:EnableMouse(clickable and true or false)
-		local fighting = entry.state == "awake"
-		if entry.alive and not fighting and wanted[place] then
-			-- Without the arrows, the stretch still flashes up close.
-			segment.place = place
-			if BarArrows() then
-				segment.arrow:Show()
-				segment.shadow:Show()
-			else
-				segment.arrow:Hide()
-				segment.shadow:Hide()
-			end
-		else
-			segment.place = nil
-			segment.arrow:Hide()
-			segment.shadow:Hide()
-		end
-		if fighting then
-			segment.time:SetText(entry.share and string.format("%d%%", entry.share * 100 + 0.5) or SurvivorUI_T("FIGHT"))
-			segment.time:Show()
-		elseif not entry.alive and entry.left and entry.left > 0 then
-			segment.time:SetText(Clock(entry.left))
-			segment.time:Show()
-		else
-			segment.time:Hide()
-		end
-	end
-	for index = count + 1, table.getn(segments) do
-		segments[index].fill:Hide()
-		segments[index].back:Hide()
-		segments[index].arrow:Hide()
-		segments[index].shadow:Hide()
-		segments[index].glow:Hide()
-		segments[index].flash:Hide()
-		segments[index].time:Hide()
-		segments[index].place = nil
-	end
-	return y - BAR_TOP - LINE - thick
+	return tiles(head, y)
 end
 
 -- Every frame, each arrow's bearing turns a little toward its lair's, the
@@ -1239,9 +1013,6 @@ local function Turn(elapsed)
 	local step = math.min(1, elapsed * TURN)
 	for _, row in pairs(rows) do
 		TurnOne(row, row.place, step)
-	end
-	for _, segment in pairs(segments) do
-		TurnOne(segment, segment.place, step)
 	end
 end
 
@@ -1355,7 +1126,7 @@ function SurvivorUI_GuardianListRoom(content)
 	return 0
 end
 
--- Hung, or with the bar in the tracker, the list has no place of its own
+-- Hung, or with the guardians in the tracker, the list has no place of its own
 -- to move to: its move handle (Mover.lua) away.
 local function Still()
 	if handle then
@@ -1380,7 +1151,7 @@ function SurvivorUI_PlaceGuardians()
 end
 
 -- The reading goes on while there is a run with lairs, the list shown or the
--- bar in the tracker.
+-- guardians in the tracker.
 local updater = CreateFrame("Frame")
 local wait = 0
 updater:SetScript("OnUpdate", function()
@@ -1396,7 +1167,7 @@ updater:SetScript("OnUpdate", function()
 	Turn(arg1)
 end)
 
--- The list shown during a run with lairs on its map, unless the bar stands in.
+-- The list shown during a run with lairs on its map, unless the tracker holds them.
 local watcher = CreateFrame("Frame")
 local watchWait = 0
 watcher:SetScript("OnUpdate", function()
@@ -1428,10 +1199,10 @@ end)
 function SurvivorUI_ToggleGuardians(argument)
 	local settings = Settings()
 	if argument == "bar" then
-		settings.guardiansCount, settings.guardiansTiles = nil, false
+		settings.guardiansCount = nil
 		settings.guardiansDocked = not settings.guardiansDocked
 		DEFAULT_CHAT_FRAME:AddMessage("Survivor UI: the guardians "..(settings.guardiansDocked
-			and "are a bar in the run tracker." or "are a list beside the run tracker again."))
+			and "are tiles in the run tracker." or "are a list beside the run tracker again."))
 		return
 	end
 	if argument == "north" then

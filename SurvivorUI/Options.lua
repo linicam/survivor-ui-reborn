@@ -3299,10 +3299,9 @@ do
 	end
 
 	-- The guardians' way to show, as Guardians.lua reads it: guardiansCount
-	-- "count", "line" or "row" (true, before v3.0.37, is "count"), else in
-	-- the tracker (guardiansDocked) the tiles (guardiansTiles) or the bar, or
-	-- the list; off with the guardians off. The bar keeps guardiansTiles
-	-- false, since a new default fills only an unset key (SurvivorUI.lua).
+	-- "count", "line" or "row" (true, before v3.0.37, is "count"), else the
+	-- tiles in the tracker (guardiansDocked) or the list; off with the
+	-- guardians off.
 	function TR.Way()
 		local db = DB()
 		if db.guardians == false then
@@ -3312,10 +3311,7 @@ do
 		if count then
 			return count == true and "count" or count
 		end
-		if not db.guardiansDocked then
-			return "list"
-		end
-		return db.guardiansTiles and "tiles" or "bar"
+		return db.guardiansDocked and "tiles" or "list"
 	end
 
 	function TR.SetWay(choice)
@@ -3324,7 +3320,6 @@ do
 		if choice ~= "off" then
 			db.guardiansDocked = choice ~= "list"
 			db.guardiansCount = TR.COUNTS[choice] and choice or nil
-			db.guardiansTiles = choice == "tiles"
 		end
 	end
 
@@ -3973,74 +3968,26 @@ do
 				first = index
 			end
 		end
-		if DB().trackerBossList ~= "all" then
-			-- One line (Tracker.lua): the boss alive or next, its place after its name.
-			if not first then
-				local fell = 0
-				for index = 1, count do
-					fell = fell + ((m.endless or bosses[index].state == "dead") and 1 or 0)
-				end
-				TR.Word(self, 9, "OUTLINE", TR.STATE.dead, SurvivorUI_T("Bosses slain")):SetPoint("LEFT", self, "TOPLEFT", x0, y - 6.5)
-				TR.Word(self, 9, "OUTLINE", TR.WHITE, fell.." / "..count):SetPoint("RIGHT", self, "TOPLEFT", x0 + TR.WIDTH, y - 6.5)
-				return count > 0 and y - 13 or y
+		-- One line (Tracker.lua): the boss alive or next, its place after its name;
+		-- with neither, how many fell.
+		if not first then
+			local fell = 0
+			for index = 1, count do
+				fell = fell + ((m.endless or bosses[index].state == "dead") and 1 or 0)
 			end
-			local boss = {}
-			for key, value in pairs(bosses[first]) do
-				boss[key] = value
+			if count == 0 then
+				return y
 			end
-			boss.name = (boss.name or "?").."  "..first.."/"..count
-			return TR.BossLine(self, m, x0, y, boss, real and "up" or "next", not real)
+			TR.Word(self, 9, "OUTLINE", TR.STATE.dead, SurvivorUI_T("Bosses slain")):SetPoint("LEFT", self, "TOPLEFT", x0, y - 6.5)
+			TR.Word(self, 9, "OUTLINE", TR.WHITE, fell.." / "..count):SetPoint("RIGHT", self, "TOPLEFT", x0 + TR.WIDTH, y - 6.5)
+			return y - 13
 		end
-		first = first or count
-		if first < 1 then
-			return y
+		local boss = {}
+		for key, value in pairs(bosses[first]) do
+			boss[key] = value
 		end
-		y = TR.BossLine(self, m, x0, y, bosses[first], "up", not real)
-		for index = first + 1, count do
-			if (bosses[index].state or "due") == "due" and not m.endless then
-				return TR.BossLine(self, m, x0, y, bosses[index], real and "next" or "due")
-			end
-		end
-		return y
-	end
-
-	-- The guardians as a bar (Guardians.lua's SurvivorUI_GuardianBar): a
-	-- stretch a lair in their order, its arrow in its middle, the 8:00
-	-- achievement over it.
-	function TR.Bar(self, m, x0, y)
-		local db = DB()
-		local thick = tonumber(db.guardiansBarHeight) or 9
-		local top = y - 18
-		TR.Word(self, 9, "OUTLINE", TR.DIM, SurvivorUI_T("Guardians")):SetPoint("BOTTOMLEFT", self, "TOPLEFT", x0, top + 3)
-		TR.Word(self, 9, "OUTLINE", m.goalColor or TR.DIM, m.goal):SetPoint("BOTTOMRIGHT", self, "TOPLEFT", x0 + TR.WIDTH, top + 3)
-		local lairs = m.lairs
-		local count = table.getn(lairs)
-		local each = (TR.WIDTH - 3 * (count - 1)) / math.max(count, 1)
-		for index = 1, count do
-			local entry = lairs[index]
-			local x, middle = x0 + (index - 1) * (each + 3), top - thick / 2
-			local share, color = 1, TR.RESPAWN
-			if entry.alive and entry.state == "awake" then
-				share, color = entry.share or 1, TR.AWAKE
-			elseif entry.alive then
-				color = TR.NEARNESS[math.min(entry.rank or 1, 4)]
-			end
-			TR.Box(self, 0.12, 0.12, 0.15, 0.9, nil, "BORDER", x, top, each, thick)
-			TR.Box(self, color[1], color[2], color[3], 0.9, nil, "ARTWORK", x, top, math.max(1, each * share), thick)
-			local spot = x + each / 2
-			local words
-			if entry.state == "awake" then
-				words = entry.share and string.format("%d%%", entry.share * 100 + 0.5) or SurvivorUI_T("FIGHT")
-			elseif not entry.alive and entry.left and entry.left > 0 then
-				words = TR.Clock(entry.left, true)
-			elseif entry.alive and entry.angle and db.guardiansBarArrows ~= false then
-				TR.Arrow(self, spot, middle, entry.angle, entry.rank == 1 and 15 or 12, TR.WHITE)
-			end
-			if words then
-				TR.Word(self, 8, "OUTLINE", TR.WHITE, words):SetPoint("CENTER", self, "TOPLEFT", spot, middle)
-			end
-		end
-		return top - thick
+		boss.name = (boss.name or "?").."  "..first.."/"..count
+		return TR.BossLine(self, m, x0, y, boss, real and "up" or "next", not real)
 	end
 
 	-- The lairs as cells (SurvivorUI_LairCells): on the count's line from the
@@ -4235,9 +4182,7 @@ do
 			y = TR.Top(self, m, x0, y)
 			y = TR.Time(self, m, x0, y)
 			y = TR.Bosses(self, m, x0, y)
-			if way == "bar" then
-				y = TR.Bar(self, m, x0, y)
-			elseif way == "tiles" and TR.Tiles then
+			if way == "tiles" and TR.Tiles then
 				y = TR.Tiles(self, m, x0, y)
 			elseif TR.COUNTS[way] then
 				y = TR.Count(self, m, x0, y, way)
@@ -4476,10 +4421,6 @@ do
 	Kit.Join(tab)
 
 	-- The boss health's switch at the right of its looks, on their row.
-	Kit.Section(tab, "Bosses", "Under the progress bar. The current one: the boss alive, else the next to come, with its place among the zone's bosses (Ragnaros 2/5); once all are down, how many fell. Every boss: a line each, with the second it comes or fell.")
-	Kit.Segments(tab, { { "current", "The current one" }, { "all", "Every boss" } },
-		function() return DB().trackerBossList == "all" and "all" or "current" end,
-		function(choice) DB().trackerBossList = choice == "all" and "all" or nil end)
 	Kit.Section(tab, "Boss health", "Each boss alive fills its line with its health, in the fight's orange; click the line to target it. With it on, the game's boss bars stay away. Off: the line shows its share and the second it came. The looks: how its health reads.")
 	do
 		local looks = Kit.Segments(tab, HEALTH_LOOKS, function() return DB().trackerHealthLook or "percent" end,
@@ -4494,26 +4435,10 @@ do
 		switch:SetPoint("LEFT", looks, "RIGHT", 18, 0)
 	end
 
-	-- The thickness of the bar on the section's line, right; the looks under it.
-	Kit.Section(tab, "Guardians","Tiles: a tile a lair in the tracker, an arrow toward its guardian and how far, as the Tracker Ring's compass. A bar: a stretch a lair in the tracker, red once slain, an arrow toward each guardian there. A list: a line a lair, hung right under the tracker (Free, under Advanced: on its own), with how far. A count: how many lairs hold their guardian, and the next to fill. Lair timers: each lair's time to fill again, on that line. Count and timers: both. Off: none, as in Modules.")
-	do
-		local y = tab.y
-		local thick = Kit.Stepper(tab, nil, 4, 16, 1, function() return tonumber(DB().guardiansBarHeight) or 9 end,
-			function(value) DB().guardiansBarHeight = value ~= 9 and value or nil end, "%d px")
-		thick:ClearAllPoints()
-		thick:SetPoint("TOPLEFT", tab, "TOPLEFT", PAGE_WIDTH - 116, y + 20)
-		local label = Text(tab, 10, TEXT)
-		label:SetPoint("RIGHT", thick, "LEFT", -10, 0)
-		label:SetText("Bar thickness")
-		side.Index(tab, "Bar thickness", "guardians bar thick height", y + 20, 24)
-		tab.y = y - 6
-	end
-	Kit.NarrowSegments(Kit.Segments(tab, { { "tiles", "Tiles" }, { "bar", "A bar" }, { "list", "A list" }, { "count", "A count" },
+	Kit.Section(tab, "Guardians","Tiles: a tile a lair in the tracker, an arrow toward its guardian and how far, as the Tracker Ring's compass. A list: a line a lair, hung right under the tracker (Free, under Advanced: on its own), with how far. A count: how many lairs hold their guardian, and the next to fill. Lair timers: each lair's time to fill again, on that line. Count and timers: both. Off: none, as in Modules.")
+	Kit.NarrowSegments(Kit.Segments(tab, { { "tiles", "Tiles" }, { "list", "A list" }, { "count", "A count" },
 		{ "line", "Lair timers" }, { "row", "Count and timers" }, { "off", "Off" } }, TR.Way, TR.SetWay), tab)
 	Kit.Chips(tab, {
-		{ "Arrows on the bar", OnUnlessOff("guardiansBarArrows"), Flip("guardiansBarArrows"),
-			"An arrow toward each guardian on its stretch. Off: a stretch still flashes as you come near.",
-			usable = function() return TR.Way() == "bar" end, why = "Only for the bar: A bar, under Guardians." },
 		{ "North up", OnlyIfOn("guardiansNorth"), Call("SurvivorUI_ToggleGuardians", "north"),
 			"The arrows point north up, as the minimap does. Off: they turn with the camera, straight up the way it looks." },
 	})
@@ -4611,12 +4536,12 @@ do
 		local db = DB()
 		for _, key in pairs({ "trackerTagWords", "trackerAffixWords", "trackerTagsCentered", "trackerDifficulty", "trackerAffixes",
 			"trackerTitle", "trackerLineUp", "trackerTags", "trackerCompact", "trackerApart",
-			"trackerHealthLook", "trackerBossList", "guardiansCount", "guardiansBarArrows", "guardiansNorth", "guardiansBarHeight",
+			"trackerHealthLook", "guardiansCount", "guardiansNorth",
 			"guardiansFree", "trackerElites", "trackerElitesMax", "trackerElitesHide", "trackerCoin", "trackerCoinShine" }) do
 			db[key] = nil
 		end
 		db.trackerHealth = false
-		db.guardians, db.guardiansDocked, db.guardiansTiles = true, true, true
+		db.guardians, db.guardiansDocked = true, true
 		if SurvivorUI_ApplyBossHud then
 			SurvivorUI_ApplyBossHud()
 		end

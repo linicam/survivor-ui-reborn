@@ -64,11 +64,7 @@ return function(locale)
 		units = { { kind = "boss", id = 2001, name = bosses[3], hp = 18400000, hpm = 26000000 },
 			{ kind = "rift", id = 2563, name = T("Gluth", "格拉斯"), hp = 9263120, hpm = 13263120 }, guardian, elites[1] },
 		rift = { got = 4, need = 4, st = "boss", m = "" } })
-	-- Every boss on a line, so the build list stands where this hover was laid out: with one
-	-- boss line it is 52 pixels higher, and on this 720-pixel screen the tooltip then covers
-	-- the action bar's cooldown numbers while it shows (docs/reviews/tracker-one-boss.md).
 	Scene(Copy(scenes[table.getn(scenes)], { name = "build-hover", hover = "demonic_knowledge",
-		db = { bossBars = true, trackerBossList = "all" },
 		label = T("Late-game Warlock build, class passive hovered", "后期术士构筑，悬停职业被动") }))
 	local victorySchedule = Schedule(3, 4)
 	victorySchedule[5].state = "dead"
@@ -88,11 +84,8 @@ return function(locale)
 			text = "Проклятие тяготеет над тобой: ты получаешь на 40% больше урона (20 с)!", time = 50 },
 			{ id = 165, kind = "curse", boss = false, name = "", text = "诅咒降临：怪潮蜂拥而至！", time = 51 } },
 		hexes = { { key = "frailty", ["until"] = 1224, secs = 20, pct = 40 } } })
-	-- The tallest stack, with the guardians' bar: at +2 on this 720-pixel
-	-- screen it has 5 pixels to spare, and the default Tiles take 9 more than
-	-- the bar (docs/reviews/guardian-tiles.md).
 	Scene({ name = "endless-late", label = T("Long Endless run", "长时间无尽"), phase = "playing", time = 4012,
-		before = scenes[table.getn(scenes)], db = { guardiansTiles = false },
+		before = scenes[table.getn(scenes)],
 		run = Copy(run, { endl = 1, endless = 1, won = 1, bs = 4, bk = 27, ek = 23, en = 23, nbs = "unknown", nbm = "time", nb = 47,
 			nbat = 4058, nbn = "", left = 0, lvl = 112, kills = 48211, gk = 57, dealt = 987654321098, gold = 1843920, ge = 2210400, taken = 4421093,
 			hp = 21840, hpm = 25500 }),

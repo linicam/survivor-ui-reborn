@@ -4,11 +4,10 @@
 -- Under the minimap, where a quest log would sit, centered: the zone, how the
 -- run stands and the lives left, the time gone against the zone's full length
 -- (the time gone alone in endless mode), a green timeline with a pip for every boss, under it
--- the boss alive or next with its place among the zone's bosses ("Ragnaros 2/5"; or, as
--- chosen, every boss with the second it comes), colored by where it stands (grey to come,
--- white next, orange alive, green slain), the guardians and the elites. It stands in for the game's own clock, which is put away while it
--- shows. Its size is fixed for the run: every line keeps its place, shown or
--- not, so nothing jumps as the run goes on.
+-- the boss alive or next with its place among the zone's bosses ("Ragnaros 2/5"), colored
+-- by where it stands (grey to come, white next, orange alive, green slain), the guardians
+-- and the elites. It stands in for the game's own clock, which is put away while it
+-- shows.
 --
 -- Needs the game's addon API (AZS_RUN, AZS_SCHEDULE); without it nothing
 -- shows. Reborn: the next boss may come by Rift % or by time
@@ -1313,17 +1312,10 @@ local function Draw(game, phase)
 
 	local schedule = AZS_SCHEDULE or {}
 	local count = table.getn(schedule)
-	-- The same number of lines all run long: the zone's bosses, at least five
-	-- (in Compact, the zone's bosses alone, and no line kept for endless
-	-- mode's next boss: what stands under them comes up; Lucas, 2026-11-05).
-	local tight = SurvivorUIDB and SurvivorUIDB.trackerCompact == true and SurvivorUIDB.trackerTitle ~= false
-		and SurvivorUIDB.trackerTags ~= false
-	local slots = math.max(tight and 0 or BOSS_SLOTS, Num(zone.bt), count)
-	-- One line (the default; trackerBossList "all" keeps a line a boss): the
-	-- boss alive, else the next to come, its place among the zone's bosses
-	-- after its name ("Ragnaros 2/5"); with neither, how many fell. Every
-	-- line is still filled, hidden, so the seconds they fell are kept.
-	local one = not (SurvivorUIDB and SurvivorUIDB.trackerBossList == "all")
+	-- One line: the boss alive, else the next to come, its place among the
+	-- zone's bosses after its name ("Ragnaros 2/5"); with neither, how many
+	-- fell. Every boss's line is still filled, hidden, so the seconds they
+	-- fell are kept (Run History's snapshot).
 	local upAt, nextAt, fell = nil, nil, 0
 	local nextShown = false
 	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
@@ -1377,16 +1369,12 @@ local function Draw(game, phase)
 
 		local line = BossLine(index)
 		FillBossLine(line, entry, index, seconds, isNext, endless, campaignState)
-		if one then
-			line:Hide()
-			upAt = upAt or (state == "up" and index or nil)
-			nextAt = nextAt or (isNext and index or nil)
-			fell = fell + (state == "dead" and 1 or 0)
-		else
-			y = Put(line, y, 13)
-		end
+		line:Hide()
+		upAt = upAt or (state == "up" and index or nil)
+		nextAt = nextAt or (isNext and index or nil)
+		fell = fell + (state == "dead" and 1 or 0)
 	end
-	if one and count > 0 then
+	if count > 0 then
 		local at = upAt or nextAt
 		local line = head.bosses[at or 1]
 		if at then
@@ -1409,12 +1397,6 @@ local function Draw(game, phase)
 	end
 	for index = count + 1, table.getn(head.bosses) do
 		head.bosses[index]:Hide()
-	end
-	-- Empty lines keep their room; one line keeps none.
-	if one then
-		tight = true
-	else
-		y = y - (slots - count) * 13
 	end
 
 	-- Endless mode: the schedule is spent and bosses return on a timer, so one
@@ -1448,15 +1430,9 @@ local function Draw(game, phase)
 			y = Put(nextLine, y, 13)
 		else
 			nextLine:Hide()
-			if not tight then
-				y = y - 13
-			end
 		end
 	else
 		nextLine:Hide()
-		if not tight then
-			y = y - 13
-		end
 	end
 	local slain, minis = EndlessSlain(game)
 	if slain then
