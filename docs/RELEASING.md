@@ -42,10 +42,7 @@ A version whose PATCH is 0 is a release; any other is a test build.
 
 A published release's files are never replaced. The game's addon index pins each zip by size and SHA-256 and refuses changed bytes. To fix a release, publish a new version.
 
-The `.toc` files are CRLF (`.gitattributes`), and `scripts/version.py` keeps their line endings in the working tree.
-- `SurvivorUI/SurvivorUI.toc` is stored in Git with mixed line endings: 71 CRLF lines and 2 LF lines.
-- Staging the file therefore normalizes it, and the commit rewrites every line.
-- Until the stored copy is normalized once, `v1.0.0` staged only the changed lines, with `git update-index --cacheinfo` on an edited copy of the stored blob.
+The `.toc` files are CRLF in a checkout and LF in Git (`.gitattributes`). `scripts/version.py` keeps their line endings.
 
 ## The game's addon index
 
