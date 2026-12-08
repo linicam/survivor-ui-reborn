@@ -18,12 +18,13 @@
 --   curse icon), the guardians still in their lairs, the bosses alive, the
 --   rift's altar and open portal, the goblin treasury's portal, a crystal, and
 --   friends down; each its icon where the way to it crosses the ring round the
---   hero, how far under it. One whose spot falls below the row line
---   (worldGuidesLine: a share of the way from the screen's bottom to the hero,
---   half at first), or out of sight, stands on that line where the way from
---   the hero meets it, a small arrow over it its way. (Before 2026-12-08 an
---   ellipse of arrows round the hero pointed at what was out of sight; the
---   ring replaces it.)
+--   hero, how far under it. One whose spot is off the screen, or below the row
+--   line (worldGuidesLine: a share of the way from the screen's bottom to the
+--   hero, half at first), stands where the line from the hero toward it
+--   leaves the screen above that line: on the row line below, at the screen's
+--   edge elsewhere. Its place gives its way, with no arrow. (Before
+--   2026-12-08 an ellipse of arrows round the hero pointed at what was out of
+--   sight; the ring replaces it.)
 -- - Marks drawn (the Raid marks tab, "Draw the enemies' marks"): over every
 --   boss, guardian and elite of a kind ticked there, that kind's mark, all at
 --   once and with no target taken (Marks.lua leaves those kinds then). Only
@@ -1337,19 +1338,21 @@ end
 ------------------------------------------------------------------------------
 -- On the ring (worldGuides): what the minimap marks, beyond the range ring,
 -- each where the way to it crosses the ring round the hero (the ring's yards,
--- else GUIDE_REACH), how far under it. Below the row line (worldGuidesLine, 0
--- the screen's bottom to 100 the hero, GUIDE_LINE at first), or out of sight
--- behind the camera, one stands on that line where the way from the hero
--- meets it, a small arrow over it; two too close are moved apart along it.
--- Friends down and the bosses first, then the nearest, GUIDE_MOST at most.
+-- else GUIDE_REACH), how far under it, while that spot is inside the room:
+-- the screen less EDGE at its sides and top, above the row line
+-- (worldGuidesLine, 0 the screen's bottom to 100 the hero, GUIDE_LINE at
+-- first). Else, off the screen, behind the camera or under the line, where
+-- the line from the hero toward it leaves the room; two too close on one
+-- edge are moved apart along it. Friends down and the bosses first, then the
+-- nearest, GUIDE_MOST at most.
 
 local DrawGuides
 local guideReach                 -- the ring's yards for the icons, this read
 do
 	local GUIDE_REACH, GUIDE_LINE, GUIDE_MOST = 30, 50, 12
-	-- The row: its least gap between two, its lowest, its least under the
-	-- hero, its least from the screen's sides and top.
-	local ROW_GAP, ROW_FLOOR, ROW_UNDER, ROW_SIDE = 34, 26, 34, 20
+	-- On an edge: the least gap between two; the row line's lowest and its
+	-- least under the hero; the room's margin at the screen's sides and top.
+	local EDGE_GAP, ROW_FLOOR, ROW_UNDER, EDGE = 34, 26, 34, 24
 	local NEAR_WAY = 2               -- yards toward one, for its way on the screen (on it even behind the hero)
 	-- The game's own icons for what its minimap marks (Chests.lua, Rift.lua).
 	local GAME_ICONS = {
@@ -1372,11 +1375,7 @@ do
 		guide:SetHeight(1)
 		guide.icon = guide:CreateTexture(nil, "ARTWORK")
 		guide.icon:SetPoint("CENTER", guide, "CENTER", 0, 0)
-		guide.way = guide:CreateTexture(nil, "OVERLAY")
-		guide.way:SetTexture(ART.."GuardianArrow")
-		guide.way:SetWidth(14)
-		guide.way:SetHeight(14)
-		guide.way:SetPoint("BOTTOM", guide.icon, "TOP", 0, 0)
+		guide.guide = true
 		guide.yards = Words(guide, 9)
 		guide.yards:SetPoint("TOP", guide.icon, "BOTTOM", 0, -1)
 		pool[index] = guide
@@ -1394,7 +1393,7 @@ do
 	-- Its icon: a cache's chest (a boss's in gold), the cursed chest the
 	-- game's curse, a lair's skull (orange awake), a boss's (the final boss's
 	-- orange), a friend down's gold cross, the rift's marks the game's own.
-	local function PaintGuide(guide, target, x, y, way)
+	local function PaintGuide(guide, target, x, y)
 		local icon = guide.icon
 		icon:SetTexCoord(0, 1, 0, 1)
 		icon:SetVertexColor(1, 1, 1, 1)
@@ -1427,12 +1426,6 @@ do
 		icon:SetWidth(size)
 		icon:SetHeight(size)
 		guide.yards:SetText(Yards(target.yards))
-		if way then
-			Point(guide.way, way)
-			guide.way:Show()
-		else
-			guide.way:Hide()
-		end
 		guide:ClearAllPoints()
 		guide:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
 		guide:Show()
@@ -1479,56 +1472,59 @@ do
 		local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 		local hx, hy = hero.x * ratio, hero.y * ratio
 		local share = tonumber(SurvivorUIDB and SurvivorUIDB.worldGuidesLine) or GUIDE_LINE
-		local line = hy * math.max(0, math.min(100, share)) / 100
-		local shown, row = 0, {}
+		-- The room: above the row line, inside the edges. The line a way down
+		-- meets: the row line, never on the hero.
+		local left, right = EDGE, UIParent:GetWidth() - EDGE
+		local line = math.max(ROW_FLOOR, hy * math.max(0, math.min(100, share)) / 100)
+		local bottom = math.max(ROW_FLOOR, math.min(line, hy - ROW_UNDER))
+		local top = UIParent:GetHeight() - EDGE
+		local shown, edged = 0, {}
 		for index = 1, count do
 			local target, spot, way = chosen[index], entries[2 * index], entries[2 * index + 1]
-			if way and way.x and way.state == "onScreen" then
-				target.wx, target.wy = way.x * ratio - hx, way.y * ratio - hy
-				if spot and spot.state == "onScreen" and spot.x and spot.y * ratio >= line then
-					shown = shown + 1
-					PaintGuide(Guide(shown), target, spot.x * ratio, spot.y * ratio)
-				else
-					table.insert(row, target)
+			local sx, sy = spot and spot.state == "onScreen" and spot.x and spot.x * ratio, spot and spot.y and spot.y * ratio
+			if sx and sx >= left and sx <= right and sy >= line and sy <= top then
+				shown = shown + 1
+				PaintGuide(Guide(shown), target, sx, sy)
+			elseif way and way.x and way.state == "onScreen" then
+				-- Where the line from the hero along its way leaves the room:
+				-- the nearest of the edges it heads for.
+				local dx, dy = way.x * ratio - hx, way.y * ratio - hy
+				local reach, side
+				if dx > 0.001 then reach, side = (right - hx) / dx, "right"
+				elseif dx < -0.001 then reach, side = (left - hx) / dx, "left" end
+				if dy > 0.001 and (top - hy) / dy < (reach or 1e9) then reach, side = (top - hy) / dy, "top"
+				elseif dy < -0.001 and (bottom - hy) / dy < (reach or 1e9) then reach, side = (bottom - hy) / dy, "bottom" end
+				if reach then
+					target.ex, target.ey, target.side = hx + dx * reach, hy + dy * reach, side
+					table.insert(edged, target)
 				end
 			end
 		end
-		-- The row: each where the line from the hero along its way meets the
-		-- row line (one whose way points up, out of sight ahead, the screen's
-		-- top; one level with the hero, the line at the screen's side), kept
-		-- off the screen's sides; left to right, two too close moved apart
-		-- from the left.
-		local y = math.max(ROW_FLOOR, math.min(line, hy - ROW_UNDER))
-		local width, top = UIParent:GetWidth(), UIParent:GetHeight() - ROW_SIDE
-		for index = 1, table.getn(row) do
-			local target = row[index]
-			local length = math.sqrt(target.wx * target.wx + target.wy * target.wy)
-			local dx, dy = target.wx / math.max(length, 0.001), target.wy / math.max(length, 0.001)
-			local level = dy > 0.05 and top or y
-			local x = hx
-			if math.abs(dy) > 0.05 then
-				x = hx + dx * (level - hy) / dy
-			else
-				x = dx < 0 and ROW_SIDE or width - ROW_SIDE
+		-- Two too close on one edge moved apart along it, from the left or the
+		-- bottom.
+		table.sort(edged, function(a, b)
+			if a.side ~= b.side then
+				return a.side < b.side
 			end
-			target.rx, target.ry = math.max(ROW_SIDE, math.min(width - ROW_SIDE, x)), level
-		end
-		table.sort(row, function(a, b)
-			if a.ry ~= b.ry then
-				return a.ry < b.ry
+			if a.side == "top" or a.side == "bottom" then
+				return a.ex < b.ex
 			end
-			return a.rx < b.rx
+			return a.ey < b.ey
 		end)
-		for index = 2, table.getn(row) do
-			local before, target = row[index - 1], row[index]
-			if target.ry == before.ry and target.rx < before.rx + ROW_GAP then
-				target.rx = before.rx + ROW_GAP
+		for index = 2, table.getn(edged) do
+			local before, target = edged[index - 1], edged[index]
+			if target.side == before.side then
+				if (target.side == "top" or target.side == "bottom") and target.ex < before.ex + EDGE_GAP then
+					target.ex = before.ex + EDGE_GAP
+				elseif (target.side == "left" or target.side == "right") and target.ey < before.ey + EDGE_GAP then
+					target.ey = before.ey + EDGE_GAP
+				end
 			end
 		end
-		for index = 1, table.getn(row) do
-			local target = row[index]
+		for index = 1, table.getn(edged) do
+			local target = edged[index]
 			shown = shown + 1
-			PaintGuide(Guide(shown), target, target.rx, target.ry, math.atan2(target.wx, target.wy))
+			PaintGuide(Guide(shown), target, target.ex, target.ey)
 		end
 		HideFrom(pool, shown + 1)
 	end

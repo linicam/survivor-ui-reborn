@@ -56,12 +56,19 @@ local catalog = {}
 function AZS_GetWorldAnchors() return { entries = catalog, hasMore = false } end
 -- Every request, answered on screen as the anchor plus its offset, flat.
 local asked = {}
+-- ringOff: every point more than 20 yards from the hero is off the screen, as
+-- with a camera close in (the ring's spots all out of sight).
+local ringOff
+local anchorAt = { player = function() return hero.x, hero.y end }
 function AZS_ProjectWorldAnchors(requests)
 	local entries = {}
 	for index = 1, table.getn(requests) do
 		local request = requests[index]
 		table.insert(asked, { anchorId = request.anchorId, x = request.offset.x, y = request.offset.y, z = request.offset.z })
-		entries[index] = { state = "onScreen", x = 400 + request.offset.x, y = 300 + request.offset.y }
+		local bx, by = 0, 0
+		if anchorAt[request.anchorId] then bx, by = anchorAt[request.anchorId]() end
+		local far = ringOff and math.sqrt((bx + request.offset.x - hero.x) ^ 2 + (by + request.offset.y - hero.y) ^ 2) > 20
+		entries[index] = far and { state = "offscreen" } or { state = "onScreen", x = 400 + request.offset.x, y = 300 + request.offset.y }
 	end
 	return { entries = entries, frameId = 1 }
 end
@@ -153,10 +160,10 @@ catalog = {
 local function Guides()
 	local shown = {}
 	for _, region in ipairs(Frames.regions) do
-		if region.way and region.yards and region:IsVisible() then
+		if region.guide and region:IsVisible() then
 			local _, _, _, x, y = region:GetPoint(1)
 			table.insert(shown, { frame = region, icon = region.icon.texture, color = region.icon.color, yards = region.yards.text,
-				way = region.way:IsVisible(), x = x, y = y })
+				x = x, y = y })
 		end
 	end
 	return shown
@@ -181,7 +188,6 @@ check("a cache 60 yards east: its chest and how far", cache ~= nil)
 -- The anchor that stays put is cache:1 at (560, 800): the hero is at 400 - 60, 300 on the screen.
 check("on the ring: where the way to it crosses the ring, 30 yards from the hero", cache and math.abs(cache.x - 370) < 1e-6
 	and math.abs(cache.y - 300) < 1e-6, cache and (cache.x .. "," .. cache.y))
-check("on the ring: no arrow, its place says the way", cache and not cache.way)
 check("the cursed chest: the game's curse icon", Find(shown, "Spell_Shadow_CurseOfSargeras", "70 yd") ~= nil)
 local gold = Find(shown, "PinCache", "80 yd")
 check("a boss's chest: the chest in gold", gold and gold.color and gold.color[1] == 1 and gold.color[3] == 0, gold and gold.color and table.concat(gold.color, ","))
@@ -194,7 +200,7 @@ Tick()
 shown = Guides()
 local row, ring = {}, 0
 for _, guide in ipairs(shown) do
-	if guide.way then
+	if math.abs(guide.y - 266) < 0.01 then
 		table.insert(row, guide)
 	else
 		ring = ring + 1
@@ -207,11 +213,29 @@ check("the row: on the line, kept 34 under the hero", row[1] and row[1].y == 266
 check("the row: each where its way from the hero meets the line", row[2] and math.abs(row[1].x - 340) < 0.01
 	and math.abs(row[2].x - 374) < 0.01, row[1] and (row[1].x .. "," .. (row[2] and row[2].x or "")))
 check("the row: the lair below the hero, the boss to its right", row[1] and string.find(row[1].icon, "PinLair", 1, true) ~= nil, row[1] and row[1].icon)
+-- The ring all off the screen: each where the line from the hero toward it
+-- leaves the room (the screen less 24 at its sides and top, the row line 34
+-- under the hero). The hero at 340, 300; the screen 1280 by 720.
+anchorAt["cache:1"] = function() return 560, 800 end
+ringOff = true
+Tick()
+shown = Guides()
+local function At(icon, yards)
+	local guide = Find(shown, icon, yards)
+	return guide and (math.floor(guide.x + 0.5) .. "," .. math.floor(guide.y + 0.5)) or "none"
+end
+check("off the screen ahead to the right: at the right edge, level with its way", At("PinCache", "60 yd") == "1256,300", At("PinCache", "60 yd"))
+check("off the screen to the left: at the left edge", At("PinCache", "80 yd") == "24,300", At("PinCache", "80 yd"))
+check("off the screen up: at the top edge", At("Spell_Shadow_CurseOfSargeras", "70 yd") == "340,696", At("Spell_Shadow_CurseOfSargeras", "70 yd"))
+check("off the screen down: on the row line, straight under the hero", At("PinLair", "60 yd") == "340,266", At("PinLair", "60 yd"))
+check("off the screen down and right: on the row line where its way meets it", At("PinBoss", "64 yd") == "374,266", At("PinBoss", "64 yd"))
+ringOff, anchorAt["cache:1"] = nil, nil
+
 SurvivorUIDB.worldGuidesLine = 0
 Tick()
 shown = Guides()
 local anyRow = false
-for _, guide in ipairs(shown) do anyRow = anyRow or guide.way end
+for _, guide in ipairs(shown) do anyRow = anyRow or math.abs(guide.y - 266) < 0.01 end
 check("row line at the screen's bottom: all on the ring", table.getn(shown) == 5 and not anyRow)
 
 -- The goblin treasury's portal 50 yards north on the map, a friend down 90 yards south.

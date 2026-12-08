@@ -11009,7 +11009,7 @@ do
 			value = math.floor(value + 0.5)
 			SurvivorUIDB.worldGuidesLine = value ~= 50 and value or nil
 		end, "%d%%")
-	Note(page, "An icon on the ring below this line, or behind the camera, stands on the line where its way from your character meets it, with a small arrow: 0% is the screen's bottom, 100% your character.")
+	Note(page, "An icon whose place on the ring is below this line or off the screen stands where the line from your character toward it leaves the screen: on this line below, at the screen's edge elsewhere. 0% is the screen's bottom, 100% your character.")
 	-- The guardians' rings (WorldMarks.lua on the ground, MapPins.lua on the
 	-- minimap), by the game's rule as its 0.139.2 has it: set in Range ring.
 	Subheader(page, "Guardians")
