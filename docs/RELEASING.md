@@ -25,7 +25,7 @@ A version whose PATCH is 0 is a release; any other is a test build.
    python3 scripts/version.py bump 1.2.0     # an exact version
    ```
 
-   For a release, add its entry at the top of "Changes" in `README.md`.
+   For a release, add its entry at the top of `CHANGELOG.md` and `CHANGELOG.zh-CN.md` (`## v<version>, <date>`). The tag's check fails without them.
 2. Commit, push, and wait for CI on `main`.
 3. Tag that commit `v<version>` and push the tag:
 
@@ -38,7 +38,7 @@ A version whose PATCH is 0 is a release; any other is a test build.
    - `SurvivorUI-Reborn-v<version>.zip`, the addons;
    - `SurvivorUI-Reborn-Diagnostics-Helper-v<version>.zip`, the diagnostics helper.
 
-   A test build's release is marked as a prerelease.
+   The release's notes are how to install it, then its entries in both changelogs (`scripts/version.py notes v<version>`). A test build's release is marked as a prerelease; its notes have its changelog entries only if it has any.
 
 A published release's files are never replaced: a version names one set of bytes. To fix a release, publish a new version.
 

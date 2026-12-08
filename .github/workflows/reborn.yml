@@ -135,6 +135,20 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ "${version##*.}" = "0" ]; then echo "prerelease=false"; else echo "prerelease=true"; fi >> "$GITHUB_OUTPUT"
 
+      # The release's notes: how to install, then its CHANGELOG entries (a test build may have none).
+      - name: Write the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          {
+            echo "Survivor UI Reborn v$version: Survivor UI and Survivor Plates for Azeroth Survivors Reborn."
+            echo
+            echo "Install \`SurvivorUI-Reborn-v$version.zip\` into \`Interface\\AddOns\`. It replaces any other Survivor UI:"
+            echo "both use the folders \`SurvivorUI\` and \`SurvivorPlates\`, so only one can be installed. See the README for details."
+            echo
+            python3 scripts/version.py notes "$GITHUB_REF_NAME"
+          } > dist/notes.md
+          cat dist/notes.md
+
       - name: Attach ZIP to the release
         uses: softprops/action-gh-release@v2
         with:
@@ -144,8 +158,4 @@ jobs:
             dist/SurvivorUI-Reborn-v${{ steps.names.outputs.version }}.zip
             dist/SurvivorUI-Reborn-Diagnostics-Helper-v${{ steps.names.outputs.version }}.zip
           fail_on_unmatched_files: true
-          body: |
-            Survivor UI Reborn v${{ steps.names.outputs.version }}: Survivor UI and Survivor Plates for Azeroth Survivors Reborn.
-            Install SurvivorUI-Reborn-v${{ steps.names.outputs.version }}.zip into Interface\AddOns. It replaces any other
-            Survivor UI: both use the folders SurvivorUI and SurvivorPlates, so only one can be installed.
-            See REBORN_COMPATIBILITY.md for install instructions and feature status.
+          body_path: dist/notes.md
