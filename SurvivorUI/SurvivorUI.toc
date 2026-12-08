@@ -3,7 +3,7 @@
 ## Author: morderous, linicam
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/linicam/survivor-ui-reborn
-## Version: 1.1.0
+## Version: 1.0.0
 ## Notes: Flat, dark unit frames and a compact action bar (buttons 1 to 6 and the = button) for Azeroth Survivors.
 ## OptionalDeps: SurvivorUIClassic, SurvivorPlates
 ## SavedVariables: SurvivorUIDB, SurvivorUIJewelryBook, SurvivorUIRebornDiagnostics

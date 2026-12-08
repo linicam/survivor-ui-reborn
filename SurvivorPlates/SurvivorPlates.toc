@@ -3,7 +3,7 @@
 ## Author: morderous, linicam
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/linicam/survivor-ui-reborn
-## Version: 1.1.0
+## Version: 1.0.0
 ## Notes: Flat, Plater-style nameplates for Azeroth Survivors: health percent, execute marker, elite and boss styles.
 ## OptionalDeps: SurvivorUIClassic
 ## SavedVariables: SurvivorPlatesDB
