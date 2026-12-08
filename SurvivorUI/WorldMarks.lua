@@ -77,7 +77,7 @@ local RESPAWN = { 1.00, 0.28, 0.22 }  -- an empty lair's time, as Guardians.lua'
 local DEFAULTS = {
 	worldDowned = true, worldCaches = true, worldLairs = true,
 	worldOrbs = true, worldBars = false, markDrawn = true, worldBeams = true,
-	rangeMinimap = true, rangeWorld = true, worldGuides = true,
+	rangeMinimap = true, rangeWorld = true, worldGuides = true, worldGuidesGlow = true,
 	-- The guardians' rings (below, and MapPins.lua's on the minimap).
 	leashWake = true, leashReset = true, leashWarn = true, leashMinimap = true,
 }
@@ -1352,6 +1352,7 @@ do
 	local GUIDE_REACH, GUIDE_LINE, GUIDE_MOST = 30, 50, 12
 	-- On an edge: the least gap between two; the row line's lowest and its
 	-- least under the hero; the room's margin at the screen's sides and top.
+	-- Each at the first size, grown with the icons (Scale).
 	local EDGE_GAP, ROW_FLOOR, ROW_UNDER, EDGE = 34, 26, 34, 24
 	local NEAR_WAY = 2               -- yards toward one, for its way on the screen (on it even behind the hero)
 	-- The game's own icons for what its minimap marks (Chests.lua, Rift.lua).
@@ -1363,7 +1364,20 @@ do
 		crystal = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02",
 	}
 	local FIRST = { downed = true, boss = true }
+	-- Their size, a share of the first one's (worldGuidesScale; the user,
+	-- 2026-12-08: half again by default, to stand out), and each look's glow
+	-- (worldGuidesGlow): a soft breathing light behind the icon in its color.
+	local GUIDE_SCALE, YARDS_POINTS = 1.5, 9
+	local GLOWS = {
+		cache = GOLD, cursed = { 0.80, 0.40, 1.00 }, lair = { 1.00, 0.62, 0.22 }, downed = { 1.00, 0.36, 0.30 },
+		altar = { 0.80, 0.40, 1.00 }, portal = { 1.00, 0.30, 0.95 }, vault = GOLD, crystal = { 0.70, 0.50, 1.00 },
+	}
 	local pool, asks = {}, {}
+
+	local function Scale()
+		local scale = tonumber(SurvivorUIDB and SurvivorUIDB.worldGuidesScale) or GUIDE_SCALE
+		return math.max(0.5, math.min(3, scale))
+	end
 
 	local function Guide(index)
 		local guide = pool[index]
@@ -1373,10 +1387,14 @@ do
 		guide = CreateFrame("Frame", nil, layer)
 		guide:SetWidth(1)
 		guide:SetHeight(1)
+		guide.glow = guide:CreateTexture(nil, "BORDER")
+		guide.glow:SetTexture(ART.."PaceGlow")
+		guide.glow:SetBlendMode("ADD")
+		guide.glow:SetPoint("CENTER", guide, "CENTER", 0, 0)
 		guide.icon = guide:CreateTexture(nil, "ARTWORK")
 		guide.icon:SetPoint("CENTER", guide, "CENTER", 0, 0)
 		guide.guide = true
-		guide.yards = Words(guide, 9)
+		guide.yards = Words(guide, YARDS_POINTS)
 		guide.yards:SetPoint("TOP", guide.icon, "BOTTOM", 0, -1)
 		pool[index] = guide
 		return guide
@@ -1393,7 +1411,7 @@ do
 	-- Its icon: a cache's chest (a boss's in gold), the cursed chest the
 	-- game's curse, a lair's skull (orange awake), a boss's (the final boss's
 	-- orange), a friend down's gold cross, the rift's marks the game's own.
-	local function PaintGuide(guide, target, x, y)
+	local function PaintGuide(guide, target, x, y, scale)
 		local icon = guide.icon
 		icon:SetTexCoord(0, 1, 0, 1)
 		icon:SetVertexColor(1, 1, 1, 1)
@@ -1423,9 +1441,26 @@ do
 			icon:SetVertexColor(color[1], color[2], color[3], 1)
 			size = 24
 		end
+		size = size * scale
 		icon:SetWidth(size)
 		icon:SetHeight(size)
+		local points = math.floor(YARDS_POINTS * scale + 0.5) + FONT_BUMP
+		if guide.points ~= points then
+			guide.points = points
+			guide.yards:SetFont(SurvivorUI_FONT or "Fonts\\FRIZQT__.TTF", points, "OUTLINE")
+		end
 		guide.yards:SetText(Yards(target.yards))
+		local glow = On("worldGuidesGlow") and (GLOWS[target.look == "cache" and target.chest == "cursed" and "cursed" or target.look]
+			or (target.look == "boss" and COLORS[target.final and "finalBoss" or "boss"]))
+		if glow then
+			local breath = (math.sin(GetTime() * 3 + x * 0.01) + 1) / 2
+			guide.glow:SetVertexColor(glow[1], glow[2], glow[3], 0.55 + 0.35 * breath)
+			guide.glow:SetWidth(size * (2.3 + 0.3 * breath))
+			guide.glow:SetHeight(size * (2.3 + 0.3 * breath))
+			guide.glow:Show()
+		else
+			guide.glow:Hide()
+		end
 		guide:ClearAllPoints()
 		guide:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
 		guide:Show()
@@ -1474,17 +1509,20 @@ do
 		local share = tonumber(SurvivorUIDB and SurvivorUIDB.worldGuidesLine) or GUIDE_LINE
 		-- The room: above the row line, inside the edges. The line a way down
 		-- meets: the row line, never on the hero.
-		local left, right = EDGE, UIParent:GetWidth() - EDGE
-		local line = math.max(ROW_FLOOR, hy * math.max(0, math.min(100, share)) / 100)
-		local bottom = math.max(ROW_FLOOR, math.min(line, hy - ROW_UNDER))
-		local top = UIParent:GetHeight() - EDGE
+		-- The margins and gaps grow with the icons.
+		local scale = Scale()
+		local edge, floor, gap = EDGE * scale, ROW_FLOOR * scale, EDGE_GAP * scale
+		local left, right = edge, UIParent:GetWidth() - edge
+		local line = math.max(floor, hy * math.max(0, math.min(100, share)) / 100)
+		local bottom = math.max(floor, math.min(line, hy - ROW_UNDER * scale))
+		local top = UIParent:GetHeight() - edge
 		local shown, edged = 0, {}
 		for index = 1, count do
 			local target, spot, way = chosen[index], entries[2 * index], entries[2 * index + 1]
 			local sx, sy = spot and spot.state == "onScreen" and spot.x and spot.x * ratio, spot and spot.y and spot.y * ratio
 			if sx and sx >= left and sx <= right and sy >= line and sy <= top then
 				shown = shown + 1
-				PaintGuide(Guide(shown), target, sx, sy)
+				PaintGuide(Guide(shown), target, sx, sy, scale)
 			elseif way and way.x and way.state == "onScreen" then
 				-- Where the line from the hero along its way leaves the room:
 				-- the nearest of the edges it heads for.
@@ -1514,17 +1552,17 @@ do
 		for index = 2, table.getn(edged) do
 			local before, target = edged[index - 1], edged[index]
 			if target.side == before.side then
-				if (target.side == "top" or target.side == "bottom") and target.ex < before.ex + EDGE_GAP then
-					target.ex = before.ex + EDGE_GAP
-				elseif (target.side == "left" or target.side == "right") and target.ey < before.ey + EDGE_GAP then
-					target.ey = before.ey + EDGE_GAP
+				if (target.side == "top" or target.side == "bottom") and target.ex < before.ex + gap then
+					target.ex = before.ex + gap
+				elseif (target.side == "left" or target.side == "right") and target.ey < before.ey + gap then
+					target.ey = before.ey + gap
 				end
 			end
 		end
 		for index = 1, table.getn(edged) do
 			local target = edged[index]
 			shown = shown + 1
-			PaintGuide(Guide(shown), target, target.ex, target.ey)
+			PaintGuide(Guide(shown), target, target.ex, target.ey, scale)
 		end
 		HideFrom(pool, shown + 1)
 	end

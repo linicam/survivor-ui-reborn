@@ -11010,6 +11010,13 @@ do
 			SurvivorUIDB.worldGuidesLine = value ~= 50 and value or nil
 		end, "%d%%")
 	Note(page, "An icon whose place on the ring is below this line or off the screen stands where the line from your character toward it leaves the screen: on this line below, at the screen's edge elsewhere. 0% is the screen's bottom, 100% your character.")
+	Slider(page, "Icon size", 75, 300, 5, function() return math.floor((tonumber(SurvivorUIDB and SurvivorUIDB.worldGuidesScale) or 1.5) * 100 + 0.5) end,
+		function(value)
+			SurvivorUIDB = SurvivorUIDB or {}
+			value = math.floor(value + 0.5)
+			SurvivorUIDB.worldGuidesScale = value ~= 150 and value / 100 or nil
+		end, "%d%%")
+	WorldCheck("Glow on the ring", "worldGuidesGlow", "a soft light breathing behind each icon on the ring, in its color: gold for chests, violet for a cursed chest and the rift, orange for guardians, red for friends down")
 	-- The guardians' rings (WorldMarks.lua on the ground, MapPins.lua on the
 	-- minimap), by the game's rule as its 0.139.2 has it: set in Range ring.
 	Subheader(page, "Guardians")

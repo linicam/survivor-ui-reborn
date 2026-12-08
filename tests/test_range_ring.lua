@@ -162,8 +162,9 @@ local function Guides()
 	for _, region in ipairs(Frames.regions) do
 		if region.guide and region:IsVisible() then
 			local _, _, _, x, y = region:GetPoint(1)
+			local _, points = region.yards:GetFont()
 			table.insert(shown, { frame = region, icon = region.icon.texture, color = region.icon.color, yards = region.yards.text,
-				x = x, y = y })
+				x = x, y = y, size = region.icon.width, points = points, glow = region.glow:IsVisible() and region.glow.color })
 		end
 	end
 	return shown
@@ -177,6 +178,27 @@ local function Find(shown, icon, yards)
 end
 Tick()
 local shown = Guides()
+-- First the size and the glow, as a new install has them.
+local plain = Find(shown, "PinCache", "60 yd")
+check("by default half again as large: a chest 30 across", plain and plain.size == 30, plain and plain.size)
+check("by default its distance half again as large: 14 points", plain and plain.points == 14, plain and plain.points)
+check("by default a glow behind it, in the chest's gold", plain and plain.glow and plain.glow[1] == 1 and plain.glow[3] == 0,
+	plain and plain.glow and table.concat(plain.glow, ","))
+local cursedGlow = Find(shown, "Spell_Shadow_CurseOfSargeras", "70 yd")
+check("the cursed chest glows violet", cursedGlow and cursedGlow.glow and cursedGlow.glow[3] == 1, cursedGlow and cursedGlow.glow and table.concat(cursedGlow.glow, ","))
+SurvivorUIDB.worldGuidesGlow = false
+Tick()
+plain = Find(Guides(), "PinCache", "60 yd")
+check("glow off: none", plain and not plain.glow)
+SurvivorUIDB.worldGuidesGlow, SurvivorUIDB.worldGuidesScale = nil, 2
+Tick()
+plain = Find(Guides(), "PinCache", "60 yd")
+check("twice the first size: a chest 40 across, its distance 18 points", plain and plain.size == 40 and plain.points == 18,
+	plain and (plain.size .. " " .. plain.points))
+-- The places below at the first size.
+SurvivorUIDB.worldGuidesScale = 1
+Tick()
+shown = Guides()
 check("on the ring: one icon for each beyond 30 yards, none for the cache 10 yards off", table.getn(shown) == 5, table.getn(shown))
 local oldArrows = 0
 for _, region in ipairs(Frames.regions) do
