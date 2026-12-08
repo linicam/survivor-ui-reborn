@@ -48,10 +48,10 @@
 -- leave that enemy to the plate (SurvivorPlates_PlateShows).
 --
 -- Each kind is chosen on its own (/splates, or Survivor UI's options): the
--- enemies' four, normal, elites, guardians and bosses (all off by default
--- in this Reborn edition, as are the friends'; a kind left out shows as your
--- target only with /splates target: the game moves the target on its own,
--- and with the rank and file left out its plate jumps from one to the next,
+-- enemies' four, normal, elites, guardians and bosses (in this Reborn
+-- edition only the guardians and bosses on by default, and the friends' off;
+-- a kind left out shows as your target only with /splates target: the game
+-- moves the target on its own, and with the rank and file left out its plate jumps from one to the next,
 -- asked for by Klopp), and the friends' three, your pets and summons and your
 -- totems (asked for on Discord by Sedz and Amarolk, with a warlock's many
 -- demons about) and the members of a co-op run's party (the game's 0.113;
@@ -324,10 +324,9 @@ local function Classify(name, most)
 	return named or "normal"
 end
 
--- Every kind off: no plate drawn, and none asked of the client unless your
--- target's or Survivor UI's boss bars' elites need them (EnemiesWanted).
-local function ShowNone(show)
-	show.normal, show.elite, show.guardian, show.boss = false, false, false, false
+-- Reborn's defaults: the guardians' and bosses' plates, every other kind off.
+local function ShowDefault(show)
+	show.normal, show.elite, show.guardian, show.boss = false, false, true, true
 	show.pet, show.totem, show.party = false, false, false
 end
 
@@ -375,8 +374,14 @@ local function Settings()
 	-- Once for everyone; whoever wants plates turns their kinds on.
 	if db.defaults < 5 then
 		db.defaults = 5
-		ShowNone(db.show)
+		ShowDefault(db.show)
 		db.friendsChosen = true
+	end
+	-- Then the guardians' and bosses' plates on by default (asked by its user,
+	-- 2026-12-08), once for everyone; the other kinds stay as chosen.
+	if db.defaults < 6 then
+		db.defaults = 6
+		db.show.guardian, db.show.boss = true, true
 	end
 	db.scale = db.scale or 1
 	-- From v3.0.36 clicks go through the plates, as asked on Discord.
@@ -1707,13 +1712,13 @@ function SurvivorPlates_Look(kind)
 end
 
 -- Survivor UI's Reset this page: the plates as first installed, quietly:
--- every kind off; a name on every plate; a target of a kind left out without
--- one; the debuffs inside; clicks through; V and Shift+V ignored;
+-- the guardians' and bosses' plates, every other kind off; a name on every
+-- plate; a target of a kind left out without one; the debuffs inside; clicks through; V and Shift+V ignored;
 -- overlapping; the first size. The key stays.
 function SurvivorPlates_Defaults()
 	local settings = Settings()
 	settings.hidden = nil
-	ShowNone(settings.show)
+	ShowDefault(settings.show)
 	settings.friendsChosen = true
 	settings.names = true
 	settings.targetPlate = false

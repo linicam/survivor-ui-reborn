@@ -275,6 +275,13 @@ SurvivorUIDB.worldGuides = false
 Tick()
 check("off: no icon", table.getn(Guides()) == 0)
 SurvivorUIDB.worldGuides, SurvivorUIDB.worldGuidesLine = nil, nil
+Tick()
+local withRing = table.getn(Guides())
+SurvivorUIDB.rangeWorld = false
+Tick()
+check("the range ring off: its icons stay, on their own switch", withRing == 5 and table.getn(Guides()) == withRing,
+	withRing .. " " .. table.getn(Guides()))
+SurvivorUIDB.rangeWorld = nil
 
 reborn = false
 catalog = {}

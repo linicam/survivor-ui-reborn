@@ -554,25 +554,30 @@ end
 
 do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
-	local settings = assert(Load(Section(source, "local function ShowNone", "local overlays =") .. "return Settings"))()
-	local kinds = { "normal", "elite", "guardian", "boss", "pet", "totem", "party" }
-	local function NoneShown(db)
-		for _, kind in ipairs(kinds) do
-			if db.show[kind] ~= false then return false end
+	local settings = assert(Load(Section(source, "local function ShowDefault", "local overlays =") .. "return Settings"))()
+	local kinds = { normal = false, elite = false, guardian = true, boss = true, pet = false, totem = false, party = false }
+	local function DefaultShown(db)
+		for kind, on in pairs(kinds) do
+			if db.show[kind] ~= on then return false end
 		end
 		return true
 	end
 	SurvivorPlatesDB = nil
 	local fresh = settings()
-	assert(NoneShown(fresh) and not fresh.hidden and fresh.defaults == 5, "a new install shows no plates")
+	assert(DefaultShown(fresh) and not fresh.hidden and fresh.defaults == 6, "a new install shows the guardians' and bosses' plates only")
 	SurvivorPlatesDB = { defaults = 4, show = { normal = false, elite = true, guardian = true, boss = true,
 		pet = true, totem = true, party = true }, names = true, scale = 1.2 }
 	local earlier = settings()
-	assert(NoneShown(earlier) and earlier.names and earlier.scale == 1.2, "earlier defaults turn every kind off once, the rest kept")
-	earlier.show.elite = true
-	assert(settings().show.elite, "a kind turned on afterwards stays on")
+	assert(DefaultShown(earlier) and earlier.names and earlier.scale == 1.2, "earlier defaults start over once, the rest kept")
+	SurvivorPlatesDB = { defaults = 5, show = { normal = false, elite = true, guardian = false, boss = false,
+		pet = true, totem = false, party = false } }
+	local reborn = settings().show
+	assert(reborn.guardian and reborn.boss and reborn.elite and reborn.pet and not reborn.normal,
+		"no plates by Reborn's first default: the guardians' and bosses' come on once, the other kinds as chosen")
+	reborn.boss = false
+	assert(not settings().show.boss, "a kind turned off afterwards stays off")
 	SurvivorPlatesDB = nil
-	print("PASS: Survivor Plates shows no plates by default, once for earlier installs")
+	print("PASS: Survivor Plates shows the guardians' and bosses' plates by default, once for earlier installs")
 end
 
 do
