@@ -276,7 +276,7 @@ If OmniCC is installed, Survivor UI leaves the cooldown numbers to it.
 
 Newest first. The version is also in each addon's `.toc`, so it shows in the game's addon list.
 
-### Unreleased
+### Survivor UI Reborn v1.1.0, 2026-12-08
 
 - Survivor Plates: the guardians' and bosses' plates are on by default, once for everyone; every other kind keeps its choice. Back to default in Nameplates does the same.
 - The range ring marks what the minimap marks: the rift's altar and portal, the goblin treasury, crystals and friends down. A target off the screen, behind the camera or below the row's line sits where the line from your character toward it leaves the screen, with no arrow; the old arrows away from the ring are gone.
