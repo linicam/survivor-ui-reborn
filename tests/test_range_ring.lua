@@ -121,6 +121,8 @@ for _, ask in ipairs(ring) do
 end
 check("walked: the ring stays round the hero", round)
 
+-- The icons on the ring (below) ask for spots on it too: off here.
+SurvivorUIDB.worldGuides = false
 catalog = { { anchorId = "cache:1", kind = "cache", state = "present", x = 600, y = 900, z = 10 } }
 Tick()
 ring = {}
@@ -130,6 +132,83 @@ for _, ask in ipairs(asked) do
 	end
 end
 check("a cache in the catalog: the ring keeps that anchor that stays put", table.getn(ring) == 48, table.getn(ring))
+
+SurvivorUIDB.worldGuides = nil
+
+-- On the ring: the caches, the guardians and the bosses beyond the ring's 30
+-- yards, each where the way to it crosses the ring. The stand-in's screen is
+-- the anchor's place plus the offset, flat: x across, y up.
+hero.x, hero.y, hero.z = 500, 800, 12
+catalog = {
+	{ anchorId = "cache:1", kind = "cache", state = "present", x = 560, y = 800, z = 12 },
+	{ anchorId = "cache:2", kind = "cache", state = "present", x = 500, y = 870, z = 12, cacheKind = "cursed" },
+	{ anchorId = "cache:3", kind = "cache", state = "present", x = 420, y = 800, z = 12, cacheKind = "boss" },
+	{ anchorId = "cache:4", kind = "cache", state = "present", x = 510, y = 800, z = 12 },
+	{ anchorId = "lair:1", kind = "guardianLair", state = "asleep", x = 500, y = 740, z = 12, name = "Ironbound" },
+	{ anchorId = "unit:9", kind = "boss", state = "alive", x = 545, y = 755, z = 12, unitId = 9, name = "Kel'Thuzad" },
+}
+local function Guides()
+	local shown = {}
+	for _, region in ipairs(Frames.regions) do
+		if region.way and region.yards and region:IsVisible() then
+			local _, _, _, x, y = region:GetPoint(1)
+			table.insert(shown, { frame = region, icon = region.icon.texture, color = region.icon.color, yards = region.yards.text,
+				way = region.way:IsVisible(), x = x, y = y })
+		end
+	end
+	return shown
+end
+local function Find(shown, icon, yards)
+	for _, guide in ipairs(shown) do
+		if string.find(guide.icon or "", icon, 1, true) and (not yards or guide.yards == yards) then
+			return guide
+		end
+	end
+end
+Tick()
+local shown = Guides()
+check("on the ring: one icon for each beyond 30 yards, none for the cache 10 yards off", table.getn(shown) == 5, table.getn(shown))
+local cache = Find(shown, "PinCache", "60 yd")
+check("a cache 60 yards east: its chest and how far", cache ~= nil)
+-- The anchor that stays put is cache:1 at (560, 800): the hero is at 400 - 60, 300 on the screen.
+check("on the ring: where the way to it crosses the ring, 30 yards from the hero", cache and math.abs(cache.x - 370) < 1e-6
+	and math.abs(cache.y - 300) < 1e-6, cache and (cache.x .. "," .. cache.y))
+check("on the ring: no arrow, its place says the way", cache and not cache.way)
+check("the cursed chest: the game's curse icon", Find(shown, "Spell_Shadow_CurseOfSargeras", "70 yd") ~= nil)
+local gold = Find(shown, "PinCache", "80 yd")
+check("a boss's chest: the chest in gold", gold and gold.color and gold.color[1] == 1 and gold.color[3] == 0, gold and gold.color and table.concat(gold.color, ","))
+check("a guardian in its lair: its skull", Find(shown, "PinLair", "60 yd") ~= nil)
+check("a boss alive: its icon", Find(shown, "PinBoss", "64 yd") ~= nil)
+
+-- The row line at the hero: every icon under the hero leaves the ring for the row.
+SurvivorUIDB.worldGuidesLine = 100
+Tick()
+shown = Guides()
+local row, ring = {}, 0
+for _, guide in ipairs(shown) do
+	if guide.way then
+		table.insert(row, guide)
+	else
+		ring = ring + 1
+	end
+end
+table.sort(row, function(a, b) return a.x < b.x end)
+check("row line at the hero: the lair and the boss below it go to the row", table.getn(row) == 2 and ring == 3, table.getn(row) .. " in the row, " .. ring)
+check("the row: on the line, kept 34 under the hero", row[1] and row[1].y == 266 and row[2].y == 266, row[1] and row[1].y)
+check("the row: left to right by way, 40 apart, round the hero", row[2] and row[1].x == 320 and row[2].x == 360,
+	row[1] and (row[1].x .. "," .. (row[2] and row[2].x or "")))
+check("the row: the lair's way at the left", row[1] and string.find(row[1].icon, "PinLair", 1, true) ~= nil, row[1] and row[1].icon)
+SurvivorUIDB.worldGuidesLine = 0
+Tick()
+shown = Guides()
+local anyRow = false
+for _, guide in ipairs(shown) do anyRow = anyRow or guide.way end
+check("row line at the screen's bottom: all on the ring", table.getn(shown) == 5 and not anyRow)
+
+SurvivorUIDB.worldGuides = false
+Tick()
+check("off: no icon", table.getn(Guides()) == 0)
+SurvivorUIDB.worldGuides, SurvivorUIDB.worldGuidesLine = nil, nil
 
 reborn = false
 catalog = {}

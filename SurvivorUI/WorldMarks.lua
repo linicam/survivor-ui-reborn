@@ -15,6 +15,13 @@
 --   the lair is claimed again in red (AZS_LAIRS' left, as Guardians.lua).
 -- - Arrows: on a ring round the hero, toward the friends down, the caches and
 --   the lairs out of sight, the nearest few, with how far.
+-- - On the ring (worldGuides): the caches, the guardians still in their lairs
+--   and the bosses alive beyond the range ring, each its icon where the way to
+--   it crosses the ring round the hero, how far under it (a boss's chest in
+--   gold, the cursed chest the game's own curse icon). One whose spot falls
+--   below the row line (worldGuidesLine: a share of the way from the screen's
+--   bottom to the hero, half at first) is in a row on that line instead, a
+--   small arrow over it its way. With it on, the Arrows keep to friends down.
 -- - Marks drawn (the Raid marks tab, "Draw the enemies' marks"): over every
 --   boss, guardian and elite of a kind ticked there, that kind's mark, all at
 --   once and with no target taken (Marks.lua leaves those kinds then). Only
@@ -70,7 +77,7 @@ local RESPAWN = { 1.00, 0.28, 0.22 }  -- an empty lair's time, as Guardians.lua'
 local DEFAULTS = {
 	worldDowned = true, worldCaches = true, worldLairs = true, worldArrows = true,
 	worldOrbs = true, worldBars = false, markDrawn = true, worldBeams = true,
-	rangeMinimap = true, rangeWorld = true,
+	rangeMinimap = true, rangeWorld = true, worldGuides = true,
 	-- The guardians' rings (below, and MapPins.lua's on the minimap).
 	leashWake = true, leashReset = true, leashWarn = true, leashMinimap = true,
 }
@@ -430,6 +437,10 @@ local function ReadAll()
 	-- it: only then does it wake as the hero comes near).
 	local lairs = {}
 	spots.lairs = lairs
+	-- What the ring points at (DrawGuides): the caches, the guardians and the
+	-- bosses, wherever they are.
+	local guides = {}
+	spots.guides = guides
 	-- When each empty lair is claimed again (AZS_LAIRS' "left", seconds from
 	-- its line, as Guardians.lua reads it). Reborn's empty lairs stay
 	-- in the panel because the last position is not the next spawn.
@@ -458,6 +469,9 @@ local function ReadAll()
 				spot.x, spot.y, spot.z = entry.x, entry.y, entry.z
 				table.insert(spots, spot)
 			end
+			if (entry.kind == "boss" or entry.kind == "finalBoss") and entry.x then
+				table.insert(guides, { look = "boss", final = entry.kind == "finalBoss" or nil, x = entry.x, y = entry.y, z = entry.z or 0 })
+			end
 		end
 	end
 	for index = 1, table.getn(entries) do
@@ -465,6 +479,9 @@ local function ReadAll()
 		local spot
 		if entry.kind == "cache" then
 			base = base or { id = entry.anchorId, x = entry.x, y = entry.y, z = entry.z }
+			if entry.state == "present" and entry.x then
+				table.insert(guides, { look = "cache", chest = entry.cacheKind, x = entry.x, y = entry.y, z = entry.z or 0 })
+			end
 			if entry.state == "present" and On("worldCaches") then
 				local beam = On("worldBeams")
 				spot = { anchor = entry.anchorId, attachment = "position", lift = beam and BEAM_TALL * 0.8 or 1.2,
@@ -482,6 +499,10 @@ local function ReadAll()
 			-- Asleep, over the lair; awake, over the guardian, which leaves it
 			-- to fight (with its own mark or bar, its name goes with them).
 			local guardian = entry.state == "awake" and occupant
+			if entry.state ~= "empty" and entry.x then
+				local at = guardian and guardian.entry.x and guardian.entry or entry
+				table.insert(guides, { look = "lair", awake = guardian and true or nil, x = at.x, y = at.y, z = at.z or 0 })
+			end
 			if not On("worldLairs") then
 				spot = nil
 			elseif entry.state == "empty" then
@@ -895,6 +916,7 @@ local function Draw()
 	local entries = ok and result and result.entries or {}
 	local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	local shown, away = 0, {}
+	local guiding = On("worldGuides")
 	for index = 1, table.getn(wanted) do
 		local entry, spot = entries[index], wanted[index]
 		if entry and entry.state == "onScreen" and entry.x then
@@ -902,7 +924,8 @@ local function Draw()
 			-- A beam's chest floats up and down a little.
 			local bob = spot.beam and 2 * math.sin(GetTime() * 2.2 + index) or 0
 			Paint(Mark(shown), spot, entry.x * ratio, entry.y * ratio + bob, entry.playerDistance or Distance(spot))
-		elseif spot.arrow and entry and (entry.state == "offscreen" or entry.state == "behindCamera") then
+		elseif spot.arrow and entry and (entry.state == "offscreen" or entry.state == "behindCamera")
+				and not (guiding and spot.look ~= "downed") then
 			table.insert(away, spot)
 		end
 	end
@@ -1385,6 +1408,162 @@ local function DrawRing()
 	label:Show()
 end
 
+------------------------------------------------------------------------------
+-- On the ring (worldGuides): the caches, the guardians and the bosses beyond
+-- the range ring, each where the way to it crosses the ring round the hero
+-- (the ring's yards, else GUIDE_REACH), how far under it. Below the row line
+-- (worldGuidesLine, 0 the screen's bottom to 100 the hero, GUIDE_LINE at
+-- first) one leaves the ring for a row on that line, left to right by its
+-- way, a small arrow over it. The bosses first, then the nearest, GUIDE_MOST
+-- at most.
+
+local DrawGuides
+local guideReach                 -- the ring's yards for the icons, this read
+do
+	local GUIDE_REACH, GUIDE_LINE, GUIDE_MOST = 30, 50, 10
+	local ROW_GAP, ROW_FLOOR, ROW_UNDER = 40, 26, 34  -- the row's step, its lowest, its least under the hero
+	local CURSED_ICON = "Interface\\Icons\\Spell_Shadow_CurseOfSargeras"  -- the game's own (Chests.lua)
+	local pool, asks = {}, {}
+
+	local function Guide(index)
+		local guide = pool[index]
+		if guide then
+			return guide
+		end
+		guide = CreateFrame("Frame", nil, layer)
+		guide:SetWidth(1)
+		guide:SetHeight(1)
+		guide.icon = guide:CreateTexture(nil, "ARTWORK")
+		guide.icon:SetPoint("CENTER", guide, "CENTER", 0, 0)
+		guide.way = guide:CreateTexture(nil, "OVERLAY")
+		guide.way:SetTexture(ART.."GuardianArrow")
+		guide.way:SetWidth(14)
+		guide.way:SetHeight(14)
+		guide.way:SetPoint("BOTTOM", guide.icon, "TOP", 0, 0)
+		guide.yards = Words(guide, 9)
+		guide.yards:SetPoint("TOP", guide.icon, "BOTTOM", 0, -1)
+		pool[index] = guide
+		return guide
+	end
+
+	local function Ask(index, x, y, z)
+		local ask = asks[index] or { attachment = "position", offset = {} }
+		asks[index] = ask
+		ask.anchorId = base.id
+		ask.offset.x, ask.offset.y, ask.offset.z = x - base.x, y - base.y, z - base.z
+		return ask
+	end
+
+	-- Its icon: a cache's chest (a boss's in gold), the cursed chest the
+	-- game's curse, a lair's skull (orange awake), a boss's (the final boss's
+	-- orange).
+	local function PaintGuide(guide, target, x, y, way)
+		local icon = guide.icon
+		icon:SetTexCoord(0, 1, 0, 1)
+		icon:SetVertexColor(1, 1, 1, 1)
+		local size = 20
+		if target.look == "cache" and target.chest == "cursed" then
+			icon:SetTexture(CURSED_ICON)
+			icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			size = 18
+		elseif target.look == "cache" then
+			icon:SetTexture(ART.."PinCache")
+			if target.chest == "boss" then
+				icon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+			end
+		elseif target.look == "lair" then
+			icon:SetTexture(ART.."PinLair")
+			if target.awake then
+				icon:SetVertexColor(1, 0.62, 0.22, 1)
+			end
+		else
+			local color = COLORS[target.final and "finalBoss" or "boss"]
+			icon:SetTexture(ART.."PinBoss")
+			icon:SetVertexColor(color[1], color[2], color[3], 1)
+			size = 24
+		end
+		icon:SetWidth(size)
+		icon:SetHeight(size)
+		guide.yards:SetText(Yards(target.yards))
+		if way then
+			Point(guide.way, way)
+			guide.way:Show()
+		else
+			guide.way:Hide()
+		end
+		guide:ClearAllPoints()
+		guide:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+		guide:Show()
+	end
+
+	DrawGuides = function()
+		local targets = On("worldGuides") and base and heroAt and spots.guides
+		local reach = guideReach or GUIDE_REACH
+		local chosen = {}
+		for index = 1, table.getn(targets or {}) do
+			local target = targets[index]
+			local dx, dy = target.x - heroAt.x, target.y - heroAt.y
+			local yards = math.sqrt(dx * dx + dy * dy)
+			if yards > reach then
+				target.yards, target.ux, target.uy = yards, dx / yards, dy / yards
+				table.insert(chosen, target)
+			end
+		end
+		table.sort(chosen, function(a, b)
+			if (a.look == "boss") ~= (b.look == "boss") then
+				return a.look == "boss"
+			end
+			return a.yards < b.yards
+		end)
+		local count = math.min(table.getn(chosen), GUIDE_MOST)
+		if count == 0 then
+			HideFrom(pool, 1)
+			return
+		end
+		-- The hero's spot; each one's spot on the ring and WAY yards toward it.
+		local requests = { Ask(1, heroAt.x, heroAt.y, heroAt.z) }
+		for index = 1, count do
+			local target = chosen[index]
+			requests[2 * index] = Ask(2 * index, heroAt.x + target.ux * reach, heroAt.y + target.uy * reach, heroAt.z)
+			requests[2 * index + 1] = Ask(2 * index + 1, heroAt.x + target.ux * WAY, heroAt.y + target.uy * WAY, heroAt.z)
+		end
+		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
+		local entries = ok and result and result.entries or {}
+		local hero = entries[1]
+		if not (hero and hero.state == "onScreen" and hero.x) then
+			HideFrom(pool, 1)
+			return
+		end
+		local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local hx, hy = hero.x * ratio, hero.y * ratio
+		local share = tonumber(SurvivorUIDB and SurvivorUIDB.worldGuidesLine) or GUIDE_LINE
+		local line = hy * math.max(0, math.min(100, share)) / 100
+		local shown, row = 0, {}
+		for index = 1, count do
+			local target, spot, way = chosen[index], entries[2 * index], entries[2 * index + 1]
+			if way and way.x and way.state == "onScreen" then
+				target.wx, target.wy = way.x * ratio - hx, way.y * ratio - hy
+				if spot and spot.state == "onScreen" and spot.x and spot.y * ratio >= line then
+					shown = shown + 1
+					PaintGuide(Guide(shown), target, spot.x * ratio, spot.y * ratio)
+				else
+					table.insert(row, target)
+				end
+			end
+		end
+		-- The row, left to right by way, in the middle under the hero.
+		table.sort(row, function(a, b) return a.wx < b.wx end)
+		local y = math.max(ROW_FLOOR, math.min(line, hy - ROW_UNDER))
+		local x = hx - (table.getn(row) - 1) * ROW_GAP / 2
+		for index = 1, table.getn(row) do
+			local target = row[index]
+			shown = shown + 1
+			PaintGuide(Guide(shown), target, x + (index - 1) * ROW_GAP, y, math.atan2(target.wx, target.wy))
+		end
+		HideFrom(pool, shown + 1)
+	end
+end
+
 local function Showing()
 	return AZS_GetPhase and AZS_GetPhase() == "playing"
 end
@@ -1414,6 +1593,7 @@ local function Frame()
 	end
 	Draw()
 	DrawRing()
+	DrawGuides()
 end
 
 AZS_RegisterWorldAnchorFrameHandler(Frame)
@@ -1431,6 +1611,7 @@ reader:SetScript("OnUpdate", function()
 	local running = phase == "playing" or phase == "choosing" or phase == "paused"
 	reach = running and (On("rangeMinimap") or On("rangeWorld")) and SurvivorUI_LongestReach
 		and SurvivorUI_LongestReach() or nil
+	guideReach = running and On("worldGuides") and SurvivorUI_LongestReach and SurvivorUI_LongestReach() or nil
 	local _, class = UnitClass("player")
 	if class ~= ringClass then
 		ringClass = class
