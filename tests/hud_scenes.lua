@@ -64,7 +64,11 @@ return function(locale)
 		units = { { kind = "boss", id = 2001, name = bosses[3], hp = 18400000, hpm = 26000000 },
 			{ kind = "rift", id = 2563, name = T("Gluth", "格拉斯"), hp = 9263120, hpm = 13263120 }, guardian, elites[1] },
 		rift = { got = 4, need = 4, st = "boss", m = "" } })
+	-- Every boss on a line, so the build list stands where this hover was laid out: with one
+	-- boss line it is 52 pixels higher, and on this 720-pixel screen the tooltip then covers
+	-- the action bar's cooldown numbers while it shows (docs/reviews/tracker-one-boss.md).
 	Scene(Copy(scenes[table.getn(scenes)], { name = "build-hover", hover = "demonic_knowledge",
+		db = { bossBars = true, trackerBossList = "all" },
 		label = T("Late-game Warlock build, class passive hovered", "后期术士构筑，悬停职业被动") }))
 	local victorySchedule = Schedule(3, 4)
 	victorySchedule[5].state = "dead"

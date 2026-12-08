@@ -3973,6 +3973,24 @@ do
 				first = index
 			end
 		end
+		if DB().trackerBossList ~= "all" then
+			-- One line (Tracker.lua): the boss alive or next, its place after its name.
+			if not first then
+				local fell = 0
+				for index = 1, count do
+					fell = fell + ((m.endless or bosses[index].state == "dead") and 1 or 0)
+				end
+				TR.Word(self, 9, "OUTLINE", TR.STATE.dead, SurvivorUI_T("Bosses slain")):SetPoint("LEFT", self, "TOPLEFT", x0, y - 6.5)
+				TR.Word(self, 9, "OUTLINE", TR.WHITE, fell.." / "..count):SetPoint("RIGHT", self, "TOPLEFT", x0 + TR.WIDTH, y - 6.5)
+				return count > 0 and y - 13 or y
+			end
+			local boss = {}
+			for key, value in pairs(bosses[first]) do
+				boss[key] = value
+			end
+			boss.name = (boss.name or "?").."  "..first.."/"..count
+			return TR.BossLine(self, m, x0, y, boss, real and "up" or "next", not real)
+		end
 		first = first or count
 		if first < 1 then
 			return y
@@ -4458,6 +4476,10 @@ do
 	Kit.Join(tab)
 
 	-- The boss health's switch at the right of its looks, on their row.
+	Kit.Section(tab, "Bosses", "Under the progress bar. The current one: the boss alive, else the next to come, with its place among the zone's bosses (Ragnaros 2/5); once all are down, how many fell. Every boss: a line each, with the second it comes or fell.")
+	Kit.Segments(tab, { { "current", "The current one" }, { "all", "Every boss" } },
+		function() return DB().trackerBossList == "all" and "all" or "current" end,
+		function(choice) DB().trackerBossList = choice == "all" and "all" or nil end)
 	Kit.Section(tab, "Boss health", "Each boss alive fills its line with its health, in the fight's orange; click the line to target it. With it on, the game's boss bars stay away. Off: the line shows its share and the second it came. The looks: how its health reads.")
 	do
 		local looks = Kit.Segments(tab, HEALTH_LOOKS, function() return DB().trackerHealthLook or "percent" end,
@@ -4589,7 +4611,7 @@ do
 		local db = DB()
 		for _, key in pairs({ "trackerTagWords", "trackerAffixWords", "trackerTagsCentered", "trackerDifficulty", "trackerAffixes",
 			"trackerTitle", "trackerLineUp", "trackerTags", "trackerCompact", "trackerApart",
-			"trackerHealthLook", "guardiansCount", "guardiansBarArrows", "guardiansNorth", "guardiansBarHeight",
+			"trackerHealthLook", "trackerBossList", "guardiansCount", "guardiansBarArrows", "guardiansNorth", "guardiansBarHeight",
 			"guardiansFree", "trackerElites", "trackerElitesMax", "trackerElitesHide", "trackerCoin", "trackerCoinShine" }) do
 			db[key] = nil
 		end

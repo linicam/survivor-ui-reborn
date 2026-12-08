@@ -163,11 +163,26 @@ eq("campaign: no Endless line", NextTime(), nil)
 check("campaign: the schedule's next boss counts on nb", Has(head, "Last") and Has(head, "in 14:55"), Shown(head))
 Draw(3)
 check("campaign: nbat is not read outside Endless", Has(head, "in 14:55"), Shown(head))
+-- One line, the default: the boss alive, else the next, with its place.
+check("one line: the next boss with its place among the zone's", Has(head, "Last  2/2") and not Has(head, "First"), Shown(head))
+AZS_SCHEDULE[1].state, AZS_SCHEDULE[2].state = "up", "due"
+Draw()
+check("one line: the boss alive comes first", Has(head, "First  1/2") and not Has(head, "Last"), Shown(head))
+AZS_SCHEDULE[1].state = "dead"
+SurvivorUIDB.trackerBossList = "all"
+Draw()
+check("every boss: a line each", Has(head, "First") and Has(head, "Last") and not Has(head, "2/2"), Shown(head))
+SurvivorUIDB.trackerBossList = nil
 Line({ ph = "playing", t = 905, endl = 1, endless = 1, nbs = "unknown", nbm = "time", nbin = 120, nbc = 3, nbn = "",
 	nbat = 1025, bk = 2, bt = 2, left = -1 })
 Draw(1.5)
 eq("endless: the Endless line takes over", NextTime(), "in 1:58")
-check("endless: the Campaign rows stay", Has(head, "First") and Has(head, "Last"), Shown(head))
+check("endless, one line: how many of the Campaign's fell", Has(head, "Bosses slain") and Has(head, "1 / 2")
+	and not Has(head, "First"), Shown(head))
+SurvivorUIDB.trackerBossList = "all"
+Draw()
+check("endless, every boss: the Campaign rows stay", Has(head, "First") and Has(head, "Last"), Shown(head))
+SurvivorUIDB.trackerBossList = nil
 check("endless: no Campaign countdown left", not Has(head, "in 14:"), Shown(head))
 Draw(60)
 eq("endless: counts down", NextTime(), "in 0:58")

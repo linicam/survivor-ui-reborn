@@ -3,9 +3,10 @@
 --
 -- Under the minimap, where a quest log would sit, centered: the zone, how the
 -- run stands and the lives left, the time gone against the zone's full length
--- (the time gone alone in endless mode), a green timeline with a pip for every boss, every boss with the
--- second it comes, colored by where it stands (grey to come, white next,
--- orange alive, green slain), the guardians and the elites. It stands in for the game's own clock, which is put away while it
+-- (the time gone alone in endless mode), a green timeline with a pip for every boss, under it
+-- the boss alive or next with its place among the zone's bosses ("Ragnaros 2/5"; or, as
+-- chosen, every boss with the second it comes), colored by where it stands (grey to come,
+-- white next, orange alive, green slain), the guardians and the elites. It stands in for the game's own clock, which is put away while it
 -- shows. Its size is fixed for the run: every line keeps its place, shown or
 -- not, so nothing jumps as the run goes on.
 --
@@ -1318,6 +1319,12 @@ local function Draw(game, phase)
 	local tight = SurvivorUIDB and SurvivorUIDB.trackerCompact == true and SurvivorUIDB.trackerTitle ~= false
 		and SurvivorUIDB.trackerTags ~= false
 	local slots = math.max(tight and 0 or BOSS_SLOTS, Num(zone.bt), count)
+	-- One line (the default; trackerBossList "all" keeps a line a boss): the
+	-- boss alive, else the next to come, its place among the zone's bosses
+	-- after its name ("Ragnaros 2/5"); with neither, how many fell. Every
+	-- line is still filled, hidden, so the seconds they fell are kept.
+	local one = not (SurvivorUIDB and SurvivorUIDB.trackerBossList == "all")
+	local upAt, nextAt, fell = nil, nil, 0
 	local nextShown = false
 	local reborn = SurvivorUI_RebornActive and SurvivorUI_RebornActive()
 	for index = 1, count do
@@ -1370,6 +1377,30 @@ local function Draw(game, phase)
 
 		local line = BossLine(index)
 		FillBossLine(line, entry, index, seconds, isNext, endless, campaignState)
+		if one then
+			line:Hide()
+			upAt = upAt or (state == "up" and index or nil)
+			nextAt = nextAt or (isNext and index or nil)
+			fell = fell + (state == "dead" and 1 or 0)
+		else
+			y = Put(line, y, 13)
+		end
+	end
+	if one and count > 0 then
+		local at = upAt or nextAt
+		local line = head.bosses[at or 1]
+		if at then
+			line.name:SetText(line.name:GetText().."  "..at.."/"..count)
+		else
+			line.name:SetText(SurvivorUI_T("Bosses slain"))
+			line.name:SetTextColor(STATE_COLORS.dead[1], STATE_COLORS.dead[2], STATE_COLORS.dead[3])
+			line.time:SetText(fell.." / "..count)
+			line.time:SetTextColor(1, 1, 1)
+			line.backing:Hide()
+			line.fill:Hide()
+			line.target = nil
+			line:EnableMouse(false)
+		end
 		y = Put(line, y, 13)
 	end
 	if reborn and endless then campaignFrozen = true end
@@ -1379,8 +1410,12 @@ local function Draw(game, phase)
 	for index = count + 1, table.getn(head.bosses) do
 		head.bosses[index]:Hide()
 	end
-	-- Empty lines keep their room.
-	y = y - (slots - count) * 13
+	-- Empty lines keep their room; one line keeps none.
+	if one then
+		tight = true
+	else
+		y = y - (slots - count) * 13
+	end
 
 	-- Endless mode: the schedule is spent and bosses return on a timer, so one
 	-- more line, kept all run long, says when the next comes (not which: the
