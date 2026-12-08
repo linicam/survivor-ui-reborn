@@ -1169,7 +1169,7 @@ function SurvivorUI_RebornRecordStart()
 		id = NewSessionId(db),
 		schema = SCHEMA,
 		status = "active",
-		addonVersion = "3.0.68",
+		addonVersion = GetAddOnMetadata and GetAddOnMetadata("SurvivorUI", "Version") or "dev",
 		addonCommit = SurvivorUI_RebornBuildCommit or "dev",
 		gameLanguage = GetLocale and GetLocale() or nil,
 		class = UnitClass and select(2, UnitClass("player")) or nil,

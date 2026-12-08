@@ -106,3 +106,5 @@ Reborn 0.8.0 改为随机装备后，本分支暂停了基于旧固定装备规�
 ## 更新记录
 
 完整的说明和每个版本的更新记录见[英文 README](README.md#changes)。
+
+**Survivor UI Reborn（本分支）**：游戏插件列表里显示为 Survivor UI Reborn，从 1.0.0 起独立编号。它不能和其他 Survivor UI 同时安装：两者都使用 `SurvivorUI` 和 `SurvivorPlates` 文件夹，装其中一个会替换另一个。版本号为“主版本.次版本.修订号”：正式发布提升主版本或次版本（1.1.0、2.0.0），测试版本提升修订号（1.1.1），作为预发布版本发布。详见 [`docs/RELEASING.md`](docs/RELEASING.md)。

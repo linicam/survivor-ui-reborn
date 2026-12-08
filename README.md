@@ -33,11 +33,20 @@ Reborn 0.8.0 introduced random equipment. This fork has suspended the
 pre-0.8.0 Gear Analyzer and Equipment Simulator. Use the game's equipment
 interface for current gear. [Historical model notes](docs/REBORN_GEAR.md)
 
-**Install (no dev tools needed):** download `SurvivorUI-Reborn.zip`
-from this repository's latest Release, or from a GitHub Actions run's
-`SurvivorUI-Reborn` artifact. Close the game, back up your existing
-`SurvivorUI` and `SurvivorPlates` folders, delete them, and extract the
-ZIP into AZ Reborn's `Interface\AddOns\` folder. Start the game and
+In the game's addon list it is **Survivor UI Reborn**, from version 1.0.0.
+It cannot be installed together with any other Survivor UI: both use the
+folders `SurvivorUI` and `SurvivorPlates`, so installing one replaces the
+other.
+
+**Versions:** MAJOR.MINOR.PATCH, the same in both `.toc` files. A release
+raises MAJOR or MINOR (1.1.0, 2.0.0); a test build raises PATCH (1.1.1)
+and is published as a prerelease. See [`docs/RELEASING.md`](docs/RELEASING.md).
+
+**Install (no dev tools needed):** download `SurvivorUI-Reborn-vX.Y.Z.zip`
+from this repository's latest Release, or `SurvivorUI-Reborn.zip` from a
+GitHub Actions run's `SurvivorUI-Reborn` artifact. Close the game, back up
+your existing `SurvivorUI` and `SurvivorPlates` folders, delete them, and
+extract the ZIP into AZ Reborn's `Interface\AddOns\` folder. Start the game and
 check `/sui reborn` prints the Reborn summary. Diagnostics:
 `/sui reborn probe` (full report), `/sui reborn boss|abilities|jewelry|upgrades|curses`,
 `/sui reborn debug on|off`. Roll back by restoring your backed-up folders.
@@ -266,6 +275,10 @@ If OmniCC is installed, Survivor UI leaves the cooldown numbers to it.
 ## Changes
 
 Newest first. The version is also in each addon's `.toc`, so it shows in the game's addon list.
+
+### Survivor UI Reborn v1.0.0
+
+The first version of this fork under its own name and version line, for Azeroth Survivors Reborn. It starts from Survivor UI v3.0.68; what it changes for Reborn is in [`REBORN_COMPATIBILITY.md`](REBORN_COMPATIBILITY.md) and the reports in [`docs/reviews`](docs/reviews). It cannot be installed together with Survivor UI: both use the same folders.
 
 ### v3.0.68, 2026-11-13
 

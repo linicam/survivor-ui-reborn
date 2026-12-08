@@ -24,14 +24,16 @@ def read_toc_files(addon, members=None):
     else:
         text = toc.read_text(encoding="utf-8", errors="replace")
     files = []
-    interface = None
+    interface = version = None
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("## Interface:"):
             interface = line.split(":", 1)[1].strip()
+        elif line.startswith("## Version:"):
+            version = line.split(":", 1)[1].strip()
         elif line and not line.startswith("##") and not line.startswith("#"):
             files.append(line)
-    return interface, files
+    return interface, files, version
 
 
 def main():
@@ -58,8 +60,9 @@ def main():
         print(f"zip entries: {len(names)}")
 
     errors = []
+    versions = {}
     for addon in ADDONS:
-        interface, files = read_toc_files(addon, members)
+        interface, files, versions[addon] = read_toc_files(addon, members)
         if interface != "11200":
             errors.append(f"{addon}: Interface is {interface!r}, expected '11200'")
         if not files:
@@ -82,7 +85,14 @@ def main():
                     errors.append(f"zip is missing {rel}")
             elif not (ROOT / rel).is_file():
                 errors.append(f"missing runtime file: {rel}")
-        print(f"{addon}: Interface {interface}, {len(files)} files in .toc")
+        print(f"{addon}: Interface {interface}, version {versions[addon]}, {len(files)} files in .toc")
+
+    # One version for both addons, MAJOR.MINOR.PATCH (scripts/version.py).
+    if len(set(versions.values())) != 1:
+        errors.append(f"the .toc versions differ: {versions}")
+    for addon, version in versions.items():
+        if not re.match(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$", version or ""):
+            errors.append(f"{addon}: version {version!r} is not MAJOR.MINOR.PATCH")
 
     if args.zip_path:
         for forbidden in ("tests/", "scripts/", ".github/", "installer/", "docs/"):
