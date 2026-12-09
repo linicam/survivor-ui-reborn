@@ -640,9 +640,6 @@ function SurvivorUI_RebornNextBossText(nextBoss)
 	if nextBoss.mode == "up" then
 		return SurvivorUI_T("Boss up"), false
 	end
-	if nextBoss.mode == "none" then
-		return nil, false
-	end
 	return nil, false
 end
 
@@ -727,18 +724,14 @@ local function NormaliseAbility(entry, fromSpells)
 	if fromSpells then
 		-- Missing stays missing (nil), never zero: a spells row
 		-- without a rank must not overwrite snapshot metadata.
-		local function NumOrNil(v)
-			local n = tonumber(v)
-			return n
-		end
 		return {
 			key = key,
-			spell = NumOrNil(Field(entry, "spell", 2)),
-			rank = NumOrNil(Field(entry, "rank", 3)),
+			spell = tonumber(Field(entry, "spell", 2)),
+			rank = tonumber(Field(entry, "rank", 3)),
 			passive = false,
 			kind = nil,
-			cd = NumOrNil(Field(entry, "cd", 4)),
-			cdmax = NumOrNil(Field(entry, "cdmax", 5)),
+			cd = tonumber(Field(entry, "cd", 4)),
+			cdmax = tonumber(Field(entry, "cdmax", 5)),
 			name = nil, icon = nil, text = nil,
 			fromSpells = true,
 		}
@@ -910,9 +903,7 @@ function SurvivorUI_RebornAbilities()
 	-- The snapshot table is replaced on every line: re-read it when its
 	-- stamp moved, and re-request (throttled) when it is still empty.
 	if AZS_ABILITIES_UPDATED ~= abilitiesStamp or AZS_SPELLS_UPDATED ~= spellsStamp
-		or AZS_ABILITIES ~= observedAbilityTable or AZS_SPELLS ~= observedSpellsTable then
-		RefreshAbilitiesCache()
-	elseif not abilitiesCache then
+		or AZS_ABILITIES ~= observedAbilityTable or AZS_SPELLS ~= observedSpellsTable or not abilitiesCache then
 		RefreshAbilitiesCache()
 	end
 	if (not abilitiesCache or table.getn(abilitiesCache) == 0 or requireAbilityRequest) and AZS_RequestAbilities then
@@ -920,10 +911,7 @@ function SurvivorUI_RebornAbilities()
 	end
 	local all = abilitiesCache or {}
 	local actives, passives, racials = {}, {}, {}
-	local fromAbilities = false
-	if acceptedAbilities then
-		fromAbilities = true
-	end
+	local fromAbilities = acceptedAbilities and true or false
 	for i = 1, table.getn(all) do
 		local a = all[i]
 		if a.passive then
