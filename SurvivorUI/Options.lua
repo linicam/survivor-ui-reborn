@@ -2583,6 +2583,14 @@ function Kit.Size(page, label, low, high, step, get, set, presets, format)
 	return bar
 end
 
+-- A part's size (Mover.lua), as a Kit.Size.
+function Kit.PartSize(page, key, label)
+	Kit.Size(page, label, 0.5, 2, 0.05,
+		function() return SurvivorUI_GetScale and SurvivorUI_GetScale(key) or 1 end,
+		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale(key, value) end end,
+		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+end
+
 -- Fine settings, two to a row: each its name and value over its bar.
 -- items: { { label, low, high, step, get, set, format }, ... }.
 function Kit.Fine(page, items)
@@ -3979,10 +3987,7 @@ do
 
 	Kit.Split(tab)
 	local left, width = Span(tab)
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("tracker") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("tracker", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "tracker", "Size")
 	Kit.Section(tab, "Text size", "The tracker's words, a step at a time. The guardians' list has its own, under Advanced.")
 	Kit.Stepper(tab, nil, -4, 8, 1, TR.StepGet("Run tracker"), TR.StepSet("Run tracker"), TR.StepText)
 	-- The run's difficulty and the week's affixes, the tags under the zone's
@@ -4751,10 +4756,7 @@ do
 	tab.y = tab.y - 4
 
 	Kit.Split(tab)
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("bosses") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("bosses", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "bosses", "Size")
 	Kit.Right(tab)
 	Kit.Section(tab, "Text size")
 	Kit.Stepper(tab, nil, -4, 8, 1,
@@ -6254,10 +6256,7 @@ do
 	})
 
 	Kit.Split(tab)
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("build") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("build", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "build", "Size")
 	Kit.Right(tab)
 	Kit.BuildTextSize(tab, "Build list")
 	Kit.Join(tab)
@@ -6791,10 +6790,7 @@ do
 		{ "Hide the numbers at 0 or below", OnUnlessOff("statsHideZero"), Flip("statsHideZero"),
 			"In the character pane and on the panel alike, for every class: each one back once it grows past 0." },
 	})
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("stats") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("stats", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "stats", "Size")
 	do
 		-- Its text size (its card's A- and A+), the name at the left as Size's.
 		local left, width = Span(tab)
@@ -8570,10 +8566,7 @@ do
 	Kit.Join(tab)
 
 	Kit.Split(tab)
-	Kit.Size(tab, "Minimap size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("minimap") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("minimap", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "minimap", "Minimap size")
 	Kit.Right(tab)
 	Kit.Link(tab, "Its buttons, in", "mapbuttons")
 	Kit.Link(tab, "Your range ring on it, in", "range")
@@ -9704,10 +9697,7 @@ do
 			"The arrows point north up, as the minimap does. Off: they turn with the camera, straight up the way it looks.",
 			usable = DL.CompassOn, why = "The compass is off." },
 	})
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("tracker") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("tracker", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "tracker", "Size")
 	Kit.Section(tab, "Text size", "The dial's words, a step at a time: the run tracker's, as in its tab.")
 	Kit.Stepper(tab, nil, -4, 8, 1, TR.StepGet("Run tracker"), TR.StepSet("Run tracker"), TR.StepText)
 	Kit.Join(tab)
