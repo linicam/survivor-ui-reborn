@@ -835,9 +835,7 @@ end
 
 -- Its width and lines, for its card in move mode; set, each kept until its
 -- Reset.
-function SurvivorUI_MeterNowSize()
-	return SizeOf()
-end
+SurvivorUI_MeterNowSize = SizeOf
 
 function SurvivorUI_SetMeterNowSize(width, lines)
 	local db = DB()

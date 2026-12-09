@@ -1375,9 +1375,7 @@ end
 
 -- A source's rank as the meter shows it after the name, and a number in Roman
 -- numerals (the last runs, RunHistory.lua).
-function SurvivorUI_MeterRank(name)
-	return RankOf(name)
-end
+SurvivorUI_MeterRank = RankOf
 
 function SurvivorUI_Roman(number)
 	return Roman(tonumber(number) or 0)
@@ -1395,9 +1393,7 @@ function SurvivorUI_RankText(number, bare)
 end
 
 -- The same icon for a source anywhere in the interface (the Biggest Crits box).
-function SurvivorUI_MeterIcon(name)
-	return IconOf(name)
-end
+SurvivorUI_MeterIcon = IconOf
 
 -- The tag after a proc's name (the game marks its procs): an amulet's own
 -- damage "(neck)" (a codex amulet by its name, JewelryData.lua, or a class
@@ -1423,9 +1419,7 @@ function SurvivorUI_ProcTag(name)
 end
 
 -- The same color for the same source anywhere in the interface (the build list).
-function SurvivorUI_MeterColor(name)
-	return ColorOf(name)
-end
+SurvivorUI_MeterColor = ColorOf
 
 -- The action button a spell sits on (the build list, the DoT counters, the
 -- totems, the soul shards): the game lays its spells on the bar in its list's
@@ -2196,21 +2190,10 @@ function SurvivorUI_SetMeterMainSize(width, lines)
 	end
 end
 
-function SurvivorUI_MeterNewBar(parent)
-	return MakeBar(parent)
-end
-
-function SurvivorUI_MeterNewRoll(window)
-	MakeRoll(window)
-end
-
-function SurvivorUI_MeterShowRoll(window, skip, shown)
-	ShowRoll(window, skip, shown)
-end
-
-function SurvivorUI_MeterPaintBar(bar, line, top, key)
-	PaintBar(bar, line, top, key)
-end
+SurvivorUI_MeterNewBar = MakeBar
+SurvivorUI_MeterNewRoll = MakeRoll
+SurvivorUI_MeterShowRoll = ShowRoll
+SurvivorUI_MeterPaintBar = PaintBar
 
 -- The pages: { key, title, shared (the game shares it now) } each.
 function SurvivorUI_MeterPages()
@@ -2241,9 +2224,7 @@ function SurvivorUI_MeterLines(key)
 end
 
 -- A page's lines as the fold button has them (Others at the bottom, or not).
-function SurvivorUI_MeterFold(lines, key)
-	return Folded(lines, key)
-end
+SurvivorUI_MeterFold = Folded
 
 -- The page the main window shows, whether it shows (a run on, the meter on),
 -- and the NOW rate (a page's total climbing over the last seconds).

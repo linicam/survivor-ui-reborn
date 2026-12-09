@@ -841,9 +841,7 @@ function SurvivorUI_GuardianCompass()
 end
 
 -- The way a lair's arrow points now, turning smoothly (each frame, Turn).
-function SurvivorUI_GuardianAngle(place)
-	return Shown(place)
-end
+SurvivorUI_GuardianAngle = Shown
 
 -- The way the arrows take as straight ahead (radians, clockwise from north),
 -- for the options' preview; nil before any.
@@ -1037,9 +1035,7 @@ local function Hangs()
 end
 
 -- For Mover.lua (hung, its size the tracker's) and the options.
-function SurvivorUI_GuardianListHangs()
-	return Hangs()
-end
+SurvivorUI_GuardianListHangs = Hangs
 
 -- Its width; the names fitted again to it.
 local function Widen(width)

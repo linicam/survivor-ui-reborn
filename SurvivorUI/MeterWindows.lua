@@ -628,9 +628,7 @@ end)
 
 -- An extra window's width and lines, for its card in move mode (index 1 to
 -- 3: "Damage meter 2" to 4); set, each kept until its Reset.
-function SurvivorUI_MeterWindowSize(index)
-	return SizeOf(index)
-end
+SurvivorUI_MeterWindowSize = SizeOf
 
 function SurvivorUI_SetMeterWindowSize(index, width, lines)
 	local entry = Saved()[index]
