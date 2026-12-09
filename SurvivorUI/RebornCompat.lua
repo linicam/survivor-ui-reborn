@@ -1460,66 +1460,51 @@ end
 -- the buff when one is present.
 -- Stable internal effect identifiers: acquisitions and endings are
 -- matched by ID, never by localized display text.
-local function CurseEffectId(text)
-	local pct = string.match(text, "(%d+)%%")
-	if text == "орда накатывает волной" or string.find(text, "орда накатывает волной (", 1, true) then
-		return "horde_surge", nil, false, true
-	end
-	if string.match(text, "^ты получаешь на %d+%% больше урона$") then
-		return "damage_taken", pct, false, true
-	end
-	if string.match(text, "^враги движутся на %d+%% быстрее$") then
-		return "enemy_speed", pct, false, true
-	end
+-- First match wins: { id, patterns, pct, event-based, verified }. A pattern
+-- given as a table matches when all of its parts are found. pct "first" is
+-- the text's first N%, "capture" the matched pattern's own capture.
+local CURSE_EFFECTS = {
+	{ "horde_surge", { "^орда накатывает волной$", "орда накатывает волной %(" }, nil, false, true },
+	{ "damage_taken", { "^ты получаешь на %d+%% больше урона$" }, "first", false, true },
+	{ "enemy_speed", { "^враги движутся на %d+%% быстрее$" }, "first", false, true },
 	-- Session 038 records the server text with the possessive: "твоё исцеление снижено на 60%".
-	if string.match(text, "^исцеление снижено на %d+%%$") or string.match(text, "^твоё исцеление снижено на %d+%%$") then
-		return "healing_reduced", pct, false, true
-	end
-	if string.find(text, "精英正在伏击", 1, true) then
-		return "elite_ambush", nil, true
-	end
+	{ "healing_reduced", { "^исцеление снижено на %d+%%$", "^твоё исцеление снижено на %d+%%$" }, "first", false, true },
+	{ "elite_ambush", { "精英正在伏击" }, nil, true },
 	-- Session 038 seq 558: an instant horde with no duration and no hex row.
-	if string.find(text, "怪潮蜂拥而至", 1, true) then
-		return "horde_rush", nil, true
-	end
+	{ "horde_rush", { "怪潮蜂拥而至" }, nil, true },
 	-- The server's own zhCN curse texts, recorded in earlier sessions.
-	pct = string.match(text, "受到伤害增加(%d+)%%") or string.match(text, "受到的伤害提高(%d+)%%")
-	if pct then return "damage_taken", pct, false end
-	pct = string.match(text, "敌人移动速度提高(%d+)%%")
-	if pct then return "enemy_speed", pct, false end
-	pct = string.match(text, "受到的治疗降低(%d+)%%")
-	if pct then return "healing_reduced", pct, false end
-	if string.find(text, "潮涌动", 1, true) then
-		return "horde_surge", nil, false
-	end
-	pct = string.match(text, "(%d+)%%")
-	if string.find(text, "ты получаешь на", 1, true) and string.find(text, "больше урона", 1, true) then
-		return "damage_taken", pct, false
-	end
-	if string.find(text, "получаемый урон", 1, true) or string.find(text, "урон по вам", 1, true) then
-		return "damage_taken", pct, false
-	end
-	if string.find(text, "исцеление", 1, true) or string.find(text, "лечение", 1, true) then
-		return "healing_reduced", pct, false
-	end
-	if string.find(text, "скорость врагов", 1, true) or string.find(text, "враги быстрее", 1, true)
-		or string.find(text, "враги движутся на %d+%% быстрее") then
-		return "enemy_speed", pct, false
-	end
-	if string.find(text, "орда", 1, true) then
-		return "horde_surge", pct, false
-	end
-	pct = string.match(text, "урон снижен на (%d+)%%")
-	if pct then
-		return "damage_reduced", pct, false
-	end
-	pct = string.match(text, "скорость снижена на (%d+)%%")
-	if pct then
-		return "movement_reduced", pct, false
-	end
-	pct = string.match(text, "перезарядка увеличена на (%d+)%%")
-	if pct then
-		return "cooldown_increased", pct, false
+	{ "damage_taken", { "受到伤害增加(%d+)%%", "受到的伤害提高(%d+)%%" }, "capture", false },
+	{ "enemy_speed", { "敌人移动速度提高(%d+)%%" }, "capture", false },
+	{ "healing_reduced", { "受到的治疗降低(%d+)%%" }, "capture", false },
+	{ "horde_surge", { "潮涌动" }, nil, false },
+	{ "damage_taken", { { "ты получаешь на", "больше урона" }, "получаемый урон", "урон по вам" }, "first", false },
+	{ "healing_reduced", { "исцеление", "лечение" }, "first", false },
+	{ "enemy_speed", { "скорость врагов", "враги быстрее", "враги движутся на %d+%% быстрее" }, "first", false },
+	{ "horde_surge", { "орда" }, "first", false },
+	{ "damage_reduced", { "урон снижен на (%d+)%%" }, "capture", false },
+	{ "movement_reduced", { "скорость снижена на (%d+)%%" }, "capture", false },
+	{ "cooldown_increased", { "перезарядка увеличена на (%d+)%%" }, "capture", false },
+}
+
+local function CurseEffectId(text)
+	for _, effect in ipairs(CURSE_EFFECTS) do
+		for _, pattern in ipairs(effect[2]) do
+			local found
+			if type(pattern) == "table" then
+				found = string.find(text, pattern[1]) and string.find(text, pattern[2])
+			else
+				found = string.find(text, pattern)
+			end
+			if found then
+				local pct
+				if effect[3] == "first" then
+					pct = string.match(text, "(%d+)%%")
+				elseif effect[3] == "capture" then
+					pct = string.match(text, pattern)
+				end
+				return effect[1], pct, effect[4], effect[5]
+			end
+		end
 	end
 	return nil, nil, false
 end
