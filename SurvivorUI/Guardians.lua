@@ -406,7 +406,7 @@ local function DrawGoal(time)
 		goal:SetText(SurvivorUI_T("4/4 by 8:00 · done"))
 		goal:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
 	elseif time < GOAL_TIME then
-		goal:SetText(SurvivorUI_TF("{1}/4 by 8:00 · {2}", before, Clock(GOAL_TIME - time)))
+		goal:SetText(SurvivorUI_TF("{1}/4 by 8:00 · {2}", before, Clock(math.ceil(GOAL_TIME - time))))
 		goal:SetTextColor(0.9, 0.9, 0.92)
 	else
 		goal:SetText(SurvivorUI_TF("{1}/4 by 8:00", before))
