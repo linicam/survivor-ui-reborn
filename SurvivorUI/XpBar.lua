@@ -105,18 +105,6 @@ local function Short(value)
 	return tostring(math.floor(value + 0.5))
 end
 
--- "next in 0:42", for the tracker's level line; "…" while the pace is young.
-function SurvivorUI_XpNextText()
-	local estimate = SurvivorUI_XpEstimate()
-	if not estimate then
-		return nil
-	end
-	if estimate.eta then
-		return SurvivorUI_TF("next in {1}", Clock(estimate.eta))
-	end
-	return SurvivorUI_T("next in ...")
-end
-
 local function Running()
 	if not (AZS_GetPhase and AZS_RUN) then
 		return false

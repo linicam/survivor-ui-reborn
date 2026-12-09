@@ -1151,19 +1151,6 @@ end
 
 -- The options' Text size, in each tab: the card's step (A- and A+, -4 to +8)
 -- by the piece's name, its face kept; for the windows with no card, theirs.
-function SurvivorUI_PieceHasFont(name)
-	local piece = PIECES[FontName(name)]
-	if piece then
-		return not piece.gameFont and not piece.noFont
-	end
-	for _, each in pairs(FONT_WINDOWS) do
-		if each[2] == name then
-			return true
-		end
-	end
-	return false
-end
-
 function SurvivorUI_PieceTextStep(name)
 	local chosen = PieceFonts()[FontName(name)]
 	return chosen and chosen.step or 0

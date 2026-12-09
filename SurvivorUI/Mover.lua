@@ -802,15 +802,6 @@ local function ApplyScale()
 	end
 end
 
--- The parts, for the options: { key, label } each.
-function SurvivorUI_ScaleParts()
-	local list = {}
-	for index = 1, table.getn(PARTS) do
-		table.insert(list, { key = PARTS[index].key, label = PARTS[index].label, section = PARTS[index].section })
-	end
-	return list
-end
-
 -- A part's own size (key), or the whole interface's (key nil).
 function SurvivorUI_GetScale(key)
 	SurvivorUIDB = SurvivorUIDB or {}

@@ -565,16 +565,8 @@ local function SavePlace()
 	RestorePlace()
 end
 
--- Its place for the options (Kills & gold tab): "minimap", "bar" or "off". A place
--- chosen there wins over one it was dragged to.
-function SurvivorUI_TallyPlace()
-	local settings = Settings()
-	if not settings.tally then
-		return "off"
-	end
-	return settings.tallyPlace == "bar" and "bar" or "minimap"
-end
-
+-- Its place from the options (Kills & gold tab): "minimap", "bar" or "off". A
+-- place chosen there wins over one it was dragged to.
 function SurvivorUI_SetTallyPlace(place)
 	local settings = Settings()
 	if place == "off" then

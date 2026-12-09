@@ -1345,11 +1345,6 @@ local function SetHovered(overlay)
 	end
 end
 
--- The tests find the plate under the mouse here.
-function SurvivorPlates_HoveredPlate()
-	return hovered
-end
-
 -- The game's Nameplate Layout (its 0.131): nil on a game without it.
 local function Layout()
 	local known, value = pcall(GetCVar, "nameplateLayout")

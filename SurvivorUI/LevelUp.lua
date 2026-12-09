@@ -306,21 +306,6 @@ function SurvivorUI_ToggleLevelUp()
 		or (settings.noGameLevels and "is off, the game's too." or "is the game's again.")))
 end
 
--- Which button: "ours", "game" or "off" (none at all).
-function SurvivorUI_LevelUpButton()
-	if On() then
-		return "ours"
-	end
-	return Settings().noGameLevels and "off" or "game"
-end
-
-function SurvivorUI_SetLevelUpButton(choice)
-	local settings = Settings()
-	settings.levelUp = choice == "ours"
-	settings.noGameLevels = choice == "off" or nil
-	ApplyGameHud()
-end
-
 ------------------------------------------------------------------------------
 -- Its place: over the action bar, in the middle, until moved; once moved,
 -- kept by the middle of its top.

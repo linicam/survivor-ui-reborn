@@ -938,10 +938,6 @@ function SurvivorUI_CritCardHide()
 	critTip:Hide()
 end
 
-function SurvivorUI_CritBest(ability)
-	return critBest[ability]
-end
-
 -- For the last runs (RunHistory.lua): the run's biggest crits, the biggest
 -- first, at most this many: { ability, amount } each.
 function SurvivorUI_CritList(most)
