@@ -476,7 +476,11 @@ languageWatch:SetScript("OnUpdate", function()
 	spoken = now
 	local frame = EnumerateFrames and EnumerateFrames()
 	while frame do
-		if Ours(frame) then
+		-- pcall: another addon's frame may break a stock method. The game UI's
+		-- LibSpinBar-1.0 makes its prototype a real frame whose GetParent
+		-- fails on it (AzerothSurvivorsUI, 0.8.15), and every pass threw there.
+		local ok, ours = pcall(Ours, frame)
+		if ok and ours then
 			Retell(frame)
 		end
 		frame = EnumerateFrames(frame)

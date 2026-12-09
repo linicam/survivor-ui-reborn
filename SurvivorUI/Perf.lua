@@ -127,10 +127,12 @@ function P.Label(frame)
 				end
 			end
 			if depth > 0 and not name then
-				name = "("..(frame.GetObjectType and frame:GetObjectType() or "Frame").." in "..held..")"
+				local ok, kind = pcall(frame.GetObjectType, frame)
+				name = "("..(ok and kind or "Frame").." in "..held..")"
 			end
 		end
-		holder = holder.GetParent and holder:GetParent()
+		local ok, parent = pcall(holder.GetParent, holder)
+		holder = ok and parent or nil
 		depth = depth + 1
 	end
 	if site then

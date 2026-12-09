@@ -19,7 +19,10 @@ end
 
 local now = 100
 function GetTime() return now end
-function CreateFrame() return { SetScript = function() end, RegisterEvent = function() end } end
+local scripts = {}
+function CreateFrame()
+	return { SetScript = function(_, kind, fn) if kind == "OnUpdate" then table.insert(scripts, fn) end end, RegisterEvent = function() end }
+end
 AZS_ZONE = { rname = "人类" }
 local code = "zh"
 function AZS_GetMeterCapabilities() return { languageCode = code } end
@@ -36,6 +39,27 @@ eq("a Reborn talent: Chinese", SurvivorUI_Native("Improved Moonfire"), "强化�
 eq("a Reborn set bonus: Chinese", SurvivorUI_Native("Hunger of the Void"), "虚空之饥")
 eq("a name already Chinese stays", SurvivorUI_Native("邪能余烬"), "邪能余烬")
 eq("a name no table knows stays", SurvivorUI_Native("Sovereign Mythic Cover"), "Sovereign Mythic Cover")
+
+do
+	-- The game UI's LibSpinBar-1.0 prototype: a real, unnamed frame whose
+	-- GetParent throws (AzerothSurvivorsUI, 0.8.15).
+	local spinBar = { GetName = function() end, GetParent = function() error("attempt to index field '?' (a nil value)") end }
+	local retold = 0
+	local ours = { GetName = function() return "SurvivorUIProbe" end, GetRegions = function() retold = retold + 1 end }
+	local list = { spinBar, ours }
+	function EnumerateFrames(after)
+		if not after then return list[1] end
+		for index = 1, table.getn(list) do if list[index] == after then return list[index + 1] end end
+	end
+	AZS_ZONE_UPDATED = (AZS_ZONE_UPDATED or 0) + 1
+	local walked = true
+	for index = 1, table.getn(scripts) do
+		local ok, message = pcall(scripts[index])
+		if not ok then walked = false; print(message) end
+	end
+	eq("a frame whose GetParent throws stops neither the language pass nor the frames after it", walked and retold > 0, true)
+	EnumerateFrames = nil
+end
 eq("a Reborn Chinese name back to English", SurvivorUI_English("源质图章戒指"), "Elementium Signet")
 eq("an original Chinese name back to English", SurvivorUI_English("哈卡之眼"), "The Eye of Hakkar")
 
