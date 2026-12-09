@@ -52,8 +52,6 @@ local function Line(fields)
 	AZS_RUN, AZS_RUN_UPDATED = fields, GetTime()
 end
 
--- Dial.lua's Sizes reads Lua 5.0's implicit `arg`; Lua 5.4 has only the script's.
-if _VERSION ~= "Lua 5.1" then arg = { 10, 9 } end
 dofile("SurvivorUI/RebornCompat.lua")
 dofile("SurvivorUI/Tracker.lua")
 dofile("SurvivorUI/Dial.lua")

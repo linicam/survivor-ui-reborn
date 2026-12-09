@@ -320,20 +320,13 @@ local function Words(size, flags, justify)
 	return text
 end
 
--- A set of the same words at sizes going down, the first that fits shown.
-local function Sizes(flags, ...)
-	local set = {}
-	for index = 1, table.getn(arg) do
-		set[index] = Words(arg[index], flags)
-	end
-	return set
-end
-
 -- The middle: the clock big, "of 16:00", under them the next boss, or a boss
 -- alive's name (on one line, or two when long).
 S.clock = Words(28, "THICKOUTLINE")
 S.of = Words(10)
-S.next1 = Sizes(nil, 10, 9)
+S.next1 = {}
+S.next1[1] = Words(10)
+S.next1[2] = Words(9)
 S.next2 = Words(10)
 -- The next boss's second, by its mark.
 S.label = Words(9)
