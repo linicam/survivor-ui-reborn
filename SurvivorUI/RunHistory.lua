@@ -4265,6 +4265,7 @@ local function DrawTalents(run)
 		end
 		label:SetPoint("TOPLEFT", talentBox, "TOPLEFT", left, -TOP)
 		label:SetText(SurvivorUI_Native(tree.name))
+		label:Show()
 		spent[index] = 0
 		for each = 1, table.getn(tree) do
 			local talent = tree[each]
@@ -4277,6 +4278,9 @@ local function DrawTalents(run)
 			points[talent[1]] = nil
 			tiers = math.max(tiers, talent[2] + 1)
 		end
+	end
+	for index = table.getn(trees) + 1, table.getn(talentBox.labels) do
+		talentBox.labels[index]:Hide()
 	end
 	talentBox.note:SetText(table.concat(spent, " / "))
 	local y, across = -TREE_TOP - tiers * PICK_STEP, 0
