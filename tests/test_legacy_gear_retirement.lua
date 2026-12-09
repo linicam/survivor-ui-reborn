@@ -94,4 +94,17 @@ assert(observed == "Test jewelry")
 assert(SurvivorUIDB.rebornGear == settings and settings.enabled == true)
 assert(settings.baselines == baselines and baselines.warlock == baseline)
 assert(baseline.schema == 2 and baseline.output == 1.5)
+
+-- The toggles dispatch on the exact message: a missing global does nothing
+-- (no help text), and the commands that take a word pass it on.
+getglobal = getglobal or function(name) return _G[name] end
+local toggled, paced = 0, nil
+SurvivorUI_ToggleTracker = function(word) toggled = toggled + 1; assert(word == nil) end
+SurvivorUI_TogglePace = function(word) paced = word end
+SurvivorUI_ToggleMeter = nil
+SlashCmdList.SURVIVORUI("tracker")
+SlashCmdList.SURVIVORUI("pace class")
+local said = messages
+SlashCmdList.SURVIVORUI("meter")
+assert(toggled == 1 and paced == "class" and messages == said)
 print("PASS: legacy gear load exclusion, slash, settings, and independent diagnostics")
