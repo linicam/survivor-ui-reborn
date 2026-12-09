@@ -176,7 +176,7 @@ about it is hardcoded.
 | API / event | Used for | Notes |
 |---|---|---|
 | `AZS_RUN.nbs / nbm / nb / nbc / nbn / rift` | Next-boss mode, Rift %, countdown | Missing ≠ 0. See `SurvivorUI_RebornNextBoss()` |
-| `AZS_SCHEDULE`, `AZS_GetUpcomingBosses()`, `AZS_GetBosses()` | Schedule rows (fallback), live bosses | Schedule still shown when it has real `at` values |
+| `AZS_SCHEDULE` | Schedule rows (fallback) | Schedule still shown when it has real `at` values. `AZS_GetUpcomingBosses()` and `AZS_GetBosses()` are not read |
 | `AZS_UNITS` | Boss health (unchanged) | By name, as before. Reborn lists only bosses here (the bundled `AzerothSurvivorsAPI` says so); no guardian or elite rows |
 | `AZS_UnitKind()`, `AZS_GetWorldAnchors()` kinds | Plates, ring markers, minimap pins, auto marks | From 0.8.15 a rift boss is its own kind: `rift` (as `AZS_UNITS` has it) and the anchor kind `riftBoss`, where both were `boss` before; `AZS_GetBosses()` lists it with `rift = true`. Survivor UI shows it as a boss; Survivor Plates gives it a boss's plate on a switch of its own (`rifts`, on by default) |
 | `AZS_API.GuardianUnits()` (from `AZS_LAIRS` `hp`, `hpm`) | Boss bars: lair guardians | Whole-map health and awake state; read at use time, deduplicated by id against `AZS_UNITS` |
