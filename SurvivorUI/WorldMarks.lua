@@ -553,33 +553,14 @@ local function ReadAll()
 			end
 		end
 	end
-	-- The rift's marks as the game's minimap has them (AZS_RIFT.m, Rift.lua:
-	-- "kind:mx:my" split by "/", on the zone's map): the sealed portal, the
-	-- open one, the goblin treasury's portal, a crystal. Placed in the world
-	-- from the hero's own place on the map and the map's yards (AZS_ZONE's mw
-	-- and mh, as the game's Chests.lua does; else the yards worked out from
-	-- the caches and lairs, MapPins.lua).
-	local riftMarks = AZS_RIFT and AZS_RIFT.m
-	local hmx, hmy, at
-	if SurvivorUI_HeroPlace then
-		hmx, hmy = SurvivorUI_HeroPlace()
-	end
-	if SurvivorUI_HeroWorld then
-		at = { SurvivorUI_HeroWorld() }
-	end
-	if type(riftMarks) == "string" and riftMarks ~= "" and hmx and hmy and at and at[1] then
-		local across, down = tonumber(AZS_ZONE and AZS_ZONE.mw), tonumber(AZS_ZONE and AZS_ZONE.mh)
-		if not (across and down and across > 0 and down > 0) then
-			local span = SurvivorUI_MapSpan and SurvivorUI_MapSpan()
-			across, down = span and span.across, span and span.down
-		end
-		for entry in string.gfind(riftMarks, "[^/]+") do
-			local _, _, kind, mx, my = string.find(entry, "^(%a+):([^:]+):([^:]+)$")
-			mx, my = SurvivorUI_MapShare and SurvivorUI_MapShare(mx), SurvivorUI_MapShare and SurvivorUI_MapShare(my)
-			if RIFT_LOOKS[kind] and mx and my and across and down then
-				local east, south = (mx - hmx) * across, (my - hmy) * down
-				table.insert(guides, { look = RIFT_LOOKS[kind], x = at[1] - south, y = at[2] - east, z = heroAt and heroAt.z or 0 })
-			end
+	-- The rift's marks as the game's minimap has them (AZS_RIFT.m: the sealed
+	-- portal, the open one, the goblin treasury's portal, a crystal), placed in
+	-- the world by MapPins.lua, in dungeons and raids too.
+	local rift = SurvivorUI_RiftPlaces and SurvivorUI_RiftPlaces() or {}
+	for index = 1, table.getn(rift) do
+		local mark = rift[index]
+		if RIFT_LOOKS[mark.kind] then
+			table.insert(guides, { look = RIFT_LOOKS[mark.kind], x = mark.x, y = mark.y, z = heroAt and heroAt.z or 0 })
 		end
 	end
 end

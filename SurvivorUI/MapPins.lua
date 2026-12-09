@@ -223,6 +223,49 @@ end
 SurvivorUI_HeroWorld = HeroWorld
 SurvivorUI_WorldWay = WorldWay
 
+-- The rift's marks (AZS_RIFT.m, the game's Rift.lua: "kind:mx:my" split by
+-- "/") in the world: from a cache or lair the game gives both on the map and
+-- in the world, and the map's yards (AZS_ZONE's mw and mh, else Span). The
+-- game's minimap places them from the hero's map place, which an instance
+-- does not give (the Black Temple, 2026-12-09); this needs none. A mark may
+-- lie off the zone's map, its shares below 0 or past 1 (the Black Temple's
+-- sealed portal at -0.067, -0.231), so they are read as they come.
+local function RiftPlaces()
+	local list = {}
+	local marks = AZS_RIFT and AZS_RIFT.m
+	if type(marks) ~= "string" or marks == "" then
+		return list
+	end
+	local across, down = tonumber(AZS_ZONE and AZS_ZONE.mw), tonumber(AZS_ZONE and AZS_ZONE.mh)
+	if not (across and down and across > 0 and down > 0) then
+		local span = Span()
+		across, down = span and span.across, span and span.down
+	end
+	local places, from = Places(), nil
+	for index = 1, table.getn(places) do
+		local place = places[index]
+		if tonumber(place.mx) and tonumber(place.my) and tonumber(place.x) and tonumber(place.y) then
+			from = place
+			break
+		end
+	end
+	if not (across and down and from) then
+		return list
+	end
+	for entry in string.gfind(marks, "[^/]+") do
+		local _, _, kind, mx, my = string.find(entry, "^(%a+):([^:]+):([^:]+)$")
+		mx, my = tonumber(mx), tonumber(my)
+		if kind and mx and my then
+			table.insert(list, { kind = kind,
+				x = tonumber(from.x) - (my - tonumber(from.my)) * down,
+				y = tonumber(from.y) - (mx - tonumber(from.mx)) * across })
+		end
+	end
+	return list
+end
+
+SurvivorUI_RiftPlaces = RiftPlaces
+
 ------------------------------------------------------------------------------
 -- Indoors or out, as the minimap draws. Its zoom is the setting
 -- minimapInsideZoom's indoors and minimapZoom's outdoors, so while the two
@@ -414,6 +457,14 @@ end
 -- reads them; ZA5TEESH, 2026-11-03): an awake guardian's lair pin follows it
 -- as it leaves the lair to fight, and the bosses (elites too, with "Elites")
 -- get a pin of their own that goes where they go. On an older game, none.
+
+-- The rift's marks on the minimap, as the game's Rift.lua draws them.
+local RIFT_PIN = {
+	p = { icon = "Interface\\Icons\\Spell_Arcane_PortalIronForge", title = "Rift portal" },
+	o = { icon = "Interface\\Icons\\Spell_Arcane_PortalIronForge", title = "Rift portal" },
+	v = { icon = "Interface\\Icons\\INV_Misc_Coin_02", title = "Goblin treasury" },
+	c = { icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02", title = "Rift crystal" },
+}
 
 local MOVING = { "guardian", "elite", "boss", "finalBoss", "riftBoss", "guardianLair" }
 local UNIT_PIN = {
@@ -711,6 +762,26 @@ local function Update()
 					end
 					local east, south = WorldWay(px, py, x, y)
 					Place(pin, east, south, yardsAcross, math.max(10, lairSize + look.size))
+				end
+			end
+			-- The rift's marks, where the game's minimap cannot place them: it
+			-- needs the hero's map place, which an instance does not give.
+			local mapX, mapY = GetPlayerMapPosition and GetPlayerMapPosition("player")
+			local rift = px and not (mapX and (mapX ~= 0 or mapY ~= 0)) and RiftPlaces() or {}
+			for index = 1, table.getn(rift) do
+				local mark = rift[index]
+				local look = RIFT_PIN[mark.kind]
+				if look then
+					shown = shown + 1
+					local pin = Pin(shown)
+					pin.art:SetTexture(look.icon)
+					pin.art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+					pin.art:SetVertexColor(1, 1, 1)
+					pin.title, pin.note, pin.flagged = SurvivorUI_T(look.title), nil, nil
+					pin.timer:Hide()
+					pin.glow:Hide()
+					local east, south = WorldWay(px, py, mark.x, mark.y)
+					Place(pin, east, south, yardsAcross, lairSize)
 				end
 			end
 		end

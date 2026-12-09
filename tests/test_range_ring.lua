@@ -43,11 +43,16 @@ function AZS_GetPhase() return "playing" end
 
 local hero = { x = 500, y = 800, z = 12 }
 function AZS_GetPlayerPosition() return { x = hero.x, y = hero.y, z = hero.z, facing = 0 } end
--- The rift's marks are on the zone's map (MapPins.lua's helpers, Rift.lua's AZS_RIFT.m):
--- the hero at the map's middle, the map 1000 yards each way.
+-- The rift's marks in the world (MapPins.lua's SurvivorUI_RiftPlaces, from Rift.lua's AZS_RIFT.m):
+-- here the hero at the map's middle, the map 1000 yards each way.
 function SurvivorUI_HeroWorld() return hero.x, hero.y, 0 end
-function SurvivorUI_HeroPlace() return 0.5, 0.5 end
-function SurvivorUI_MapShare(value) return tonumber(value) end
+function SurvivorUI_RiftPlaces()
+	local list = {}
+	for kind, mx, my in string.gmatch(AZS_RIFT and AZS_RIFT.m or "", "(%a+):([^:/]+):([^:/]+)") do
+		table.insert(list, { kind = kind, x = hero.x - (tonumber(my) - 0.5) * 1000, y = hero.y - (tonumber(mx) - 0.5) * 1000 })
+	end
+	return list
+end
 AZS_ZONE = { mw = 1000, mh = 1000 }
 local downed = {}
 function AZS_GetDownedPartyMembers() return downed end
@@ -301,6 +306,38 @@ reborn = false
 catalog = {}
 Tick()
 check("original game, no cache or lair: no anchor and no ring, as before", table.getn(asked) == 0, table.getn(asked))
+
+do
+	-- MapPins.lua's SurvivorUI_RiftPlaces on the Black Temple (session 104, 2026-12-09): the
+	-- zone's WorldMapArea bounds are Y 1150 to 366.67 and X 950 to 427.08, so the map spans
+	-- 783.33 yards across and 522.92 down. A lair in the Reliquary at (505, 172) is at map
+	-- (1.24851, 0.85099), off the map as the whole raid is; the sealed portal came as
+	-- "p:-0.06739:-0.23075", on the Ata'mal Terrace near (1070.7, 1202.8).
+	local source = assert(io.open("SurvivorUI/MapPins.lua")):read("*a")
+	local function Section(from, to)
+		local a = assert(string.find(source, from, 1, true))
+		local b = assert(string.find(source, to, a, true))
+		return string.sub(source, a, b - 1)
+	end
+	local RiftPlaces = assert((loadstring or load)(Section("local function Share(value)", "-- The pins.")
+		.. Section("local function RiftPlaces()", "SurvivorUI_RiftPlaces = RiftPlaces")
+		.. "return RiftPlaces"))()
+	local savedZone, savedChests, savedLairs = AZS_ZONE, AZS_CHESTS, AZS_GetLairs
+	AZS_CHESTS = {}
+	function AZS_GetLairs() return { { index = 1, x = 505, y = 172, mx = 1.24851, my = 0.85099 } } end
+	AZS_ZONE = { zname = "Black Temple", mw = 783.33, mh = 522.92 }
+	AZS_RIFT = { m = "p:-0.06739:-0.23075" }
+	local list = RiftPlaces()
+	check("a rift portal off the zone's map, placed in the world from a lair",
+		table.getn(list) == 1 and list[1].kind == "p" and math.abs(list[1].x - 1070.66) < 0.5 and math.abs(list[1].y - 1202.79) < 0.5,
+		list[1] and string.format("%.2f %.2f", list[1].x, list[1].y))
+	AZS_RIFT = { m = "" }
+	check("no rift mark: none", table.getn(RiftPlaces()) == 0)
+	AZS_RIFT = { m = "o:0.5:0.5" }
+	function AZS_GetLairs() return {} end
+	check("no place known both ways: none", table.getn(RiftPlaces()) == 0)
+	AZS_ZONE, AZS_CHESTS, AZS_GetLairs, AZS_RIFT = savedZone, savedChests, savedLairs, nil
+end
 
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
