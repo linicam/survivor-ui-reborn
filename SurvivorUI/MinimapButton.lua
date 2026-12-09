@@ -74,6 +74,21 @@ local function Lit(frame, lit)
 	end
 end
 
+-- One of ours: in the square, over the minimap, its own icon drawn to the edge.
+local function MapButton(name)
+	local frame = CreateFrame("Button", name, Minimap or UIParent)
+	frame:SetFrameStrata("MEDIUM")
+	frame:SetFrameLevel((Minimap and Minimap:GetFrameLevel() or 1) + 5)
+	frame.icon = frame:CreateTexture(nil, "ARTWORK")
+	frame.ownIcon = frame.icon
+	Square(frame, frame.icon)
+	frame:SetScript("OnLeave", function()
+		Lit(this, false)
+		GameTooltip:Hide()
+	end)
+	return frame
+end
+
 -- The colors to pick for each (the options' Minimap buttons tab): the class's
 -- (the addon's own, gold if Global says so) or one of these.
 SurvivorUI_MAPBUTTON_COLORS = {
@@ -203,13 +218,9 @@ end
 ------------------------------------------------------------------------------
 -- Ours.
 
-local button = CreateFrame("Button", "SurvivorUIMinimapButton", Minimap or UIParent)
-button:SetFrameStrata("MEDIUM")
-button:SetFrameLevel((Minimap and Minimap:GetFrameLevel() or 1) + 5)
-button.icon = button:CreateTexture(nil, "ARTWORK")
+local button = MapButton("SurvivorUIMinimapButton")
 button.icon:SetTexture(ICON)
-button.ownIcon, button.iconPath = button.icon, ICON
-Square(button, button.icon)
+button.iconPath = ICON
 stack.options = { frame = button, option = "optionsMapButton", title = "Survivor UI" }
 
 button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -236,24 +247,15 @@ button:SetScript("OnEnter", function()
 	GameTooltip:AddLine(SurvivorUI_T("Right click: move the whole UI"), 0.7, 0.7, 0.7)
 	GameTooltip:Show()
 end)
-button:SetScript("OnLeave", function()
-	Lit(this, false)
-	GameTooltip:Hide()
-end)
 
 ------------------------------------------------------------------------------
 -- Run History's: the same square over ours, an hourglass in its frame
 -- (Art\HistoryIconWhite, ours with the S taken out, tinted as ours); a click
 -- opens Run History. Off in the options' Minimap buttons tab.
 
-local historyButton = CreateFrame("Button", "SurvivorUIHistoryButton", Minimap or UIParent)
-historyButton:SetFrameStrata("MEDIUM")
-historyButton:SetFrameLevel((Minimap and Minimap:GetFrameLevel() or 1) + 5)
-historyButton.icon = historyButton:CreateTexture(nil, "ARTWORK")
+local historyButton = MapButton("SurvivorUIHistoryButton")
 historyButton.iconPath = "Interface\\AddOns\\SurvivorUI\\Art\\HistoryIconWhite"
 historyButton.icon:SetTexture(historyButton.iconPath)
-historyButton.ownIcon = historyButton.icon
-Square(historyButton, historyButton.icon)
 stack.history = { frame = historyButton, option = "historyMapButton", title = "Run History" }
 historyButton:SetScript("OnClick", function()
 	if SurvivorUI_ShowLastRuns then
@@ -266,10 +268,6 @@ historyButton:SetScript("OnEnter", function()
 	GameTooltip:SetText(SurvivorUI_T("Run History"), this.tint[1], this.tint[2], this.tint[3])
 	GameTooltip:AddLine(SurvivorUI_T("Click: your runs, each as it ended"), 1, 1, 1)
 	GameTooltip:Show()
-end)
-historyButton:SetScript("OnLeave", function()
-	Lit(this, false)
-	GameTooltip:Hide()
 end)
 
 -- What the run's note (below) sits beside: Run History's when it shows, else
@@ -448,12 +446,7 @@ end
 
 -- One switch: its setting read and flipped, its option and key, its words.
 local function Switch(spec)
-	local switch = CreateFrame("Button", spec.name, Minimap or UIParent)
-	switch:SetFrameStrata("MEDIUM")
-	switch:SetFrameLevel((Minimap and Minimap:GetFrameLevel() or 1) + 5)
-	switch.icon = switch:CreateTexture(nil, "ARTWORK")
-	switch.ownIcon = switch.icon
-	Square(switch, switch.icon)
+	local switch = MapButton(spec.name)
 	for key, value in pairs(spec) do
 		switch[key] = value
 	end
@@ -465,10 +458,6 @@ local function Switch(spec)
 	switch:SetScript("OnEnter", function()
 		Lit(this, true)
 		SwitchTip(this)
-	end)
-	switch:SetScript("OnLeave", function()
-		Lit(this, false)
-		GameTooltip:Hide()
 	end)
 	switch.wait = 0
 	switch:SetScript("OnUpdate", function()
@@ -528,13 +517,8 @@ end
 -- while a page is unread, a ? once all are read. Off, or in another color, in
 -- the options' Minimap buttons tab.
 
-local guideButton = CreateFrame("Button", "SurvivorUIGuideButton", Minimap or UIParent)
-guideButton:SetFrameStrata("MEDIUM")
-guideButton:SetFrameLevel((Minimap and Minimap:GetFrameLevel() or 1) + 5)
-guideButton.icon = guideButton:CreateTexture(nil, "ARTWORK")
+local guideButton = MapButton("SurvivorUIGuideButton")
 guideButton.icon:SetTexture(FLAT)
-guideButton.ownIcon = guideButton.icon
-Square(guideButton, guideButton.icon)
 stack.guide = { frame = guideButton, option = "guideMapButton", color = "gold", title = "Guide" }
 guideButton.mark = guideButton:CreateFontString(nil, "OVERLAY")
 guideButton.mark:SetFont("Fonts\\FRIZQT__.TTF", 13)
@@ -559,10 +543,6 @@ guideButton:SetScript("OnEnter", function()
 		GameTooltip:AddLine(SurvivorUI_T("Something new to read!"), this.tint[1], this.tint[2], this.tint[3])
 	end
 	GameTooltip:Show()
-end)
-guideButton:SetScript("OnLeave", function()
-	Lit(this, false)
-	GameTooltip:Hide()
 end)
 
 -- Its mark, as the pages stand.
