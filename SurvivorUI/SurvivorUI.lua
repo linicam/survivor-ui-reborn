@@ -4421,20 +4421,15 @@ local function ApplyTakenText()
 			info.show = nil
 		end
 	end
+	-- The hits taken and the heals are the addon's in its own mode, shown or
+	-- not as chosen.
 	local on = Settings().damageText
-	for kind in pairs(TAKEN_TYPES) do
-		local info = COMBAT_TEXT_TYPE_INFO[kind]
-		if info then
-			info.show = not on and 1 or nil
-		end
-	end
-	-- Beside the hero, the heals are the addon's too.
-	-- The heals are the addon's in its own mode, shown or not as chosen.
-	local heals = on
-	for kind in pairs(HEAL_TYPES) do
-		local info = COMBAT_TEXT_TYPE_INFO[kind]
-		if info then
-			info.show = not heals and 1 or nil
+	for _, types in ipairs({ TAKEN_TYPES, HEAL_TYPES }) do
+		for kind in pairs(types) do
+			local info = COMBAT_TEXT_TYPE_INFO[kind]
+			if info then
+				info.show = not on and 1 or nil
+			end
 		end
 	end
 end
