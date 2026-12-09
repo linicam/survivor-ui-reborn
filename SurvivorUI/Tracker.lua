@@ -438,6 +438,7 @@ local function PaintTag(tag, words, kind, symbol)
 	tag:Show()
 	return width
 end
+SurvivorUI_PaintTag = PaintTag
 
 -- The row of tags, at y from frame's top, between left (from its left edge)
 -- and right (from its right edge, 0 or less): the difficulty (heroic, nil
