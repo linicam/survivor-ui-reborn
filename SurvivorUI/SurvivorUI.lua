@@ -3320,6 +3320,23 @@ local function SourceIcon(source)
 	return OWN_ICON, true
 end
 
+function storm.Icon(texture, icon, whole, edge)
+	if icon then
+		texture:SetTexture(icon)
+		if whole then
+			texture:SetTexCoord(0, 1, 0, 1)
+		else
+			texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+		texture:SetWidth(edge)
+		texture:SetHeight(edge)
+		texture:SetAlpha(1)
+		texture:Show()
+	else
+		texture:Hide()
+	end
+end
+
 -- A hit dealt in the meter's color and with its source's icon, as chosen;
 -- false when neither.
 local function Dress(text, dealt, crit, source, healed)
@@ -3337,22 +3354,8 @@ local function Dress(text, dealt, crit, source, healed)
 			icon = nil
 		end
 	end
-	if icon then
-		text.icon:SetTexture(icon)
-		if whole then
-			text.icon:SetTexCoord(0, 1, 0, 1)
-		else
-			text.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		end
-		-- The icon sized with the type.
-		local edge = math.floor((crit and 22 * CritScale() or 16) * (ct.ctSize or 0.85) + 0.5)
-		text.icon:SetWidth(edge)
-		text.icon:SetHeight(edge)
-		text.icon:SetAlpha(1)
-		text.icon:Show()
-	else
-		text.icon:Hide()
-	end
+	-- The icon sized with the type.
+	storm.Icon(text.icon, icon, whole, icon and math.floor((crit and 22 * CritScale() or 16) * (ct.ctSize or 0.85) + 0.5))
 	return colored
 end
 
@@ -4012,20 +4015,7 @@ function recordList.Add()
 	if recordShown.source and ct.ctIcons then
 		icon, whole = SourceIcon(recordShown.source)
 	end
-	if icon then
-		text.icon:SetTexture(icon)
-		if whole then
-			text.icon:SetTexCoord(0, 1, 0, 1)
-		else
-			text.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		end
-		text.icon:SetWidth(16 * scale)
-		text.icon:SetHeight(16 * scale)
-		text.icon:SetAlpha(1)
-		text.icon:Show()
-	else
-		text.icon:Hide()
-	end
+	storm.Icon(text.icon, icon, whole, 16 * scale)
 	text.live = true
 	text.place = 1
 	text.scale = scale
@@ -4101,19 +4091,7 @@ function ShowRecord(amount, source, fx)
 	if source and ct.ctIcons then
 		icon, whole = SourceIcon(source)
 	end
-	if icon then
-		recordShown.icon:SetTexture(icon)
-		if whole then
-			recordShown.icon:SetTexCoord(0, 1, 0, 1)
-		else
-			recordShown.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		end
-		recordShown.icon:SetWidth(26 * scale)
-		recordShown.icon:SetHeight(26 * scale)
-		recordShown.icon:Show()
-	else
-		recordShown.icon:Hide()
-	end
+	storm.Icon(recordShown.icon, icon, whole, 26 * scale)
 	recordShown.age = 0
 	recordShown.popped = nil
 	recordShown:SetAlpha(1)
