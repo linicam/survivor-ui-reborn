@@ -572,9 +572,6 @@ critTip:SetFrameStrata("TOOLTIP")
 if critTip.SetClampedToScreen then
 	critTip:SetClampedToScreen(true)
 end
-if critTip.SetClampedToScreen then
-	critTip:SetClampedToScreen(true)
-end
 critTip:SetWidth(TIP_WIDTH + 16)
 critTip:Hide()
 
