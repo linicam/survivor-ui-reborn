@@ -3148,37 +3148,24 @@ local function CT()
 		db.ctIcons = db.damageModern and true or false
 		db.ctMeterColors = db.damageModern and true or false
 	end
-	-- 2: short numbers, on.
-	if db.ctVersion < 2 then
-		db.ctVersion = 2
-		if db.ctShort == nil then
-			db.ctShort = true
-		end
-	end
-	-- 3: the new best crit's settings.
-	if db.ctVersion < 3 then
-		db.ctVersion = 3
-		for _, key in pairs({ "ctRecord", "ctRecordKind", "ctRecordHold", "ctRecordSize", "ctRecordGlow" }) do
-			if db[key] == nil then
-				db[key] = CT_DEFAULTS[key]
-			end
-		end
-	end
-	-- 4: the crits' size, the hits taken adding up, the smallest heal.
-	if db.ctVersion < 4 then
-		db.ctVersion = 4
-		for _, key in pairs({ "ctCritSize", "ctMergeTaken", "ctHealMin" }) do
-			if db[key] == nil then
-				db[key] = CT_DEFAULTS[key]
-			end
-		end
-	end
-	-- 5: every kind adding up, and how close together.
+	-- 2: short numbers, on. 3: the new best crit's settings. 4: the crits'
+	-- size, the hits taken adding up, the smallest heal. 5: every kind adding
+	-- up, and how close together.
 	if db.ctVersion < 5 then
-		db.ctVersion = 5
-		for _, key in pairs({ "ctAddDealt", "ctAddCrits", "ctAddHeals", "ctAddWindow" }) do
-			if db[key] == nil then
-				db[key] = CT_DEFAULTS[key]
+		local added = {
+			[2] = { "ctShort" },
+			[3] = { "ctRecord", "ctRecordKind", "ctRecordHold", "ctRecordSize", "ctRecordGlow" },
+			[4] = { "ctCritSize", "ctMergeTaken", "ctHealMin" },
+			[5] = { "ctAddDealt", "ctAddCrits", "ctAddHeals", "ctAddWindow" },
+		}
+		for version = 2, 5 do
+			if db.ctVersion < version then
+				db.ctVersion = version
+				for _, key in pairs(added[version]) do
+					if db[key] == nil then
+						db[key] = CT_DEFAULTS[key]
+					end
+				end
 			end
 		end
 	end
