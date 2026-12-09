@@ -1521,7 +1521,7 @@ end, function() return SurvivorUI_CursorShape and SurvivorUI_CursorShape() or "g
 	if SurvivorUI_SetCursorShape then
 		SurvivorUI_SetCursorShape(key)
 	end
-end, 220)
+end)
 Dropdown(page, "Color", function()
 	local list, colors = {}, SurvivorUI_CURSOR_COLORS or {}
 	for index = 1, table.getn(colors) do
@@ -1538,7 +1538,7 @@ end, function() return SurvivorUI_CursorColor and SurvivorUI_CursorColor() or "W
 	if SurvivorUI_SetCursorColor then
 		SurvivorUI_SetCursorColor(key)
 	end
-end, 220)
+end)
 Dropdown(page, "Size", function()
 	local list, sizes = {}, SurvivorUI_CURSOR_SIZES or {}
 	for index = 1, table.getn(sizes) do
@@ -1549,7 +1549,7 @@ end, function() return SurvivorUI_CursorSize and SurvivorUI_CursorSize() or "Med
 	if SurvivorUI_SetCursorSize then
 		SurvivorUI_SetCursorSize(key)
 	end
-end, 220)
+end)
 Check(page, "Its touches", function() return SurvivorUI_CursorFx and SurvivorUI_CursorFx() end,
 	function() if SurvivorUI_SetCursorFx then SurvivorUI_SetCursorFx(not SurvivorUI_CursorFx()) end end,
 	"in its color: a glow round it, motes as it moves, sparks where it clicks the world")
@@ -2014,15 +2014,13 @@ local function PanelHead(page, isOn, toggle, partKey, pieceName, reloads, game, 
 	switch.note:SetPoint("LEFT", switch.label, "RIGHT", 8, 0)
 	switch.note:SetText(reloads and "after a reload" or "")
 	switch:SetScript("OnClick", function()
-		if toggle then
-			toggle()
-		end
+		toggle()
 		RefreshAll()
 	end)
 	switch:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
 	switch:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
 	function switch:Refresh()
-		local on = not isOn or isOn()
+		local on = isOn()
 		self.label:SetText(on and "On" or "Off")
 		if on then
 			self.edge:SetVertexColor(color[1], color[2], color[3], 1)
@@ -2045,7 +2043,7 @@ local function PanelHead(page, isOn, toggle, partKey, pieceName, reloads, game, 
 	end
 	-- A part the game has its own of: The game's tick, beside the switch.
 	if game then
-		GameTick(page, 92, page.y - 2, 210, "The game's", game, isOn or function() return true end, toggle)
+		GameTick(page, 92, page.y - 2, 210, "The game's", game, isOn, toggle)
 	end
 	page.y = page.y - 30
 	if partKey then
@@ -2108,8 +2106,8 @@ function Kit.Join(page)
 end
 
 -- A "?" in a ring after a piece's words: what it is, on hover.
-function Kit.Help(parent, anchor, title, text, color)
-	color = color or parent.color or MUTED
+function Kit.Help(parent, anchor, title, text)
+	local color = parent.color or MUTED
 	local help = CreateFrame("Button", nil, parent)
 	help:SetWidth(14)
 	help:SetHeight(14)
@@ -2691,15 +2689,13 @@ function Kit.Switch(page, x, y, isOn, toggle)
 	switch.label = Text(switch, 11, TEXT)
 	switch.label:SetPoint("LEFT", switch.track, "RIGHT", 8, 0)
 	switch:SetScript("OnClick", function()
-		if toggle then
-			toggle()
-		end
+		toggle()
 		RefreshAll()
 	end)
 	switch:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
 	switch:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
 	function switch:Refresh()
-		local on = not isOn or isOn()
+		local on = isOn()
 		self.knob:ClearAllPoints()
 		if on then
 			self.track:SetVertexColor(color[1], color[2], color[3], 0.9)
@@ -2769,14 +2765,14 @@ end
 -- A page's head: its name in its color (Simple and Advanced at the top right
 -- when it has fine settings), a line on what it is, then the part's switch,
 -- The game's beside it where the game has its own, and Back to its place.
--- spec: { title, line, isOn, toggle, reloads, game, piece, back, advanced }.
+-- spec: { line, isOn, toggle, reloads, game, piece, advanced }.
 function Kit.Head(page, spec)
 	-- Made with the kit: its dot in the sidebar (/sui kitmarks).
 	page.kit = true
 	local color = page.color
 	local title = Text(page, 15, color)
 	title:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-	title:SetText(spec.title or page.label)
+	title:SetText(page.label)
 	if spec.advanced then
 		Kit.Mode(page)
 	end
@@ -2802,8 +2798,8 @@ function Kit.Head(page, spec)
 		if spec.game then
 			GameTick(page, x, y, 120, "The game's", spec.game, spec.isOn, spec.toggle)
 		end
-		if spec.piece or spec.back then
-			local back = Kit.Quiet(page, "Back to its place", 140, spec.back or Call("SurvivorUI_ResetPiece", spec.piece))
+		if spec.piece then
+			local back = Kit.Quiet(page, "Back to its place", 140, Call("SurvivorUI_ResetPiece", spec.piece))
 			back:SetPoint("TOPLEFT", page, "TOPLEFT", PAGE_WIDTH - 140, y + 2)
 			side.Index(page, "Back to its place", "reset place position", y, 22)
 		end
