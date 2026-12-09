@@ -82,15 +82,6 @@ local function Clock(seconds)
 	return string.format("%d:%02d", math.floor(seconds / 60), math.mod(seconds, 60))
 end
 
--- The player's own clock. The game's date() is UTC (23:44 for 20:44 in Brazil),
--- so the zone is the one set in the options (Run History, "Your time zone",
--- SurvivorUIDB.timeZone in hours), else the computer's (SurvivorUI_TimeZone);
--- with neither, the times say UTC. A run keeps its moment (time(), the same the
--- world over) and is shown in it.
-local function Zone()
-	return SurvivorUI_TimeZone()
-end
-
 -- How long ago: "just now", "18 min ago", "3 h ago", "2 days ago".
 local function Ago(at)
 	local seconds = time() - Num(at)
@@ -108,8 +99,13 @@ end
 -- A moment (seconds since 1970, UTC) as the computer's date and time,
 -- "2026-10-18 20:44" (with "UTC" after it while the zone is not known): the
 -- days counted into a year, month and day.
+-- The player's own clock. The game's date() is UTC (23:44 for 20:44 in Brazil),
+-- so the zone is the one set in the options (Run History, "Your time zone",
+-- SurvivorUIDB.timeZone in hours), else the computer's (SurvivorUI_TimeZone);
+-- with neither, the times say UTC. A run keeps its moment (time(), the same the
+-- world over) and is shown in it.
 local function When(at)
-	local zone = Zone()
+	local zone = SurvivorUI_TimeZone()
 	local seconds = Num(at) + (zone or 0)
 	local days = math.floor(seconds / 86400)
 	local rest = seconds - days * 86400
@@ -956,7 +952,6 @@ end
 -- the panels' edges and titles, the tab shown. A dark class a little lighter
 -- for its words.
 local THEMED = {}               -- { kind, region }
-local theme = { 1, 0.82, 0 }
 
 local function Light(color)
 	return { color[1] + (1 - color[1]) * 0.3, color[2] + (1 - color[2]) * 0.3, color[3] + (1 - color[3]) * 0.3 }
@@ -968,7 +963,6 @@ local function Themed(kind, region)
 end
 
 local function Theme(color)
-	theme = color
 	local light = Light(color)
 	window:SetBackdropBorderColor(color[1], color[2], color[3], 0.8)
 	for _, entry in pairs(THEMED) do
@@ -1052,9 +1046,7 @@ local Disarm                      -- the Delete asked for, put back (set with it
 -- the first.
 local function Go(number)
 	local total = table.getn(History())
-	if Disarm then
-		Disarm()
-	end
+	Disarm()
 	if total == 0 then
 		shown = 1
 		Draw()
