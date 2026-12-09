@@ -518,15 +518,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if settings.tally or settings.noGameTally then
-		if AZS_IsHudShown("tally") then
-			AZS_SetHudShown("tally", false)
-			settings.hidGameTally = true
-		end
-	elseif settings.hidGameTally then
-		AZS_SetHudShown("tally", true)
-		settings.hidGameTally = nil
-	end
+	SurvivorUI_GameHudAway("tally", settings.tally or settings.noGameTally, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").

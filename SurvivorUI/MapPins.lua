@@ -371,15 +371,7 @@ local function ApplyGameFlag()
 	else
 		away = settings.noGameFlag
 	end
-	if away then
-		if AZS_IsHudShown("flag") then
-			AZS_SetHudShown("flag", false)
-			settings.hidGameFlag = true
-		end
-	elseif settings.hidGameFlag then
-		AZS_SetHudShown("flag", true)
-		settings.hidGameFlag = nil
-	end
+	SurvivorUI_GameHudAway("flag", away, settings)
 end
 
 -- For the options' Minimap tab and the run tracker: "ours", "game" or "none";

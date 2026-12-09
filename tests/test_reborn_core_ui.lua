@@ -689,6 +689,7 @@ do
 		assert(part == "clock")
 		nativeShown, clockUpdates = shown, clockUpdates + 1
 	end
+	assert(Load(Section(Read("SurvivorUI/SurvivorUI.lua"), "\tlocal MARKS = {", "\tif gameSetHud then")))()
 	local apply, update = assert(Load([[
 local head, Settings, Game, DrawLook = ...
 ]] .. Section(source, "-- Claim the Reborn clock", "local elapsed = 0") .. "return ApplyGameHud, UpdateTracker"))(

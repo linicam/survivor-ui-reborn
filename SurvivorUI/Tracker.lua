@@ -1741,15 +1741,7 @@ local function ApplyGameHud()
 	if settings.tracker and SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
 		hide = head:IsShown() and Game() ~= nil
 	end
-	if hide then
-		if AZS_IsHudShown("clock") then
-			AZS_SetHudShown("clock", false)
-			settings.hidGameClock = true
-		end
-	elseif settings.hidGameClock then
-		AZS_SetHudShown("clock", true)
-		settings.hidGameClock = nil
-	end
+	SurvivorUI_GameHudAway("clock", hide, settings)
 end
 
 local function UpdateTracker()

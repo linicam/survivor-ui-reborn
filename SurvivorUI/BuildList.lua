@@ -2654,15 +2654,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if (settings.buildList and not settings.gameBuildToo) or settings.noGameBuild then
-		if AZS_IsHudShown("build") then
-			AZS_SetHudShown("build", false)
-			settings.hidGameBuild = true
-		end
-	elseif settings.hidGameBuild then
-		AZS_SetHudShown("build", true)
-		settings.hidGameBuild = nil
-	end
+	SurvivorUI_GameHudAway("build", (settings.buildList and not settings.gameBuildToo) or settings.noGameBuild, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").

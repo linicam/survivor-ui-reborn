@@ -613,15 +613,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = SurvivorUIDB
-	if ReviveOn() or settings.noGameRevive then
-		if AZS_IsHudShown("revive") then
-			AZS_SetHudShown("revive", false)
-			settings.hidGameRevive = true
-		end
-	elseif settings.hidGameRevive then
-		AZS_SetHudShown("revive", true)
-		settings.hidGameRevive = nil
-	end
+	SurvivorUI_GameHudAway("revive", ReviveOn() or settings.noGameRevive, settings)
 end
 SurvivorUI_GameHud = SurvivorUI_GameHud or {}
 SurvivorUI_GameHud.revive = ApplyGameHud

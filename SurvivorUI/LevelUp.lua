@@ -293,15 +293,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if On() or settings.noGameLevels then
-		if AZS_IsHudShown("levels") then
-			AZS_SetHudShown("levels", false)
-			settings.hidGameLevels = true
-		end
-	elseif settings.hidGameLevels then
-		AZS_SetHudShown("levels", true)
-		settings.hidGameLevels = nil
-	end
+	SurvivorUI_GameHudAway("levels", On() or settings.noGameLevels, settings)
 end
 
 -- For the options: the Default tick in Modules, as the other parts the game

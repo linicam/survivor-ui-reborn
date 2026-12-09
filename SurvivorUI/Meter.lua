@@ -2320,15 +2320,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if settings.meter or settings.noGameMeter then
-		if AZS_IsHudShown("meter") then
-			AZS_SetHudShown("meter", false)
-			settings.hidGameMeter = true
-		end
-	elseif settings.hidGameMeter then
-		AZS_SetHudShown("meter", true)
-		settings.hidGameMeter = nil
-	end
+	SurvivorUI_GameHudAway("meter", settings.meter or settings.noGameMeter, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").

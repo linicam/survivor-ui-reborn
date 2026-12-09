@@ -805,15 +805,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if settings.lootLog or settings.noGameLoot then
-		if AZS_IsHudShown("loot") then
-			AZS_SetHudShown("loot", false)
-			settings.hidGameLoot = true
-		end
-	elseif settings.hidGameLoot then
-		AZS_SetHudShown("loot", true)
-		settings.hidGameLoot = nil
-	end
+	SurvivorUI_GameHudAway("loot", settings.lootLog or settings.noGameLoot, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").

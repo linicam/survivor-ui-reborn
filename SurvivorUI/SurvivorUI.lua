@@ -334,6 +334,19 @@ do
 		flag = "hidGameFlag", meter = "hidGameMeter", tally = "hidGameTally", clock = "hidGameClock",
 		revive = "hidGameRevive", localClock = "hidGameLocalClock",
 	}
+	-- For each module: its part of the game's screen away while away is true,
+	-- or back if the addon was the one to put it away (its mark in settings).
+	function SurvivorUI_GameHudAway(part, away, settings)
+		if away then
+			if AZS_IsHudShown(part) then
+				AZS_SetHudShown(part, false)
+				settings[MARKS[part]] = true
+			end
+		elseif settings[MARKS[part]] then
+			AZS_SetHudShown(part, true)
+			settings[MARKS[part]] = nil
+		end
+	end
 	if gameSetHud then
 		AZS_SetHudShown = function(part, shown)
 			if not part or part == "all" then
@@ -2014,15 +2027,7 @@ do
 			return
 		end
 		SurvivorUIDB = SurvivorUIDB or {}
-		if SurvivorUIDB.minimapClock ~= false then
-			if AZS_IsHudShown("localClock") then
-				AZS_SetHudShown("localClock", false)
-				SurvivorUIDB.hidGameLocalClock = true
-			end
-		elseif SurvivorUIDB.hidGameLocalClock then
-			AZS_SetHudShown("localClock", true)
-			SurvivorUIDB.hidGameLocalClock = nil
-		end
+		SurvivorUI_GameHudAway("localClock", SurvivorUIDB.minimapClock ~= false, SurvivorUIDB)
 	end
 	SurvivorUI_GameHud = SurvivorUI_GameHud or {}
 	SurvivorUI_GameHud.localClock = ApplyGameClock

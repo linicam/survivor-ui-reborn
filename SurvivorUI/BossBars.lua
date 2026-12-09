@@ -883,15 +883,7 @@ local function ApplyGameHud()
 	end
 	local settings = Settings()
 	-- Away while these bars or the run tracker show the bosses' health.
-	if settings.bossBars or settings.trackerHealth or settings.noGameBosses then
-		if AZS_IsHudShown("bosses") then
-			AZS_SetHudShown("bosses", false)
-			settings.hidGameBosses = true
-		end
-	elseif settings.hidGameBosses then
-		AZS_SetHudShown("bosses", true)
-		settings.hidGameBosses = nil
-	end
+	SurvivorUI_GameHudAway("bosses", settings.bossBars or settings.trackerHealth or settings.noGameBosses, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").
