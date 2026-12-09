@@ -299,6 +299,18 @@ assert(SurvivorUI_ClassicCardsOn())
 reborn = false
 assert(not SurvivorUI_ClassicCardsAvailable(), "original clients do not opt into the style")
 reborn = true
+do
+	-- A part that follows another (Jewelry worn follows the build list) reads
+	-- the size it is drawn at, so the edit card's slider shows it.
+	local saved = SurvivorUIDB
+	SurvivorUIDB = { partScale = { build = 1.25 } }
+	assert(Load(Section(Read("SurvivorUI/Mover.lua"), "local PARTS = {", "-- A part's size on screen, the whole interface's times its own.")))()
+	assert(SurvivorUI_GetScale("worn") == 1.25, "a following part reads its leader's size")
+	SurvivorUIDB.partScale.worn = 0.8
+	assert(SurvivorUI_GetScale("worn") == 0.8, "a part's own size wins once set")
+	assert(SurvivorUI_GetScale("unknown") == 1, "an unknown part reads 1")
+	SurvivorUIDB = saved
+end
 print("PASS: spell and jewelry card geometry, native restoration, controls, multiple affixes and overflow fallback")
 
 do

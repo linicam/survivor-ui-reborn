@@ -806,8 +806,7 @@ end
 function SurvivorUI_GetScale(key)
 	SurvivorUIDB = SurvivorUIDB or {}
 	if key then
-		local part = FindPart(key)
-		return PartScales()[key] or (part and part.default) or 1
+		return Own(key)
 	end
 	return SurvivorUIDB.panelScale or DEFAULT_SCALE
 end
