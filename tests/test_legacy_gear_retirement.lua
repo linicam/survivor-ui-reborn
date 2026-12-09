@@ -18,7 +18,7 @@ for _, name in ipairs({ "RebornGear.lua", "RebornGearModel.lua", "RebornGearPlan
 end
 for _, name in ipairs({
 	"RebornCompat.lua", "RebornDiagnostics.lua", "BuildList.lua", "CharacterPane.lua",
-	"RunHistory.lua", "RebornAnalysis.lua", "RebornAnalysisModel.lua", "RebornMapReference.lua",
+	"RunHistory.lua", "RebornAnalysis.lua", "RebornAnalysisModel.lua",
 	"Tracker.lua", "BossBars.lua", "Guardians.lua", "Jewelry.lua",
 }) do
 	assert(manifest[name], name .. " must still load")

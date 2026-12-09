@@ -166,34 +166,6 @@ function Model.Jewelry(card, statKey, readCap)
 	return { kind = "jewel", changes = changes }
 end
 
--- Campaign tier factors, Normal to Heroic V and Mythic (tier 6), from the Reborn 0.8.15 [difficulty]
--- table: enemy health over the share of damage enemies still take (enemy_damage_reduction 0-15% and
--- boss_damage_reduction 0-42%), and enemy damage. They do not include challenges, affixes or boss scripts.
-local HEALTH = { [0] = 1, 1.79 / 0.98, 2.2 / 0.96, 2.7 / 0.94, 3.3 / 0.92, 4.0 / 0.90, 6.4 / 0.85 }
-local BOSS_HEALTH = { [0] = 1, 1.79 / 0.94, 2.2 / 0.89, 2.7 / 0.84, 3.3 / 0.79, 4.0 / 0.72, 6.4 / 0.58 }
-local HIT = { [0] = 1, 1.65, 1.9, 2.15, 2.45, 2.8, 4.2 }
-
-function Model.GearDemand(entry, tier)
-	if not entry or not HEALTH[tier] then return end
-	local health, hit = Model.Number(entry[1]), Model.Number(entry[6])
-	local out = { output = health and health > 0 and health * HEALTH[tier] or nil,
-		survival = hit and hit > 0 and hit * HIT[tier] or nil }
-	if out.output or out.survival then return out end
-end
-
-function Model.Map(reference, zone, tier)
-	local entry, base = reference[zone], reference.naxx
-	if not entry or not base or not HEALTH[tier] then return nil end
-	return {
-		health = 100 * entry[1] / base[1] * HEALTH[tier],
-		late = entry[2],
-		bossHealth = 100 * entry[3] / base[3] * BOSS_HEALTH[tier],
-		bossHit = 100 * entry[4] / base[4] * HIT[tier],
-		firstBossHealth = 100 * entry[5] / base[5] * BOSS_HEALTH[tier],
-		firstBossHit = 100 * entry[6] / base[6] * HIT[tier],
-	}
-end
-
 -- A bounded, encounter-local time series of observed run state.
 local WINDOW = 30
 local STEP = 5
