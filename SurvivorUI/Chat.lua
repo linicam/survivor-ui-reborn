@@ -31,10 +31,7 @@ local FILL = { 0.035, 0.035, 0.045 }
 local DIM = { 0.55, 0.55, 0.60 }
 local LIT = { 0.92, 0.92, 0.92 }
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 -- "panel" (the default) or "text".
 function SurvivorUI_ChatLook()

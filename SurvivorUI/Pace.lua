@@ -199,12 +199,7 @@ local function RunKey()
 end
 
 -- A schedule entry's field, by name or by place.
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 -- 2,054
 local function Thousands(value)

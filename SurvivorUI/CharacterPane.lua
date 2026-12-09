@@ -400,10 +400,7 @@ end
 -- other panels. Both can be on at once. Which numbers show, and their order,
 -- are the same in both.
 
-local function DB()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local DB = SurvivorUI_DB
 
 -- Up to v3.0.4 the numbers had one place, statsMode: "attached" (in the pane),
 -- "detached" (a window of their own, with the pane) or "always" (a panel).

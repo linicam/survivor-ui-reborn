@@ -22,10 +22,7 @@ local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 local GOLD = { 1, 0.82, 0 }
 local NAME = "Level Up!"
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 local function On()
 	return Settings().levelUp == true

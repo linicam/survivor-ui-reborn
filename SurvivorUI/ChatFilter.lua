@@ -25,10 +25,7 @@
 
 if SurvivorUI_Standby then return end
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 -- Each kind kept away unless switched off (chatFilterLevels and so on).
 function SurvivorUI_ChatFilter(kind)

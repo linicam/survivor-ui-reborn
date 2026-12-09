@@ -34,9 +34,7 @@ local COLUMNS = {
 	{ "Longest", 470 }, { "Most kills", 548 }, { "Best DPS", 626 }, { "Kills in all", INNER },
 }
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- A run's damage as the meter counts it, not the end screen's with the
 -- overkill (RunHistory.lua's Dealt).
@@ -47,9 +45,7 @@ local function Dealt(run)
 	return Num(run and run.dealt)
 end
 
-local function Short(value)
-	return SurvivorUI_Abbrev and SurvivorUI_Abbrev(value) or tostring(math.floor(Num(value) + 0.5))
-end
+local Short = SurvivorUI_ShortOrRound
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(Num(seconds)))

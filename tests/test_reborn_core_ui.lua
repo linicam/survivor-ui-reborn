@@ -88,8 +88,9 @@ end
 local function Noop() end
 do
 	local source = Read("SurvivorUI/BossBars.lua")
+	dofile("SurvivorUI/Format.lua")
 	local wanted = assert(Load(Section(source, "local KINDS =", "local function Settings()")
-		..Section(source, "local function Field(", "local function Playing()")
+		..Section(source, "local Field = SurvivorUI_Field", "local function Playing()")
 		..Section(source, "local function Wanted(", "-- The kinds in their order")
 		.."return Wanted"))()
 	local shape = { kinds = { Boss = { on = true } } }

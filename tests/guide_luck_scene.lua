@@ -36,6 +36,7 @@ return function(options)
 	AZS_RUNSTATS = { dmg = 95, crit = 27, critd = 80, cdr = 58, echo = 20, luck = 109 }
 	AZS_CAPS = { cdr = 80, crit = 100, echo = 100, haste = 60, red = 60 }
 
+	dofile("SurvivorUI/Format.lua")
 	dofile("SurvivorUI/XpBar.lua")
 	dofile("SurvivorUI/Guide.lua")
 	local window = SurvivorUIGuide

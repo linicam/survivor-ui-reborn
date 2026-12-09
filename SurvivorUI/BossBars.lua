@@ -57,12 +57,7 @@ local function Settings()
 	return SurvivorUIDB
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Playing()
 	if not (AZS_GetPhase and AZS_UNITS) then

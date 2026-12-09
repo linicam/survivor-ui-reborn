@@ -31,10 +31,7 @@ local UP = { 0.45, 0.95, 0.5 }
 local DOWN = { 1, 0.6, 0.3 }
 
 
-local function DB()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local DB = SurvivorUI_DB
 
 local function On()
 	return DB().nowMeter == true
@@ -57,28 +54,16 @@ local function TitleOf(key)
 	return SurvivorUI_T("Last 30 s")
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds + 0.5))
 	return string.format("%d:%02d", math.floor(seconds / 60), math.mod(seconds, 60))
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function RunSeconds()
 	return (AZS_GetRunTime and AZS_GetRunTime()) or 0

@@ -25,6 +25,7 @@ return function(options)
 	AZS_STATS = { luck = options.luck or 1.09 }
 
 	local first = #Frames.regions + 1
+	dofile("SurvivorUI/Format.lua")
 	dofile("SurvivorUI/XpBar.lua")
 	local scene = { frames = Frames, card = SurvivorUILuckCard, panel = SurvivorUIXpBar, sides = {} }
 	for index = first, #Frames.regions do

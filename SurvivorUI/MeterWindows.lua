@@ -39,12 +39,7 @@ local function Saved()
 	return SurvivorUIDB.meterWindows
 end
 
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 local function Pages()
 	return SurvivorUI_MeterPages and SurvivorUI_MeterPages() or {}

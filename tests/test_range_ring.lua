@@ -90,6 +90,7 @@ local handler
 function AZS_RegisterWorldAnchorFrameHandler(fn) handler = fn end
 
 local regionsBefore = #Frames.regions
+dofile("SurvivorUI/Format.lua")
 dofile("SurvivorUI/WorldMarks.lua")
 local readers = {}
 for index = regionsBefore + 1, #Frames.regions do

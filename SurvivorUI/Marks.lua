@@ -57,17 +57,9 @@ local RETRY = 4                 -- an enemy tried by name again after this long
 local SETTLE = 1.5              -- a mark put here, read back as gone only after this long
 local CHECK = 1                 -- how long a mark by name is looked for on its enemy
 
-local function DB()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local DB = SurvivorUI_DB
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 -- The atlas: 4 columns, 2 rows of the file's 4.
 function SurvivorUI_SetRaidMarkTexture(texture, index)

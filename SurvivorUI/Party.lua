@@ -50,13 +50,9 @@ local GOLD = { 1.00, 0.82, 0.00 }
 local REVIVE_FILL = { 1.00, 0.76, 0.18 }
 local RESCUE_FILL = { 0.36, 0.90, 0.42 }
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
-local function Short(value)
-	return SurvivorUI_Abbrev and SurvivorUI_Abbrev(value) or tostring(math.floor(Num(value) + 0.5))
-end
+local Short = SurvivorUI_ShortOrRound
 
 local function Percent(share)
 	return math.floor(Num(share) * 100 + 0.5).."%"

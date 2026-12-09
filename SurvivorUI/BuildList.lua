@@ -55,12 +55,7 @@ local function Bare(key)
 	return db and db.noBackgrounds and not (db.noBackgroundsOff and db.noBackgroundsOff[key]) or false
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 -- The action button of the spell at this index of the game's list (Meter.lua,
 -- SurvivorUI_SpellSlot: the list's order, unless a spell was dragged

@@ -56,10 +56,7 @@ local CLASS_FILES = {
 	SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid",
 }
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 function SurvivorUI_CursorOn()
 	return Settings().cursorOn == true

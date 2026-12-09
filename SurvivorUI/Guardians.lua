@@ -87,12 +87,7 @@ local function Settings()
 	return SurvivorUIDB
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds + 0.5))

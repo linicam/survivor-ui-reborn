@@ -330,10 +330,7 @@ end)
 -- The pins' settings (the options' Minimap tab): lairs and caches each on or
 -- off and its size, an empty lair dimmed or hidden, a pin out of reach on the
 -- edge or hidden.
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 -- A kind's pin size, "lair" or "cache": 10 to 28, 16 untouched. The lairs'
 -- sizes the bosses' and the elites' too (UNIT_PIN, below: 4 larger, 2 smaller).

@@ -102,6 +102,7 @@ function AZS_RequestAbilities() requests = requests + 1 end
 function AZS_GetRunTime() return AZS_RUN.t end
 function AZS_GetPhase() return AZS_RUN.ph end
 function AZS_GetRunSummary() return AZS_END end
+dofile("SurvivorUI/Format.lua")
 dofile("SurvivorUI/RebornCompat.lua")
 dofile("SurvivorUI/RebornDiagnostics.lua")
 dofile("SurvivorUI/RebornAnalysisModel.lua")

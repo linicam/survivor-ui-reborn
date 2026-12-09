@@ -445,12 +445,7 @@ local function Claim(now)
 	end
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function LookAtBosses()
 	if not AZS_UNITS then

@@ -179,17 +179,10 @@ local function Game()
 	end
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- A list entry's field, by name or by place.
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds))
@@ -237,12 +230,7 @@ end
 
 -- 950, 1k, 1.2k, 3.4m
 -- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 ------------------------------------------------------------------------------
 -- The panel.

@@ -129,10 +129,7 @@ end
 -- The XP bar of its own (XP bar tab): on for a new install (v3.0.12), off
 -- until chosen before.
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 local WIDTH = 260
 

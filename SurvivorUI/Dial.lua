@@ -107,16 +107,9 @@ local C = {
 -- lines' own (the guardians' Tiles, Guardians.lua), each set on its parent.
 local S = { marks = {}, compass = { tiles = {} }, lines = { tiles = {} }, full = {}, nbMost = 0 }
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds))

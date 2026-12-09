@@ -356,12 +356,7 @@ local spots = {}                 -- this read's: { anchor, attachment, lift, loo
 local heroAt                     -- { x, y, z } from AZS_GetPlayerPosition, read each frame
 local base                       -- an anchor that stays put, for spots by offset: { id, x, y, z }
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Read(query, into)
 	local cursor

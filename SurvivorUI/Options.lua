@@ -54,10 +54,7 @@ local TEXT = { 0.9, 0.9, 0.92 }
 local ACCENT = SurvivorUI_ACCENT or { 1, 0.82, 0 }
 local accented = {}
 
-local function DB()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local DB = SurvivorUI_DB
 
 local function Call(name, argument)
 	return function()

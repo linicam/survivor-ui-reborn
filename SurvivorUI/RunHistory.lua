@@ -32,10 +32,7 @@ local GOLD = { 1, 0.82, 0 }
 local MUTED = { 0.6, 0.6, 0.65 }
 local WHITE = { 1, 1, 1 }
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 local function History()
 	local db = Settings()
@@ -59,9 +56,7 @@ local function History()
 	return db.runHistory
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- The damage a run dealt as the meter counts it, what reached the enemies,
 -- as This Run shows it while the run lasts. The game's end screen counts it
@@ -73,9 +68,7 @@ local function Dealt(run)
 end
 SurvivorUI_RunDealt = Dealt
 
-local function Short(value)
-	return SurvivorUI_Abbrev and SurvivorUI_Abbrev(value) or tostring(math.floor(Num(value) + 0.5))
-end
+local Short = SurvivorUI_ShortOrRound
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(Num(seconds)))

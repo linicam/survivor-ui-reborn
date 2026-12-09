@@ -52,6 +52,7 @@ local function Line(fields)
 	AZS_RUN, AZS_RUN_UPDATED = fields, GetTime()
 end
 
+dofile("SurvivorUI/Format.lua")
 dofile("SurvivorUI/RebornCompat.lua")
 dofile("SurvivorUI/Tracker.lua")
 dofile("SurvivorUI/Dial.lua")

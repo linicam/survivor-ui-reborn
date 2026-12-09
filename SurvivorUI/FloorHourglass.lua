@@ -44,12 +44,7 @@ local OWN_WAY = {
 local SIZE = 14         -- the hourglass's side, at the bar's own size
 local BELOW = 3         -- how far it reaches under the button's bottom edge
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 -- A spell's cooldown, by its key in AZS_SPELLS and the cdmax the game sent,
 -- as near as the game tells it, and its floor while it is at it (else nil):
