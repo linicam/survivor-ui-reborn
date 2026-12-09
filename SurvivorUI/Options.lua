@@ -1483,7 +1483,7 @@ Check(page, "One font everywhere", FeatureOn("fonts"), FeatureToggle("fonts"), "
 page.y = page.y - 6
 Button(page, "Every font back to default", 200, 0, Asked("Every font back to default?",
 	"The global font the game's again, and every piece's own font and text size gone.", "Back to default",
-	function() if SurvivorUI_ResetFonts then SurvivorUI_ResetFonts() end end))
+	Call("SurvivorUI_ResetFonts")))
 page.y = page.y - 28
 
 Subheader(page, "Color")
@@ -2041,11 +2041,7 @@ local function PanelHead(page, isOn, toggle, partKey, pieceName, reloads, game, 
 	end
 	table.insert(widgets, switch)
 	if pieceName or extra.back then
-		Button(page, "Back to its place", 150, PAGE_WIDTH - 150, extra.back or function()
-			if SurvivorUI_ResetPiece then
-				SurvivorUI_ResetPiece(pieceName)
-			end
-		end)
+		Button(page, "Back to its place", 150, PAGE_WIDTH - 150, extra.back or Call("SurvivorUI_ResetPiece", pieceName))
 	end
 	-- A part the game has its own of: The game's tick, beside the switch.
 	if game then
@@ -2799,11 +2795,7 @@ function Kit.Head(page, spec)
 			GameTick(page, x, y, 120, "The game's", spec.game, spec.isOn, spec.toggle)
 		end
 		if spec.piece or spec.back then
-			local back = Kit.Quiet(page, "Back to its place", 140, spec.back or function()
-				if SurvivorUI_ResetPiece then
-					SurvivorUI_ResetPiece(spec.piece)
-				end
-			end)
+			local back = Kit.Quiet(page, "Back to its place", 140, spec.back or Call("SurvivorUI_ResetPiece", spec.piece))
 			back:SetPoint("TOPLEFT", page, "TOPLEFT", PAGE_WIDTH - 140, y + 2)
 			side.Index(page, "Back to its place", "reset place position", y, 22)
 		end
@@ -4365,11 +4357,7 @@ Check(page, "A banner as each boss comes", OnUnlessOff("paceBanner"),
 Slider(page, "Banner stays", 3, 15, 1, function() return DB().paceBannerHold or 6 end,
 	function(value) DB().paceBannerHold = math.floor(value + 0.5) end, "%d s")
 page.y = page.y - 6
-Button(page, "Forget this zone's runs", 200, 0, function()
-	if SurvivorUI_TogglePace then
-		SurvivorUI_TogglePace("ask")
-	end
-end)
+Button(page, "Forget this zone's runs", 200, 0, Call("SurvivorUI_TogglePace", "ask"))
 page.y = page.y - 28
 
 ------------------------------------------------------------------------------
@@ -5293,12 +5281,8 @@ end
 Kit.Foot(page, {
 	reset = Asked("Combat text back to default?",
 		"Every setting of this tab as it first was, and the columns and the new best crit back in their first places.", "Back to default",
-		function() if SurvivorUI_CTDefaults then SurvivorUI_CTDefaults() end end),
-	strong = { "Show a sample", function()
-		if SurvivorUI_CTSample then
-			SurvivorUI_CTSample()
-		end
-	end },
+		Call("SurvivorUI_CTDefaults")),
+	strong = { "Show a sample", Call("SurvivorUI_CTSample") },
 })
 
 ------------------------------------------------------------------------------
@@ -5458,17 +5442,9 @@ page.y = page.y - 34
 
 page = pages.history
 Header(page, "Run History", "Every run as it ended: its run tracker, numbers, build and jewelry, damage, crits and loot, with their tooltips. Open it with the hourglass by the minimap, or /sui history.")
-Button(page, "Open Run History", 170, 0, function()
-	if SurvivorUI_ShowRunHistory then
-		SurvivorUI_ShowRunHistory()
-	end
-end)
+Button(page, "Open Run History", 170, 0, Call("SurvivorUI_ShowRunHistory"))
 -- The window and Career's: back under the screen's top, one size, one text size.
-Button(page, "Back to its place", 150, PAGE_WIDTH - 150, function()
-	if SurvivorUI_ResetHistoryPlace then
-		SurvivorUI_ResetHistoryPlace()
-	end
-end)
+Button(page, "Back to its place", 150, PAGE_WIDTH - 150, Call("SurvivorUI_ResetHistoryPlace"))
 page.y = page.y - 32
 Slider(page, "Size", 0.5, 2, 0.05,
 	function() return SurvivorUI_GetScale and SurvivorUI_GetScale("history") or 1 end,
@@ -5567,11 +5543,7 @@ function statsHolder:Refresh()
 end
 table.insert(widgets, statsHolder)
 page.y = page.y - 24
-local clearAll = Button(page, "Clear all runs", 170, 0, function()
-	if SurvivorUI_AskClearHistory then
-		SurvivorUI_AskClearHistory(RefreshAll)
-	end
-end, { 0.95, 0.40, 0.35 })
+local clearAll = Button(page, "Clear all runs", 170, 0, Call("SurvivorUI_AskClearHistory", RefreshAll), { 0.95, 0.40, 0.35 })
 local clearNote = Text(page, 9, MUTED)
 clearNote:SetPoint("LEFT", clearAll, "RIGHT", 12, 0)
 clearNote:SetText("Every run, the pinned ones too: the word clear typed first.")
@@ -7120,7 +7092,7 @@ do
 	end
 	local back = Kit.Quiet(tab, "Stats back to default", 170, Asked("Stats back to default?",
 		"This class's numbers all shown again, in their first order.", "Back to default",
-		function() if SurvivorUI_ResetStatOrder then SurvivorUI_ResetStatOrder() end end))
+		Call("SurvivorUI_ResetStatOrder")))
 	back:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, tab.y)
 	side.Index(tab, "Stats back to default", "stats order shown reset class", tab.y, 24)
 	tab.y = tab.y - 30
@@ -7145,7 +7117,7 @@ end
 page = pages.jewelry
 Header(page, "Jewelry collection", "The Jewelry Collection: every amulet, ring and trinket of the game's codex, found or still to find, and what each gives by rarity; your class's own amulets by spell.")
 PanelHead(page, OnUnlessOff("jewelry"), Flip("jewelry"), "jewelry", nil, nil, nil, { font = "Jewelry",
-	back = function() if SurvivorUI_ResetJewelryPlace then SurvivorUI_ResetJewelryPlace() end end })
+	back = Call("SurvivorUI_ResetJewelryPlace") })
 Check(page, "Beside the character pane", function() return SurvivorUI_JewelryWithPane and SurvivorUI_JewelryWithPane() end,
 	function()
 		if SurvivorUI_SetJewelryWithPane and SurvivorUI_JewelryWithPane then
@@ -7153,11 +7125,7 @@ Check(page, "Beside the character pane", function() return SurvivorUI_JewelryWit
 		end
 	end, "each time the pane opens; off: /sui collection opens it")
 page.y = page.y - 4
-local forget = Button(page, "Forget the collection", 170, 0, function()
-	if SurvivorUI_ResetCollection then
-		SurvivorUI_ResetCollection()
-	end
-end, { 0.95, 0.40, 0.35 })
+local forget = Button(page, "Forget the collection", 170, 0, Call("SurvivorUI_ResetCollection"), { 0.95, 0.40, 0.35 })
 local forgetNote = Text(page, 9, MUTED)
 forgetNote:SetPoint("LEFT", forget, "RIGHT", 12, 0)
 forgetNote:SetText("Every piece, for every class and account on this game: the word forget typed first.")
@@ -9105,11 +9073,7 @@ do
 	local y = tab.y
 	Kit.Stepper(tab, "Gap", 0, 12, 1, function() return DB().mapButtonGap or 5 end,
 		Follow(function(value) DB().mapButtonGap = value ~= 5 and value or nil end), "%d px")
-	local back = Kit.Quiet(tab, "Back to its place", 140, function()
-		if SurvivorUI_ResetPiece then
-			SurvivorUI_ResetPiece("Minimap buttons")
-		end
-	end)
+	local back = Kit.Quiet(tab, "Back to its place", 140, Call("SurvivorUI_ResetPiece", "Minimap buttons"))
 	back:SetPoint("TOPLEFT", tab, "TOPLEFT", PAGE_WIDTH - 140, y)
 	side.Index(tab, "Back to its place", "reset place position", y, 24)
 
@@ -10626,7 +10590,7 @@ end
 local function MarkRow(kind, label)
 	local y = page.y
 	local check = Check(page, label, function() return SurvivorUI_AutoMarkOn and SurvivorUI_AutoMarkOn(kind) end,
-		function() if SurvivorUI_ToggleAutoMark then SurvivorUI_ToggleAutoMark(kind) end end)
+		Call("SurvivorUI_ToggleAutoMark", kind))
 	check:SetWidth(140)
 	page.y = y
 	MarkPicker(page, 150, function() return SurvivorUI_AutoMarkIcon and SurvivorUI_AutoMarkIcon(kind) end,
@@ -10650,7 +10614,7 @@ end
 
 Subheader(page, "Co-op party")
 Check(page, "Each hero a mark", function() return SurvivorUI_AutoMarkOn and SurvivorUI_AutoMarkOn("party") end,
-	function() if SurvivorUI_ToggleAutoMark then SurvivorUI_ToggleAutoMark("party") end end,
+	Call("SurvivorUI_ToggleAutoMark", "party"),
 	"every hero of the party, you too: easier to find a friend in the horde")
 for slot = 1, 5 do
 	HeroRow(slot)
@@ -10658,7 +10622,7 @@ end
 Note(page, "The heroes take the marks by their names in alphabetical order, Hero 1 the first, so every Survivor UI in the party gives the same; a hero already marked keeps that mark. Every mark belongs to one row: picked here, it leaves the other rows; the last box, a dash, leaves a row with no mark.")
 Subheader(page, "Enemies")
 Check(page, "Draw the enemies' marks", function() return SurvivorUI_MarksDrawn and SurvivorUI_MarksDrawn() end,
-	function() if SurvivorUI_ToggleWorld then SurvivorUI_ToggleWorld("markDrawn") end end,
+	Call("SurvivorUI_ToggleWorld", "markDrawn"),
 	"From the game's 0.139.2: every boss, guardian and elite of a kind ticked below wears its mark at once, drawn over it, and no target is taken; only you see them. Off: the game's raid marks, one enemy a mark at a time, seen by the whole party.")
 MarkRow("boss", "Bosses")
 MarkRow("guardian", "Lair guardians")
@@ -10681,7 +10645,7 @@ Header(page, "World markers", "From the game's 0.139.2: marks drawn on the world
 do
 	local function WorldCheck(label, key, note)
 		Check(page, label, function() return SurvivorUI_WorldOn and SurvivorUI_WorldOn(key) end,
-			function() if SurvivorUI_ToggleWorld then SurvivorUI_ToggleWorld(key) end end, note)
+			Call("SurvivorUI_ToggleWorld", key), note)
 	end
 	Subheader(page, "Co-op")
 	WorldCheck("Friends down", "worldDowned", "a gold cross over a friend who is down, their name and how far; their party frame says how far too")
@@ -11098,7 +11062,7 @@ do
 	end
 
 	function RG.Chip(name, key, help, usable, why)
-		return { name, RG.While(key), function() if SurvivorUI_ToggleWorld then SurvivorUI_ToggleWorld(key) end end,
+		return { name, RG.While(key), Call("SurvivorUI_ToggleWorld", key),
 			help, usable = usable, why = why }
 	end
 	RG.MINIMAP = RG.Chip("On the minimap", "leashMinimap", "Both guardians' rings on the minimap too, always as dots in their color and opacity: the reset area round the awake guardian's lair, red in your last 10 yards, and the aggro ring once the zoom is close enough to read it round the lair's pin.",
@@ -11272,11 +11236,7 @@ do
 
 	Kit.Foot(tab, { reset = Asked("Range indicator back to default?",
 		"Every ring shown, in its first look: yours light blue, dots round your character and a line on the minimap, no yards or shade; the guardians' orange, dots for the aggro ring and dashes for the reset area, with the warning and on the minimap. The key stays.", "Back to default",
-		function()
-			if SurvivorUI_ResetRangeRings then
-				SurvivorUI_ResetRangeRings()
-			end
-		end) })
+		Call("SurvivorUI_ResetRangeRings")) })
 end
 
 ------------------------------------------------------------------------------
@@ -11778,11 +11738,11 @@ Note(page, "A piece ticked stays lit over the game's dark veil and takes its cli
 Subheader(page, "Reset")
 Button(page, "Every piece back in place", 220, 0, Asked("Every piece back in place?",
 	"Every piece you moved goes back where it first stood.", "Back in place",
-	function() if SurvivorUI_ResetLayout then SurvivorUI_ResetLayout() end end))
+	Call("SurvivorUI_ResetLayout")))
 page.y = page.y - 32
 Button(page, "Every size back to default", 220, 0, Asked("Every size back to default?",
 	"Every part's own size back to its first; the whole interface's stays.", "Back to default",
-	function() if SurvivorUI_ResetPartScales then SurvivorUI_ResetPartScales() end end))
+	Call("SurvivorUI_ResetPartScales")))
 page.y = page.y - 28
 
 ------------------------------------------------------------------------------
