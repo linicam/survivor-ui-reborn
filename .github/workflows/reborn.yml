@@ -36,22 +36,11 @@ jobs:
 
       - name: Mocked regression tests
         run: |
-          lua tests/test_reborn_compat.lua
-          lua tests/test_run_history.lua
-          lua tests/test_reborn_analysis.lua
-          lua tests/test_reborn_core_ui.lua
-          lua tests/test_reborn_progression.lua
-          lua tests/test_legacy_gear_retirement.lua
-          lua tests/test_reborn_luck.lua
-          lua tests/test_card_layout.lua
-          lua tests/test_reborn_tracker.lua
-          lua tests/test_guardian_arrows.lua
-          lua tests/test_guardian_tiles.lua
-          lua tests/test_locale_names.lua
-          lua tests/test_range_ring.lua
-          lua tests/test_reborn_diagnostics.lua
-          lua5.1 tests/test_reborn_diagnostics.lua
-          lua5.1 tests/test_hud_layout.lua
+          set -e
+          for test in tests/test_*.lua; do
+            lua "$test"
+            lua5.1 "$test"
+          done
 
       - name: Diagnostics helper regressions
         shell: pwsh
