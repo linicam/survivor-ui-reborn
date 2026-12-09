@@ -4654,89 +4654,48 @@ end)
 SLASH_SURVIVORUI1 = "/sui"
 SlashCmdList["SURVIVORUI"] = function(msg)
 	local _, _, command, argument = string.find(msg or "", "^(%S*)%s*(.*)$")
+	local toggles = {
+		run = "SurvivorUI_ToggleRun", ["run reset"] = "SurvivorUI_ResetRun",
+		tracker = "SurvivorUI_ToggleTracker", tally = "SurvivorUI_Tally",
+		meter = "SurvivorUI_ToggleMeter", ["meter now"] = "SurvivorUI_ToggleMeterNow",
+		layout = "SurvivorUI_ResetLayout", hover = "SurvivorUI_ToggleHover", loot = "SurvivorUI_ToggleLoot",
+		opt = "SurvivorUI_ToggleOptions", options = "SurvivorUI_ToggleOptions", config = "SurvivorUI_ToggleOptions",
+		build = "SurvivorUI_ToggleBuild", crits = "SurvivorUI_ToggleCrits",
+		collection = "SurvivorUI_ToggleJewelry", jewelry = "SurvivorUI_ToggleJewelry",
+		guide = "SurvivorUI_ToggleGuide",
+		history = "SurvivorUI_ShowLastRuns", last = "SurvivorUI_ShowLastRuns", runs = "SurvivorUI_ShowLastRuns",
+		["collection reset"] = "SurvivorUI_ResetCollection", dots = "SurvivorUI_ToggleDots",
+		-- Lucas's: a dot after each options tab made with the kit (Options.lua).
+		kitmarks = "SurvivorUI_ToggleKitMarks",
+		pins = "SurvivorUI_PinsReport", center = "SurvivorUI_CenterRow",
+	}
+	local withArgument = {
+		bosses = "SurvivorUI_BossBars", ["bosses elites"] = "SurvivorUI_BossBars",
+		pace = "SurvivorUI_TogglePace", ["pace reset"] = "SurvivorUI_TogglePace", ["pace class"] = "SurvivorUI_TogglePace",
+		guardians = "SurvivorUI_ToggleGuardians", ["guardians north"] = "SurvivorUI_ToggleGuardians",
+		["guardians bar"] = "SurvivorUI_ToggleGuardians",
+	}
 	if command == "chat" and tonumber(argument) then
 		local settings = Settings()
 		settings.chatSize = math.max(8, math.min(18, tonumber(argument)))
 		StyleChat()
 		DEFAULT_CHAT_FRAME:AddMessage("Survivor UI: chat text size "..settings.chatSize..".")
-	elseif msg == "run" then
-		if SurvivorUI_ToggleRun then
-			SurvivorUI_ToggleRun()
+	elseif toggles[msg] then
+		local toggle = getglobal(toggles[msg])
+		if toggle then
+			toggle()
 		end
-	elseif msg == "run reset" then
-		if SurvivorUI_ResetRun then
-			SurvivorUI_ResetRun()
-		end
-	elseif msg == "bosses" or msg == "bosses elites" then
-		if SurvivorUI_BossBars then
-			SurvivorUI_BossBars(argument)
-		end
-	elseif msg == "tracker" then
-		if SurvivorUI_ToggleTracker then
-			SurvivorUI_ToggleTracker()
-		end
-	elseif msg == "tally" then
-		if SurvivorUI_Tally then
-			SurvivorUI_Tally()
-		end
-	elseif msg == "pace" or msg == "pace reset" or msg == "pace class" then
-		if SurvivorUI_TogglePace then
-			SurvivorUI_TogglePace(argument)
-		end
-	elseif msg == "meter" then
-		if SurvivorUI_ToggleMeter then
-			SurvivorUI_ToggleMeter()
-		end
-	elseif msg == "meter now" then
-		if SurvivorUI_ToggleMeterNow then
-			SurvivorUI_ToggleMeterNow()
+	elseif withArgument[msg] then
+		local handler = getglobal(withArgument[msg])
+		if handler then
+			handler(argument)
 		end
 	elseif command == "scale" then
 		if SurvivorUI_SetScale then
 			SurvivorUI_SetScale(argument)
 		end
-	elseif msg == "layout" then
-		if SurvivorUI_ResetLayout then
-			SurvivorUI_ResetLayout()
-		end
-	elseif msg == "hover" then
-		if SurvivorUI_ToggleHover then
-			SurvivorUI_ToggleHover()
-		end
-	elseif msg == "loot" then
-		if SurvivorUI_ToggleLoot then
-			SurvivorUI_ToggleLoot()
-		end
-	elseif msg == "opt" or msg == "options" or msg == "config" then
-		if SurvivorUI_ToggleOptions then
-			SurvivorUI_ToggleOptions()
-		end
-	elseif msg == "build" then
-		if SurvivorUI_ToggleBuild then
-			SurvivorUI_ToggleBuild()
-		end
 	elseif msg == "upgrades" and SurvivorUI_RebornProgression and SurvivorUI_RebornProgression.Show then
 		SurvivorUI_RebornProgression.Show()
-	elseif msg == "crits" then
-		if SurvivorUI_ToggleCrits then
-			SurvivorUI_ToggleCrits()
-		end
-	elseif msg == "collection" or msg == "jewelry" then
-		if SurvivorUI_ToggleJewelry then
-			SurvivorUI_ToggleJewelry()
-		end
-	elseif msg == "guide" then
-		if SurvivorUI_ToggleGuide then
-			SurvivorUI_ToggleGuide()
-		end
-	elseif msg == "history" or msg == "last" or msg == "runs" then
-		if SurvivorUI_ShowLastRuns then
-			SurvivorUI_ShowLastRuns()
-		end
-	elseif msg == "collection reset" then
-		if SurvivorUI_ResetCollection then
-			SurvivorUI_ResetCollection()
-		end
 	elseif msg == "record" then
 		-- The look of a new best crit, at once, and of a new jump record under it.
 		SurvivorUI_ShowCritRecord()
@@ -4745,27 +4704,6 @@ SlashCmdList["SURVIVORUI"] = function(msg)
 		end
 	elseif msg == "sample" then
 		SurvivorUI_CTSample()
-	elseif msg == "dots" then
-		if SurvivorUI_ToggleDots then
-			SurvivorUI_ToggleDots()
-		end
-	elseif msg == "kitmarks" then
-		-- Lucas's: a dot after each options tab made with the kit (Options.lua).
-		if SurvivorUI_ToggleKitMarks then
-			SurvivorUI_ToggleKitMarks()
-		end
-	elseif msg == "guardians" or msg == "guardians north" or msg == "guardians bar" then
-		if SurvivorUI_ToggleGuardians then
-			SurvivorUI_ToggleGuardians(argument)
-		end
-	elseif msg == "pins" then
-		if SurvivorUI_PinsReport then
-			SurvivorUI_PinsReport()
-		end
-	elseif msg == "center" then
-		if SurvivorUI_CenterRow then
-			SurvivorUI_CenterRow()
-		end
 	elseif command == "perf" then
 		if SurvivorUI_TogglePerf then
 			SurvivorUI_TogglePerf(argument)
