@@ -2090,6 +2090,33 @@ local function Animate()
 	Twinkle(badge, look, elapsed, width)
 end
 
+-- A box's or an overlay's shine (two halves of a band, fading out to each side), sparks and stars.
+-- Made after the frame's other ARTWORK and OVERLAY regions: within a layer, the order regions are
+-- made in is the order they are drawn in.
+local function Twinkles(frame, shineHeight)
+	frame.shineLeft = frame:CreateTexture(nil, "ARTWORK")
+	frame.shineLeft:SetTexture(FLAT)
+	frame.shineLeft:SetBlendMode("ADD")
+	frame.shineLeft:SetWidth(7)
+	frame.shineLeft:SetHeight(shineHeight)
+	frame.shineLeft:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.55)
+	frame.shineLeft:Hide()
+	frame.shineRight = frame:CreateTexture(nil, "ARTWORK")
+	frame.shineRight:SetTexture(FLAT)
+	frame.shineRight:SetBlendMode("ADD")
+	frame.shineRight:SetWidth(7)
+	frame.shineRight:SetHeight(shineHeight)
+	frame.shineRight:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.55, 1, 1, 1, 0)
+	frame.shineRight:Hide()
+	frame.sparks, frame.stars = {}, {}
+	for index = 1, SPARKS do
+		frame.sparks[index] = Glowing(frame, "PaceDot", "OVERLAY")
+	end
+	for index = 1, STARS do
+		frame.stars[index] = Glowing(frame, "PaceSpark", "OVERLAY")
+	end
+end
+
 local function Badge(parent)
 	local badge = CreateFrame("Frame", nil, parent or window)
 	badge:SetHeight(24)
@@ -2097,21 +2124,6 @@ local function Badge(parent)
 	badge.glow = Glowing(badge, "PaceGlow", "BACKGROUND")
 	badge.glow:SetPoint("CENTER", badge, "CENTER", 0, 0)
 	badge.glow:Show()
-	-- The shine: two halves of a band, fading out to each side.
-	badge.shineLeft = badge:CreateTexture(nil, "ARTWORK")
-	badge.shineLeft:SetTexture(FLAT)
-	badge.shineLeft:SetBlendMode("ADD")
-	badge.shineLeft:SetWidth(7)
-	badge.shineLeft:SetHeight(20)
-	badge.shineLeft:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.55)
-	badge.shineLeft:Hide()
-	badge.shineRight = badge:CreateTexture(nil, "ARTWORK")
-	badge.shineRight:SetTexture(FLAT)
-	badge.shineRight:SetBlendMode("ADD")
-	badge.shineRight:SetWidth(7)
-	badge.shineRight:SetHeight(20)
-	badge.shineRight:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.55, 1, 1, 1, 0)
-	badge.shineRight:Hide()
 	-- The word and the time beside it, smaller and lighter, as one in the middle.
 	badge.text = Font(badge, 13, WHITE)
 	badge.text:SetPoint("LEFT", badge, "LEFT", 15, 0)
@@ -2123,13 +2135,7 @@ local function Badge(parent)
 	badge.mark:SetPoint("TOPLEFT", badge, "BOTTOMLEFT", 8, -3)
 	badge.mark:SetPoint("TOPRIGHT", badge, "BOTTOMRIGHT", -8, -3)
 	badge.mark:Hide()
-	badge.sparks, badge.stars = {}, {}
-	for index = 1, SPARKS do
-		badge.sparks[index] = Glowing(badge, "PaceDot", "OVERLAY")
-	end
-	for index = 1, STARS do
-		badge.stars[index] = Glowing(badge, "PaceSpark", "OVERLAY")
-	end
+	Twinkles(badge, 20)
 	badge.clock, badge.sparkWait, badge.starWait, badge.shineWait = 0, 0, 0.3, 0.8
 	badge:SetScript("OnUpdate", Animate)
 	badge:EnableMouse(true)
@@ -2237,28 +2243,7 @@ function SurvivorUI_Sparkle(frame, key)
 	over:SetAllPoints(frame)
 	over:SetFrameLevel(frame:GetFrameLevel() + 2)
 	over:EnableMouse(false)
-	local band = math.max(8, (frame:GetHeight() or 24) - 10)
-	over.shineLeft = over:CreateTexture(nil, "ARTWORK")
-	over.shineLeft:SetTexture(FLAT)
-	over.shineLeft:SetBlendMode("ADD")
-	over.shineLeft:SetWidth(7)
-	over.shineLeft:SetHeight(band)
-	over.shineLeft:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.55)
-	over.shineLeft:Hide()
-	over.shineRight = over:CreateTexture(nil, "ARTWORK")
-	over.shineRight:SetTexture(FLAT)
-	over.shineRight:SetBlendMode("ADD")
-	over.shineRight:SetWidth(7)
-	over.shineRight:SetHeight(band)
-	over.shineRight:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.55, 1, 1, 1, 0)
-	over.shineRight:Hide()
-	over.sparks, over.stars = {}, {}
-	for index = 1, SPARKS do
-		over.sparks[index] = Glowing(over, "PaceDot", "OVERLAY")
-	end
-	for index = 1, STARS do
-		over.stars[index] = Glowing(over, "PaceSpark", "OVERLAY")
-	end
+	Twinkles(over, math.max(8, (frame:GetHeight() or 24) - 10))
 	over.look, over.base = look, look
 	over.sparkWait, over.starWait, over.shineWait = 0, 0.3, 0.8
 	over:SetScript("OnUpdate", function()
