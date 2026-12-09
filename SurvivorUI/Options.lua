@@ -2346,10 +2346,11 @@ end
 -- a tick; off, an outline with a +. Hover one for its help.
 -- items: { { name, isOn, toggle, help, usable = f, why = "..." }, ... }:
 -- usable (optional), whether it can be changed now, as a setting it depends
--- on stands; faded and still while not, why said on hover.
-function Kit.Chips(page, items)
+-- on stands; faded and still while not, why said on hover. item[5]
+-- (optional), a color of its own in place of the page's; lit, the hover's
+-- title in a lighter shade of it.
+function Kit.Chips(page, items, lit)
 	local left, width = Span(page)
-	local color = page.color
 	local x, row = 0, 0
 	local chips, top = {}, page.y
 	for index = 1, table.getn(items) do
@@ -2379,6 +2380,7 @@ function Kit.Chips(page, items)
 		x = x + chipWidth + 6
 		chip.name, chip.isOn, chip.toggle, chip.help = item[1], item[2], item[3], item[4]
 		chip.usable, chip.why = item.usable, item.why
+		chip.color = item[5] or page.color
 		chip:SetScript("OnClick", function()
 			if this.usable and not this.usable() then
 				return
@@ -2392,7 +2394,11 @@ function Kit.Chips(page, items)
 			local still = this.usable and not this.usable()
 			if this.help or still then
 				GameTooltip:SetOwner(this, "ANCHOR_TOP")
-				GameTooltip:SetText(SurvivorUI_OT(this.name), color[1], color[2], color[3])
+				if lit then
+					GameTooltip:SetText(SurvivorUI_OT(this.name), Kit.Light(this.color, 0.3))
+				else
+					GameTooltip:SetText(SurvivorUI_OT(this.name), this.color[1], this.color[2], this.color[3])
+				end
 				if this.help then
 					GameTooltip:AddLine(SurvivorUI_OT(this.help), 1, 1, 1, 1)
 				end
@@ -2409,7 +2415,7 @@ function Kit.Chips(page, items)
 		end)
 		function chip:Refresh()
 			self:SetAlpha((self.usable and not self.usable()) and 0.4 or 1)
-			local on = self.isOn()
+			local color, on = self.color, self.isOn()
 			if on then
 				self:SetBackdropColor(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 1)
 				self:SetBackdropBorderColor(color[1], color[2], color[3], self.hot and 1 or 0.8)
@@ -2440,7 +2446,7 @@ function Kit.Chips(page, items)
 	page.y = page.y - (row + 1) * 27 - 5
 end
 
--- Chips (Kit.Chips, Kit.PlateChips) fit again to their words: each as wide as
+-- Chips (Kit.Chips) fit again to their words: each as wide as
 -- them, side by side again in the row it had; one its page moved since it was
 -- put (chip.placed) only takes its new width, out of the row.
 function Kit.Refit(chips, page, left, top)
@@ -10456,89 +10462,6 @@ do
 		end
 		Kit.Preview(tab, 240, Paint.Plates)
 
-		-- The kit's chips (Kit.Chips), each in a color of its own, item[5]
-		-- (the page's without one): the kinds in their plates' colors.
-		function Kit.PlateChips(page, items)
-			local left, width = Span(page)
-			local x, row = 0, 0
-			local chips, top = {}, page.y
-			for index = 1, table.getn(items) do
-				local item = items[index]
-				local chip = CreateFrame("Button", nil, page)
-				table.insert(chips, chip)
-				chip:SetHeight(22)
-				Boxed(chip, WELL, EDGE)
-				chip.tick = chip:CreateTexture(nil, "OVERLAY")
-				chip.tick:SetTexture(ART.."Tick")
-				chip.tick:SetWidth(10)
-				chip.tick:SetHeight(10)
-				chip.tick:SetPoint("LEFT", chip, "LEFT", 9, 0)
-				chip.plus = Text(chip, 10, MUTED, "")
-				chip.plus:SetPoint("CENTER", chip.tick, "CENTER", 0, 0)
-				chip.plus:SetText("+")
-				chip.label = Text(chip, 10, TEXT)
-				chip.label:SetPoint("LEFT", chip, "LEFT", 24, 0)
-				chip.label:SetText(item[1])
-				local chipWidth = 24 + math.ceil(chip.label:GetStringWidth()) + 11
-				chip:SetWidth(chipWidth)
-				if x > 0 and x + chipWidth > width then
-					x, row = 0, row + 1
-				end
-				chip:SetPoint("TOPLEFT", page, "TOPLEFT", left + x, page.y - row * 27)
-				chip.row, chip.placed = row, left + x
-				x = x + chipWidth + 6
-				chip.name, chip.isOn, chip.toggle, chip.help = item[1], item[2], item[3], item[4]
-				chip.color = item[5] or page.color
-				chip:SetScript("OnClick", function()
-					this.toggle()
-					RefreshAll()
-				end)
-				chip:SetScript("OnEnter", function()
-					this.hot = true
-					this:Refresh()
-					if this.help then
-						GameTooltip:SetOwner(this, "ANCHOR_TOP")
-						GameTooltip:SetText(SurvivorUI_OT(this.name), Kit.Light(this.color, 0.3))
-						GameTooltip:AddLine(SurvivorUI_OT(this.help), 1, 1, 1, 1)
-						GameTooltip:Show()
-					end
-				end)
-				chip:SetScript("OnLeave", function()
-					this.hot = nil
-					this:Refresh()
-					GameTooltip:Hide()
-				end)
-				function chip:Refresh()
-					local color, on = self.color, self.isOn()
-					if on then
-						self:SetBackdropColor(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 1)
-						self:SetBackdropBorderColor(color[1], color[2], color[3], self.hot and 1 or 0.8)
-						self.tick:SetVertexColor(Kit.Light(color))
-						self.tick:Show()
-						self.plus:Hide()
-					else
-						self:SetBackdropColor(WELL[1], WELL[2], WELL[3], 1)
-						local edge = self.hot and 0.45 or EDGE[1]
-						self:SetBackdropBorderColor(edge, edge, edge + 0.05, 1)
-						self.tick:Hide()
-						self.plus:Show()
-					end
-					if self.hot then
-						self.label:SetTextColor(1, 1, 1)
-					elseif on then
-						self.label:SetTextColor(Kit.Light(color, 0.6))
-					else
-						self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-					end
-				end
-				table.insert(widgets, chip)
-				side.Index(page, item[1], item[4], page.y - row * 27, 22)
-			end
-			-- In another language, as Kit.Chips: each as wide as its new words.
-			table.insert(side.fits, function() Kit.Refit(chips, page, left, top) end)
-			page.y = page.y - (row + 1) * 27 - 5
-		end
-
 		-- A kind's chip: its plates on or off (Survivor Plates' show), in its
 		-- plates' color.
 		local function Kind(label, kind, command, help)
@@ -10549,7 +10472,7 @@ do
 
 		local gold = Look("elite")
 		Kit.Section(tab, "Enemies", "Within 20 yards of your hero, each kind in its color, the bosses' plates in front, then the guardians', then the elites'. A kind left out has no plate.")
-		Kit.PlateChips(tab, {
+		Kit.Chips(tab, {
 			Kind("Rank and file", "normal", "normal", "The horde's rank and file, in red, a little faded behind the rest."),
 			Kind("Elites", "elite", "elites", "In green, a bone skull over the name."),
 			Kind("Guardians", "guardian", "guardians", "In blue, the lair's skull over the name; told from an elite of the same name by the game."),
@@ -10557,13 +10480,13 @@ do
 			Kind("Rift bosses", "rift", "rifts", "The bosses a Rift Portal summons: a boss's plate, on a switch of their own."),
 			{ "Your target, whatever its kind", function() return SurvivorPlates_TargetPlate and SurvivorPlates_TargetPlate() end,
 				function() Plates("target") end, "Your target's plate, its line in gold, even when its kind is off.", gold and gold.target },
-		})
+		}, true)
 		Kit.Section(tab, "Friends", "Thin plates in a gold rim, apart from the enemies'.")
-		Kit.PlateChips(tab, {
+		Kit.Chips(tab, {
 			Kind("Co-op members", "party", "party", "Your friends in a co-op run, in their class's color. A friend down has none (the game gives a fallen hero no plate): the party frames show them."),
 			Kind("Pets and summons", "pet", "pets", "A warlock's demons, the Water Elemental, spirit wolves, treants, a hunter's pets: in mint."),
 			Kind("Totems", "totem", "totems", "A shaman's, in mint."),
-		})
+		}, true)
 
 		Kit.Section(tab, "Look", "Every plate's: its name, its debuffs, where it stands in a crowd and whether it takes a click.")
 		local looks = {
@@ -10586,7 +10509,7 @@ do
 		end
 		table.insert(looks, { "Click through", function() return SurvivorPlates_ClickThrough and SurvivorPlates_ClickThrough() end,
 			function() Plates("click") end, "The camera turns from over a plate; only the plate under the mouse, in its glow, takes a click." })
-		Kit.PlateChips(tab, looks)
+		Kit.Chips(tab, looks, true)
 
 		Kit.Split(tab)
 		Kit.Size(tab, "Size", 0.5, 2, 0.05,
@@ -10601,10 +10524,10 @@ do
 		local key = Kit.Key(tab, tab.color, function() return "SURVIVORPLATES_TOGGLE" end)
 		key:SetPoint("TOPLEFT", tab, "TOPLEFT", left + width - 84, tab.y + 22)
 		side.Index(tab, "Plates on or off key", "key binding", tab.y + 22, 20)
-		Kit.PlateChips(tab, {
+		Kit.Chips(tab, {
 			{ "Ignore V and Shift+V", function() return not (SurvivorPlates_KeysAllowed and SurvivorPlates_KeysAllowed()) end,
 				function() Plates("keys") end, "The game's keys for its plates: what they turn on or off goes back to the choices here." },
-		})
+		}, true)
 		Kit.Join(tab)
 
 		Kit.Foot(tab, { reset = Asked("Nameplates back to default?",
