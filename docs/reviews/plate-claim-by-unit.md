@@ -1,5 +1,7 @@
 # Marks on the plates of large enemies
 
+> Superseded: Reborn's client has no plate unit events, so this change had no effect in the game. See [`plate-claim-by-line.md`](plate-claim-by-line.md).
+
 - Repository: linicam/survivor-ui-reborn, pushed directly to `main` (base `06e7bec`), no PR.
 
 ## Request

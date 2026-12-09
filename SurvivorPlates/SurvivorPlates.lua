@@ -20,7 +20,8 @@
 -- guardians and bosses alive (the game's 0.139.2), read four times a second
 -- and put on the screen ten times, each claiming the nearest plate of its
 -- name (the client seats a plate's middle on its unit's overhead spot, 4
--- points off at most, seen 2026-11-02); and the target's from AZS_UnitKind. A
+-- points off at most, seen 2026-11-02, but a dragon's far under it, seen
+-- 2026-12-09); and the target's from AZS_UnitKind. A
 -- lair guardian is named as its zone's elites, so the name alone can't tell
 -- the two. A plate no anchor claims (the layout Stacking moves plates apart)
 -- goes by its name: the anchors', the game's list of the run's units
@@ -174,7 +175,7 @@ local QUERY = { kinds = { "elite", "guardian", "boss", "finalBoss", "riftBoss" }
 local READ_EVERY = 0.25          -- the anchors' catalog
 local CLAIM_EVERY = 0.1          -- their spots on the screen
 local CLAIM_LASTS = 0.6          -- a plate's claim, unclaimed since
-local NEAR = 24                  -- the farthest a plate sits from its unit's overhead spot
+local NEAR = 24                  -- the farthest a plate sits from its unit's feet-to-overhead line
 local HOVER_RISE = 40            -- the plate under the mouse, over the others
 
 -- The line round the bar: black, your target's gold, the one the boss bar
@@ -402,7 +403,6 @@ end
 local overlays = {}
 local visible, shownCount = {}, 0 -- the plates on the screen, this frame
 local anchors, named = {}, {}    -- the anchors alive; their kinds by name
-local anchorUnits, plateUnits, unitPlates = {}, {}, {}
 local lit, litId, litOverlay     -- the enemy to line: its name, its unit's id, its plate
 local hovered                    -- the plate under the mouse
 local targetName, targetKind
@@ -422,7 +422,7 @@ local function Mark(list, name, kind)
 end
 
 local function ReadAnchors()
-	local found, kinds, units, cursor = {}, {}, {}, nil
+	local found, kinds, cursor = {}, {}, nil
 	for page = 1, 4 do
 		local ok, result = pcall(AZS_GetWorldAnchors, QUERY, cursor, 256)
 		if not ok or not result or not result.entries then
@@ -431,7 +431,6 @@ local function ReadAnchors()
 		for index = 1, table.getn(result.entries) do
 			local entry = result.entries[index]
 			local kind = KIND_OF[entry.kind or ""]
-			if kind and entry.unitId then units[tostring(entry.unitId)] = kind end
 			if kind and entry.name and entry.anchorId then
 				table.insert(found, { id = entry.anchorId, kind = kind, name = entry.name,
 					unit = entry.unitId and tostring(entry.unitId) })
@@ -443,38 +442,7 @@ local function ReadAnchors()
 		end
 		cursor = result.nextCursor
 	end
-	anchors, named, anchorUnits = found, kinds, units
-end
-
--- Where the client exposes nameplate unit events, take the unit identity
--- directly. Declaring the listener does not scan units or send game requests.
-if C_NamePlate and type(C_NamePlate.GetNamePlateForUnit) == "function" and AZS_UnitKind and AZS_RequestAbilities then
-	local listener = CreateFrame("Frame")
-	if pcall(listener.RegisterEvent, listener, "NAME_PLATE_UNIT_ADDED") then
-		listener:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
-		listener:RegisterEvent("PLAYER_LEAVING_WORLD")
-		listener:SetScript("OnEvent", function(self, message, token)
-			local notice, unit = message or event, token or arg1
-			if notice == "PLAYER_LEAVING_WORLD" then
-				anchors, named, anchorUnits, plateUnits, unitPlates = {}, {}, {}, {}, {}
-			elseif unit then
-				local plate = unitPlates[unit]
-				if plate and plateUnits[plate] and plateUnits[plate].token == unit then plateUnits[plate] = nil end
-				unitPlates[unit] = nil
-				if notice == "NAME_PLATE_UNIT_ADDED" then
-					plate = C_NamePlate.GetNamePlateForUnit(unit)
-					local guid = UnitGUID and UnitGUID(unit)
-					local id = guid and tonumber(string.sub(guid, -6), 16)
-					if plate then
-						local previous = plateUnits[plate]
-						if previous then unitPlates[previous.token] = nil end
-						plateUnits[plate] = { token = unit, id = id and tostring(id), kind = KIND_OF[AZS_UnitKind(unit)] }
-						unitPlates[unit] = plate
-					end
-				end
-			end
-		end)
-	end
+	anchors, named = found, kinds
 end
 
 -- Whether a plate's bar holds its unit's real health rather than a share of 100.
@@ -484,64 +452,54 @@ end
 
 local function EnemyKind(overlay, name, isTarget, now)
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
-	local unit = plateUnits[overlay.plate]
-	if unit then
-		if not unit.kind and now >= (unit.nextKind or 0) then
-			unit.kind = KIND_OF[AZS_UnitKind(unit.token)]
-			unit.nextKind = now + 0.5
-		end
-		local kind = (isTarget and targetKind) or (unit.id and anchorUnits[unit.id]) or unit.kind
-		if kind then return kind, claimed and kind == overlay.claim end
-	end
 	if claimed then return overlay.claim, true end
 	if isTarget and targetKind then return targetKind, false end
 	if name and named[name] ~= "mixed" and named[name] then return named[name], false end
 	return overlay.baseKind, false
 end
 
--- Each anchor claims its plate: the plate of its unit where the client names
--- the plates' units (NAME_PLATE_UNIT_ADDED), else the nearest plate of its
--- name to its overhead spot on the screen, one plate each, in WorldFrame's
--- units (the plates are its children). A large model's overhead spot can
--- stand far above its plate, so only the unit's plate is sure for it.
+-- Each anchor claims the plate of its name nearest the line from its feet to
+-- its overhead spot on the screen, one plate each, in WorldFrame's units (the
+-- plates are its children). The client sets a plate somewhere on that line: at
+-- the overhead spot for a man, far under it for a dragon. Reborn's client is a
+-- 3.3.5a port whose plates are anonymous frames (no NAME_PLATE_UNIT_ADDED nor
+-- C_NamePlate in its 0.8.15 exe), so nothing names a plate's unit.
 local function Claim()
 	local count = table.getn(anchors)
 	if count == 0 or count > 256 or shownCount == 0 then
 		return
 	end
-	local now, taken, byUnit = GetTime(), {}, {}
+	local now, taken, onPlates = GetTime(), {}, {}
 	local eliteAnchors, eliteMisses = 0, 0
 	for each = 1, shownCount do
-		local overlay = visible[each]
-		local unit = plateUnits[overlay.plate]
-		if unit and unit.id then byUnit[unit.id] = overlay end
+		onPlates[visible[each].lastName or ""] = true
 	end
 	local requests, open = {}, {}
 	for index = 1, count do
 		local anchor = anchors[index]
-		local own = anchor.unit and byUnit[anchor.unit]
-		if own and own.lastName == anchor.name then
-			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
-			taken[own] = true
-			own.claim, own.claimName, own.claimAt, own.unit = anchor.kind, anchor.name, now, anchor.unit
-		else
+		if onPlates[anchor.name] and table.getn(requests) < 256 then
 			table.insert(open, anchor)
+			table.insert(requests, { anchorId = anchor.id, attachment = "position", offset = { x = 0, y = 0, z = 0 } })
 			table.insert(requests, { anchorId = anchor.id, attachment = "overhead", offset = { x = 0, y = 0, z = 0 } })
 		end
 	end
-	local entries = {}
-	if table.getn(requests) > 0 then
-		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
-		entries = ok and result and result.entries
-		if not entries then
-			return
-		end
+	if table.getn(open) == 0 then
+		return
+	end
+	local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
+	local entries = ok and result and result.entries
+	if not entries then
+		return
 	end
 	local world = WorldFrame:GetEffectiveScale()
 	for index = 1, table.getn(open) do
-		local spot, anchor = entries[index], open[index]
-		if spot and spot.state == "onScreen" and spot.x then
+		local feet, head, anchor = entries[2 * index - 1], entries[2 * index], open[index]
+		if head and head.state == "onScreen" and head.x then
 			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
+			if not (feet and feet.state == "onScreen" and feet.x) then feet = head end
+			local ax, ay = feet.x, feet.y
+			local lx, ly = head.x - ax, head.y - ay
+			local long = lx * lx + ly * ly
 			local best, bestFar
 			for each = 1, shownCount do
 				local overlay = visible[each]
@@ -549,7 +507,9 @@ local function Claim()
 					local x, y = overlay.plate:GetCenter()
 					if x then
 						local scale = overlay.plate:GetEffectiveScale() / world
-						local dx, dy = x * scale - spot.x, y * scale - spot.y
+						local px, py = x * scale - ax, y * scale - ay
+						local along = long > 0 and math.max(0, math.min(1, (px * lx + py * ly) / long)) or 0
+						local dx, dy = px - along * lx, py - along * ly
 						local far = dx * dx + dy * dy
 						if far <= NEAR * NEAR and (not bestFar or far < bestFar) then
 							best, bestFar = overlay, far
@@ -1465,10 +1425,9 @@ function SurvivorPlates_Elites()
 		if overlay.kind == "elite" and low and high and high > low then
 			local name = stock.name:GetText()
 			local value = stock.health:GetValue() - low
-			local unit = plateUnits[overlay.plate]
 			local real = RealHealth(low, high)
 			table.insert(list, { kind = "elite", name = name, order = index, share = value / (high - low),
-				id = unit and unit.id or (overlay.claimName == name and overlay.unit) or nil,
+				id = overlay.claimName == name and overlay.unit or nil,
 				hp = real and value or nil, hpm = real and high - low or nil })
 		end
 	end

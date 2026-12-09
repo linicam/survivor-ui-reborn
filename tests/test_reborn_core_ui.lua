@@ -483,39 +483,37 @@ end
 
 do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
-	local names = { plateOne = Frame(), plateTwo = Frame(), guardian = Frame(), boss = Frame(), rift = Frame(), riftUnit = Frame() }
-	local ids = { plateOne = "F130000000000004", plateTwo = "F130000000000005", guardian = "F130000000000006", boss = "F130000000000007",
-		rift = "F130000000000008", riftUnit = "F130000000000009" }
-	C_NamePlate = { GetNamePlateForUnit = function(unit) return names[unit] end }
-	function UnitGUID(unit) return ids[unit] end
-	function AZS_RequestAbilities() error("presentation must not request abilities") end
-	function AZS_UnitKind(unit) return unit == "plateOne" and "elite" or unit == "riftUnit" and "rift" or "normal" end
 	function AZS_GetWorldAnchors()
-		return { entries = { { unitId = 6, kind = "guardian" }, { unitId = 7, kind = "finalBoss" }, { unitId = 8, kind = "riftBoss" } } }
+		return { entries = {
+			{ anchorId = "a1", unitId = 4, kind = "elite", name = "Shared name" },
+			{ anchorId = "a2", unitId = 5, kind = "guardian", name = "Shared name" },
+			{ anchorId = "a3", unitId = 6, kind = "guardian", name = "Frost Guardian" },
+			{ anchorId = "a4", unitId = 7, kind = "finalBoss", name = "Kel'Thuzad" },
+			{ anchorId = "a5", unitId = 8, kind = "riftBoss", name = "Rift Lord" } } }
 	end
+	local frameCount = #frames
 	local resolve, refresh, switches = assert(Load(
 		Section(source, "local SWITCH =", "local HOVER_RISE")
 		.. Section(source, "local overlays =", "-- Each anchor")
 		.. "return EnemyKind, ReadAnchors, SWITCH"))()
-	local listener = frames[#frames]
-	assert(listener.registrations.NAME_PLATE_UNIT_ADDED)
-	local selectKind = listener.scripts.OnEvent
-	for unit in pairs(names) do selectKind(listener, "NAME_PLATE_UNIT_ADDED", unit) end
+	assert(#frames == frameCount, "Reborn's 3.3.5a plates name no unit: no plate unit listener")
 	refresh()
 	local enabled = { normal = false, elite = true, guardian = true, boss = true }
-	local function Kind(unit) return resolve({ plate = names[unit], baseKind = "normal" }, "Shared name", false, 100) end
-	assert(Kind("plateOne") == "elite" and enabled[switches[Kind("plateOne")]])
-	assert(Kind("plateTwo") == "normal" and not enabled[switches[Kind("plateTwo")]])
-	assert(Kind("guardian") == "guardian" and enabled[switches[Kind("guardian")]])
-	assert(Kind("boss") == "final" and enabled[switches[Kind("boss")]])
-	assert(Kind("rift") == "rift" and switches.rift == "rift", "a rift boss's anchor (riftBoss, the game's 0.8.15): its own kind and switch")
-	assert(Kind("riftUnit") == "rift", "a rift boss's unit kind (rift): its own kind")
-	selectKind(listener, "NAME_PLATE_UNIT_REMOVED", "plateOne")
-	assert(Kind("plateOne") == "normal")
-	selectKind(listener, "PLAYER_LEAVING_WORLD")
-	assert(Kind("guardian") == "normal")
-	assert(resolve({ plate = names.plateOne, baseKind = "elite" }, "Known fallback name", false, 100) == "elite")
-	print("PASS: non-targeted elite, mixed names, late boss and guardian classification, normal suppression and frame reuse")
+	local function Kind(name, extra)
+		local overlay = { baseKind = "normal" }
+		for key, value in pairs(extra or {}) do overlay[key] = value end
+		return resolve(overlay, name, false, 100)
+	end
+	assert(Kind("Frost Guardian") == "guardian" and enabled[switches[Kind("Frost Guardian")]])
+	assert(Kind("Kel'Thuzad") == "final" and enabled[switches[Kind("Kel'Thuzad")]])
+	assert(Kind("Rift Lord") == "rift" and switches.rift == "rift", "a rift boss's anchor (riftBoss, the game's 0.8.15): its own kind and switch")
+	assert(Kind("Shared name") == "normal", "a name two kinds share goes by the plate's own look")
+	assert(Kind("Shared name", { claim = "elite", claimName = "Shared name", claimAt = 99.8 }) == "elite",
+		"a claimed plate takes its anchor's kind")
+	assert(Kind("Shared name", { claim = "elite", claimName = "Shared name", claimAt = 99 }) == "normal", "a stale claim lapses")
+	assert(Kind("Ghoul") == "normal" and not enabled[switches[Kind("Ghoul")]])
+	assert(resolve({ baseKind = "elite" }, "Known fallback name", false, 100) == "elite")
+	print("PASS: anchor kinds by name and claim, mixed names, rift bosses and normal suppression")
 end
 
 do
@@ -539,34 +537,42 @@ do
 	GetTime = function() return 100 end
 	WorldFrame = { GetEffectiveScale = function() return 1 end }
 	local projected = 0
-	-- A dragon's overhead spot, 400 points over its plate.
+	-- A dragon: its feet at y 300, its overhead spot at 900, its plate at 500 between them.
 	AZS_ProjectWorldAnchors = function(requests)
 		projected = projected + table.getn(requests)
 		local entries = {}
-		for index = 1, table.getn(requests) do entries[index] = { state = "onScreen", x = 500, y = 900 } end
+		for index = 1, table.getn(requests) do
+			local feet = requests[index].attachment == "position"
+			entries[index] = { state = "onScreen", x = 500, y = feet and 300 or 900 }
+		end
 		return { entries = entries }
 	end
 	local claim, set = assert(Load(Section(source, "local CLAIM_LASTS", "local HOVER_RISE")
 		.. Section(source, "local overlays =", "-- A name's kind in a list")
-		.. Section(source, "-- Each anchor claims its plate", "-- The enemy Survivor UI's boss bar under")
-		.. "return Claim, function(v, n, a, u) visible, shownCount, anchors, plateUnits = v, n, a, u end"))()
-	local function Plate()
-		return { GetCenter = function() return 500, 500 end, GetEffectiveScale = function() return 1 end }
+		.. Section(source, "-- Each anchor claims the plate", "-- The enemy Survivor UI's boss bar under")
+		.. "return Claim, function(v, n, a) visible, shownCount, anchors = v, n, a end"))()
+	local function Plate(x, y)
+		return { GetCenter = function() return x, y end, GetEffectiveScale = function() return 1 end }
 	end
-	local horror = { plate = Plate(), lastName = "Black Horror", shown = true }
-	local anchors = { { id = "unit:7", kind = "guardian", name = "Black Horror", unit = "7" } }
-	set({ horror }, 1, anchors, {})
-	claim()
-	assert(not horror.claim and projected == 1, "with no unit known, an overhead spot far from the plate claims nothing")
-	set({ horror }, 1, anchors, { [horror.plate] = { id = "7" } })
-	projected = 0
+	local horror = { plate = Plate(510, 500), lastName = "Black Horror", shown = true }
+	local aside = { plate = Plate(560, 500), lastName = "Black Horror", shown = true }
+	local ghoul = { plate = Plate(500, 500), lastName = "Ghoul", shown = true }
+	local anchors = {
+		{ id = "unit:7", kind = "guardian", name = "Black Horror", unit = "7" },
+		{ id = "unit:9", kind = "elite", name = "Not on a plate", unit = "9" } }
+	set({ aside, horror, ghoul }, 3, anchors)
 	claim()
 	assert(horror.claim == "guardian" and horror.unit == "7" and horror.claimName == "Black Horror",
-		"the plate of the anchor's unit is claimed however far its overhead spot stands")
-	assert(projected == 0, "an anchor claimed by its unit is not projected")
+		"a plate on the line from the feet to the overhead spot is claimed however far under that spot it sits")
+	assert(not aside.claim and not ghoul.claim, "a plate off the line, or of another name, is not")
+	assert(projected == 2, "only an anchor whose name a plate shows is projected, at its feet and overhead")
 	assert(SurvivorPlates_PlateShows("7"), "World markers leave that enemy to its plate")
+	set({ ghoul }, 1, anchors)
+	projected = 0
+	claim()
+	assert(projected == 0, "no plate of an anchor's name: nothing projected")
 	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
-	print("PASS: a large model's plate takes its anchor by unit, so its mark sits on the plate")
+	print("PASS: a large model's plate is claimed along its feet-to-overhead line, so its mark sits on the plate")
 end
 
 do
