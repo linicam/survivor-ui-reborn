@@ -186,6 +186,7 @@ about it is hardcoded.
 | `AZS_GetMeterLoadout({apiVersion=1, runId, ownerId})` | In-run jewelry | Returns answer+nil or nil+`{code, message, retryable, …}`; never raises. Refreshed ≤ 1× / 2 s. Row shape probed defensively. |
 | `AZSGEAR` (global, if present) | Jewelry fallback | Shape undocumented; same defensive parser |
 | `AZS_STATS` `g*` fields | Aggregate jewelry bonuses | Displayed only as a whole-character aggregate, never per item |
+| `AZS_ZONE.heroic`, `AZS_ZONE.dt` | The difficulty: tag, Run History, kill pace keys, analysis tiers, gear check | 0 Normal, 1-5 Heroic I-V, and from 0.8.15 6 Mythic (the game's `[difficulty]` table, `max_tier = 6`). Mythic's factors: enemy health 6.4, damage 4.2, damage resisted 15% (bosses 42%) |
 | `AZS_ZONE.run` / `AZS_API_RunId()` | Run identity / state reset | New run id clears rank history, jewelry cache, and boss seen/killed state |
 | `SendAddonMessage("AZSCMD", "sync", "PARTY")` | Not sent by this addon | The game sends `sync` on every `PLAYER_ENTERING_WORLD`; the addon relies on that |
 

@@ -3242,7 +3242,7 @@ do
 		WIDTH = 220,
 		COUNTS = { count = true, line = true, row = true },
 		STATE = { due = { 0.55, 0.55, 0.55 }, next = { 1, 1, 1 }, up = { 1.00, 0.55, 0.25 }, dead = { 0.30, 0.85, 0.35 } },
-		TAG = { normal = { 0.62, 0.62, 0.66 }, heroic = { 1.00, 0.48, 0.18 }, endless = { 0.82, 0.50, 1.00 }, affix = { 1.00, 0.35, 0.29 } },
+		TAG = { normal = { 0.62, 0.62, 0.66 }, heroic = { 1.00, 0.48, 0.18 }, mythic = { 1.00, 0.80, 0.22 }, endless = { 0.82, 0.50, 1.00 }, affix = { 1.00, 0.35, 0.29 } },
 		SPAWNED = { 0.30, 1.00, 0.40 }, AWAKE = { 1.00, 0.55, 0.15 }, RESPAWN = { 1.00, 0.28, 0.22 },
 		DIM = { 0.55, 0.55, 0.58 }, NAME = { 0.88, 0.88, 0.90 }, WHITE = { 1, 1, 1 }, ZONE = { 0.45, 0.90, 0.45 },
 		NEARNESS = { { 0.78, 1.00, 0.62 }, { 0.36, 0.86, 0.40 }, { 0.15, 0.56, 0.22 }, { 0.06, 0.30, 0.10 } },
@@ -3667,7 +3667,7 @@ do
 		local row, heroic = {}, level and tonumber(m.heroic)
 		if heroic then
 			local said = words and SurvivorUI_HeroicName or SurvivorUI_HeroicShort
-			table.insert(row, { kind = heroic > 0 and "heroic" or "normal", text = said and said(heroic) or tostring(heroic) })
+			table.insert(row, { kind = SurvivorUI_DifficultyKind(heroic), text = said and said(heroic) or tostring(heroic) })
 		end
 		if m.endless and level then
 			table.insert(row, { kind = "endless", text = words and SurvivorUI_T("Endless") or nil, symbol = ART.."Endless" })
@@ -9686,7 +9686,7 @@ do
 		local shown = db.trackerDialDifficulty ~= false
 		local row, heroic = {}, shown and tonumber(m.heroic)
 		if heroic then
-			table.insert(row, { kind = heroic > 0 and "heroic" or "normal", text = SurvivorUI_HeroicShort and SurvivorUI_HeroicShort(heroic) or tostring(heroic) })
+			table.insert(row, { kind = SurvivorUI_DifficultyKind(heroic), text = SurvivorUI_HeroicShort and SurvivorUI_HeroicShort(heroic) or tostring(heroic) })
 		end
 		if m.endless and shown then
 			table.insert(row, { kind = "endless", symbol = ART.."Endless" })

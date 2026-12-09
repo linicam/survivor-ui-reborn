@@ -4,6 +4,14 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release of Survivor UI Reborn, newest first. A release's notes on GitHub are its entry here.
 
+## Unreleased
+
+- Rift bosses: from the game's 0.8.15 a rift boss is a kind of its own. Survivor Plates gives it a boss's plate on a switch of its own (`/splates rifts`, Rift bosses in Nameplates), on by default; the range ring, the minimap, auto marks and the loot log count it as a boss again.
+- A boss's or guardian's drawn mark sits on its plate as soon as the plate shows, however large the model, instead of high over its head.
+- Mythic, the game's difficulty past Heroic V, is named so in the run tracker, its dial, Run History and kill pace, in gold ("M" on the tag). Reborn analysis and the gear check read its numbers.
+- Skill cards' cooldown floors follow the game's 0.8.15 cooldowns.
+- The Guide's Cooldown page: cooldown reduction no longer shortens the saves from a killing blow, and one save locks the others out for 30 sec.
+
 ## v1.0.0, 2026-12-08
 
 The first release, forked from Survivor UI v3.0.68.

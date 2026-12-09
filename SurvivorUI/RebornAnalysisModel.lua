@@ -166,12 +166,12 @@ function Model.Jewelry(card, statKey, readCap)
 	return { kind = "jewel", changes = changes }
 end
 
--- Campaign tier factors, Normal to Heroic V, from the Reborn 0.8.9 [difficulty] table: enemy
--- health over the share of damage enemies still take (enemy_damage_reduction 0-10% and
--- boss_damage_reduction 0-28%), and enemy damage. They do not include challenges, affixes or boss scripts.
-local HEALTH = { [0] = 1, 1.79 / 0.98, 2.2 / 0.96, 2.7 / 0.94, 3.3 / 0.92, 4.0 / 0.90 }
-local BOSS_HEALTH = { [0] = 1, 1.79 / 0.94, 2.2 / 0.89, 2.7 / 0.84, 3.3 / 0.79, 4.0 / 0.72 }
-local HIT = { [0] = 1, 1.65, 1.9, 2.15, 2.45, 2.8 }
+-- Campaign tier factors, Normal to Heroic V and Mythic (tier 6), from the Reborn 0.8.15 [difficulty]
+-- table: enemy health over the share of damage enemies still take (enemy_damage_reduction 0-15% and
+-- boss_damage_reduction 0-42%), and enemy damage. They do not include challenges, affixes or boss scripts.
+local HEALTH = { [0] = 1, 1.79 / 0.98, 2.2 / 0.96, 2.7 / 0.94, 3.3 / 0.92, 4.0 / 0.90, 6.4 / 0.85 }
+local BOSS_HEALTH = { [0] = 1, 1.79 / 0.94, 2.2 / 0.89, 2.7 / 0.84, 3.3 / 0.79, 4.0 / 0.72, 6.4 / 0.58 }
+local HIT = { [0] = 1, 1.65, 1.9, 2.15, 2.45, 2.8, 4.2 }
 
 function Model.GearDemand(entry, tier)
 	if not entry or not HEALTH[tier] then return end

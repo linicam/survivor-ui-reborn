@@ -102,7 +102,7 @@ local C = {
 	bossName = { 0.85, 0.76, 1.00 }, finalName = { 1.00, 0.75, 0.50 },
 	ahead = { 1.00, 0.85, 0.25 },
 	-- The tags, as the tracker's own (Tracker.lua's TAG_COLORS).
-	tag = { normal = { 0.62, 0.62, 0.66 }, heroic = { 1.00, 0.48, 0.18 }, endless = { 0.82, 0.50, 1.00 }, affix = { 1.00, 0.35, 0.29 },
+	tag = { normal = { 0.62, 0.62, 0.66 }, heroic = { 1.00, 0.48, 0.18 }, mythic = { 1.00, 0.80, 0.22 }, endless = { 0.82, 0.50, 1.00 }, affix = { 1.00, 0.35, 0.29 },
 		hyper = { 0.36, 0.84, 1.00 } },
 }
 
@@ -1161,7 +1161,7 @@ local function Tags()
 	if heroic then
 		tags.difficulty.tip = SurvivorUI_HeroicName and SurvivorUI_HeroicName(heroic) or nil
 		table.insert(row, { tags.difficulty, PaintTag(tags.difficulty, SurvivorUI_HeroicShort and SurvivorUI_HeroicShort(heroic)
-			or tostring(heroic), heroic > 0 and "heroic" or "normal") })
+			or tostring(heroic), SurvivorUI_DifficultyKind and SurvivorUI_DifficultyKind(heroic) or heroic > 0 and "heroic" or "normal") })
 	else
 		tags.difficulty:Hide()
 	end

@@ -2364,11 +2364,12 @@ local function DrawMods(label, heroic, affixes, hyper)
 		chip.heroic, chip.affix, chip.hyper = nil, nil, nil
 	end
 	-- A run from the game's 0.121 on: its Heroic level, a chip in orange for
-	-- a Heroic one, grey for the normal one; Hyper Mode's in blue after it
+	-- a Heroic one, gold for Mythic, grey for the normal one; Hyper Mode's in blue after it
 	-- (the game's 0.143); then its affixes, a red chip each, all in the
 	-- middle under the badges.
 	if heroic then
-		local color = heroic > 0 and { 1.00, 0.58, 0.25 } or { 0.62, 0.62, 0.66 }
+		local color = SurvivorUI_DifficultyKind(heroic) == "mythic" and SurvivorUI_DIFFICULTY_COLORS.mythic
+			or heroic > 0 and { 1.00, 0.58, 0.25 } or { 0.62, 0.62, 0.66 }
 		modChips[1].heroic = true
 		local widths = { PaintChip(modChips[1], SurvivorUI_T("Difficulty"), SurvivorUI_HeroicName(heroic), color) }
 		local total = widths[1]

@@ -43,7 +43,7 @@ To remove it, delete the two folders. To go back, put your backed-up folders in 
 - **Experience bar** with your Luck and the chance of each card rarity.
 - **Run History** (`/sui history`): each run as it ended, with the tracker, the numbers, the build, the damage, the crits and the loot.
 - **Jewelry Collection** (`/sui collection`): every amulet, ring and trinket of the game's codex, found or still to find.
-- **The Guide** (`/sui guide`): how Luck, Damage, Crit, Haste and Speed work in Reborn, and what marks, sets and jewels give.
+- **The Guide** (`/sui guide`): how Luck, Damage, Crit, Cooldown and Echo, damage over time and ground spells work in Reborn.
 
 ### Combat
 

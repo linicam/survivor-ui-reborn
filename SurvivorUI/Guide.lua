@@ -3085,6 +3085,9 @@ REBORN.cooldown = {
 		{ YELLOW, "Echo", "At most 100%: at 100% every cast happens twice. Echo alone never adds a third; the Mage capstone's cascade is a talent of its own." },
 		{ REBORN.MUTED, "Not calculated here", "Some spells keep a shortest time between casts of their own. How several cooldown bonuses combine and when casts land is left out." },
 	},
+	tips = {
+		"From 0.8.15 cooldown reduction no longer shortens the saves from a killing blow (Last Stand, Cheat Death, soulstones and the like), and after one saves you, no other can for 30 sec.",
+	},
 	hero = function()
 		local cooldown = REBORN.Sheet("cdr")
 		local echo = REBORN.Sheet("echo")

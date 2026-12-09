@@ -120,7 +120,8 @@ local function ResolveSelection(zone)
 		or (Maps[zone.zone] and "ready" or "unknown_campaign_key")
 	local level, heroic = zone.dt, tonumber(zone.heroic)
 	if level == nil then return map, zone.hasDifficulty and "invalid_dt" or "missing_dt" end
-	if level < 0 or level > 5 or level ~= math.floor(level) then return map, "invalid_dt" end
+	-- 0 Normal, 1-5 Heroic I-V, 6 Mythic (the game's 0.8.15).
+	if level < 0 or level > 6 or level ~= math.floor(level) then return map, "invalid_dt" end
 	if zone.heroic ~= nil and heroic ~= level then
 		return map, heroic and "heroic_mismatch" or "invalid_heroic"
 	end

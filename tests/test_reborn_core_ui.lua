@@ -519,6 +519,21 @@ do
 end
 
 do
+	local source = Read("SurvivorUI/Pace.lua")
+	local savedT, savedTF = SurvivorUI_T, SurvivorUI_TF
+	SurvivorUI_T = function(text) return text end
+	SurvivorUI_TF = function(text, value) return (string.gsub(text, "{1}", tostring(value))) end
+	assert(Load(Section(source, "local HEROIC_NUMERALS", "-- Hyper Mode (the game's 0.143)")))()
+	assert(SurvivorUI_HeroicName(0) == "Normal" and SurvivorUI_HeroicName(5) == "Heroic V")
+	assert(SurvivorUI_HeroicName(6) == "Mythic" and SurvivorUI_HeroicShort(6) == "@short:M", "tier 6 is Mythic (the game's 0.8.15)")
+	assert(SurvivorUI_HeroicShort(5) == "V" and SurvivorUI_HeroicShort(0) == "@short:N")
+	assert(SurvivorUI_DifficultyKind(0) == "normal" and SurvivorUI_DifficultyKind(5) == "heroic" and SurvivorUI_DifficultyKind(6) == "mythic")
+	assert(SurvivorUI_DIFFICULTY_COLORS[SurvivorUI_DifficultyKind(6)], "each look has its color")
+	SurvivorUI_T, SurvivorUI_TF = savedT, savedTF
+	print("PASS: Mythic, the game's tier 6, has its own name, short tag and color")
+end
+
+do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
 	local savedTime, savedWorld, savedProject = GetTime, WorldFrame, AZS_ProjectWorldAnchors
 	GetTime = function() return 100 end

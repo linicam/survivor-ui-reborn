@@ -376,6 +376,7 @@ end
 local TAG_COLORS = {
 	normal  = { 0.62, 0.62, 0.66 },
 	heroic  = { 1.00, 0.48, 0.18 },
+	mythic  = { 1.00, 0.80, 0.22 },
 	endless = { 0.82, 0.50, 1.00 },
 	affix   = { 1.00, 0.35, 0.29 },
 	hyper   = { 0.36, 0.84, 1.00 },
@@ -482,7 +483,8 @@ local function TagList(tags, frame, heroic, endless, affixes, short, hyper)
 	if heroic then
 		tags.difficulty.tip = SurvivorUI_HeroicName(heroic)
 		table.insert(row, { tag = tags.difficulty, width = PaintTag(tags.difficulty,
-			words and SurvivorUI_HeroicName(heroic) or SurvivorUI_HeroicShort(heroic), heroic > 0 and "heroic" or "normal") })
+			words and SurvivorUI_HeroicName(heroic) or SurvivorUI_HeroicShort(heroic),
+			SurvivorUI_DifficultyKind and SurvivorUI_DifficultyKind(heroic) or heroic > 0 and "heroic" or "normal") })
 	else
 		tags.difficulty:Hide()
 	end

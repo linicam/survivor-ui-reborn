@@ -109,24 +109,45 @@ end
 
 -- A run's difficulty from the game's 0.121: its Heroic level, 0 for the
 -- normal one (the Run Options before it are gone), as the game writes it:
--- "Heroic III", or "Normal".
+-- "Heroic III", or "Normal". From the game's 0.8.15 tier 6 is Mythic
+-- (its difficulty table: 0 Normal, 1-5 Heroic I-V, 6 Mythic).
 local HEROIC_NUMERALS = { "I", "II", "III", "IV", "V" }
+local MYTHIC = 6
 function SurvivorUI_HeroicName(level)
 	level = tonumber(level) or 0
 	if level <= 0 then
 		return SurvivorUI_T("Normal")
+	elseif level >= MYTHIC then
+		return SurvivorUI_T("Mythic")
 	end
 	return SurvivorUI_TF("Heroic {1}", HEROIC_NUMERALS[level] or level)
 end
 
--- Short, for a tag: the numeral alone ("III"), "N" for the normal one.
+-- Short, for a tag: the numeral alone ("III"), "N" for the normal one, "M"
+-- for Mythic.
 function SurvivorUI_HeroicShort(level)
 	level = tonumber(level) or 0
 	if level <= 0 then
 		return SurvivorUI_T("@short:N")
+	elseif level >= MYTHIC then
+		return SurvivorUI_T("@short:M")
 	end
 	return HEROIC_NUMERALS[level] or tostring(level)
 end
+
+-- The look a difficulty's tag and chip take: "normal", "heroic" or "mythic".
+function SurvivorUI_DifficultyKind(level)
+	level = tonumber(level) or 0
+	return level >= MYTHIC and "mythic" or level > 0 and "heroic" or "normal"
+end
+
+-- Each look's color, for Run History's chip and the kill pace's tooltip; the
+-- tracker's and its dial's tags keep the same colors in their own tables.
+SurvivorUI_DIFFICULTY_COLORS = {
+	normal = { 0.62, 0.62, 0.66 },
+	heroic = { 1.00, 0.48, 0.18 },
+	mythic = { 1.00, 0.80, 0.22 },
+}
 
 -- Hyper Mode (the game's 0.143), on any difficulty: the bosses at half their
 -- minute, the final one at 8, 9 or 10 minutes against 16, 18 or 20. The game
@@ -837,7 +858,7 @@ frame:SetScript("OnEnter", function()
 	if heroic then
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddDoubleLine(SurvivorUI_T("Difficulty  |cff8a8a92(held against runs with the same)|r"),
-			SurvivorUI_DifficultyName(heroic, SurvivorUI_IsHyper()), 1, 0.82, 0, heroic > 0 and 1 or 0.62, heroic > 0 and 0.58 or 0.62, heroic > 0 and 0.25 or 0.66)
+			SurvivorUI_DifficultyName(heroic, SurvivorUI_IsHyper()), 1, 0.82, 0, unpack(SurvivorUI_DIFFICULTY_COLORS[SurvivorUI_DifficultyKind(heroic)]))
 	elseif index > 0 then
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(SurvivorUI_T("Modifiers  |cff8a8a92(held against runs with the same)|r"), 1, 0.82, 0)

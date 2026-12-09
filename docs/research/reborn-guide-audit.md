@@ -74,6 +74,7 @@ Scheduling formulas (how cooldown bonuses combine, when a cast or tick lands) ar
 | Echo from 100%: one more strike each 100% past it | Legacy | A: "at 100 every cast is twice, never a third" | Corrected |
 | Mage capstone: echoes roll again, up to 3 more | Verified | C `mage/talents.toml` lines 196–199 (`cascade = 3`) | Kept as a talent of its own |
 | Each strike is a whole spell with its own Crit | Unsupported in detail | R: echoes use the same cast path for novas | Not stated |
+| Cooldown reduction shortens every wait | Reborn 0.8.15 | N (0.8.15 notes): cooldown reduction no longer shortens the saves from a killing blow, and after one saves you no other can for 30 sec. C 0.8.15 `meta/limits.toml` lists `save_lockout_secs` among the run limits; its value is in the game's code | Added as a tip under the Cooldown page |
 | Demons echo only through Master Demonologist | Legacy wording | N: "Your demons' attacks have a {v}% chance to Echo… their only Echo source" (talent text) | Not stated (left to the talent tooltip) |
 
 ## DoTs

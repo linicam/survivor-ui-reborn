@@ -1165,6 +1165,12 @@ assert(Last("AZSZONE").resolution.difficulty == "missing_dt")
 AZS_ZONE.dt = "Normal"
 handlers.AZSZONE()
 assert(Last("AZSZONE").resolution.difficulty == "invalid_dt")
+AZS_ZONE.dt, AZS_ZONE.heroic = 6, 6
+handlers.AZSZONE()
+assert(Last("AZSZONE").resolution.difficulty == "ready", "Mythic is tier 6")
+AZS_ZONE.dt, AZS_ZONE.heroic = 7, 7
+handlers.AZSZONE()
+assert(Last("AZSZONE").resolution.difficulty == "invalid_dt")
 AZS_ZONE.dt, AZS_ZONE.heroic = 1, 2
 handlers.AZSZONE()
 assert(Last("AZSZONE").resolution.difficulty == "heroic_mismatch")
