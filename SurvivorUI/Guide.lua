@@ -1464,7 +1464,7 @@ local function BuildDots(page)
 		SurvivorUI_T("One enemy carries 1 copy of each DoT, 2 from level 15, 3 from 30, 4 from 45. A new one replaces the copy with the fewest ticks left."))) - 10
 	Heading(page, SurvivorUI_T("Each marble is a tick, each row a copy on one enemy"))
 	page.y = page.y - 14
-	local level = Try(page, 8, page.y, 180, SurvivorUI_T("Level"), 1, 60, 1, function(value) return tostring(value) end,
+	local level = Try(page, 8, page.y, 180, SurvivorUI_T("Level"), 1, 60, 1, tostring,
 		function(value) try.level = value end)
 	local haste = Try(page, 214, page.y, 180, SurvivorUI_T("DoT Haste"), 0, 1, 0.05, Signed, function(value) try.haste = value end)
 	local longer = Try(page, 420, page.y, 180, SurvivorUI_T("Lasts longer"), 0, 1, 0.05, Signed, function(value) try.longer = value end)
@@ -1701,7 +1701,7 @@ local function GroundTip(spell, lines)
 		GameTooltip:AddLine(line[1], line[2], line[3], line[4], 1)
 	end
 	GameTooltip:AddLine(SurvivorUI_T(spell[4]), 0.7, 0.7, 0.7)
-	if not spell[5] or spell[5] ~= "talent" then
+	if spell[5] ~= "talent" then
 		GameTooltip:AddLine(SurvivorUI_T("Numbers at rank 1."), 0.7, 0.7, 0.7)
 	end
 	GameTooltip:Show()
@@ -2331,13 +2331,21 @@ end
 
 -- The one chosen: a white edge, the only mark; the others a grey one. A star
 -- button's stars, count of them full, and its words in its middle: dark on
--- the chosen one's gold, gold and grey on the others.
-local function Chosen(button, lit, count)
+-- the chosen one's gold, gold and grey on the others. A gold button's fill:
+-- the chosen one's full, its words dark; the others' faint, their words grey.
+local function Chosen(button, lit, count, gold)
 	button:SetBackdropColor(0, 0, 0, 0.9)
 	if lit then
 		button:SetBackdropBorderColor(1, 1, 1, 1)
 	else
 		button:SetBackdropBorderColor(0.7, 0.7, 0.7, 0.6)
+	end
+	if gold and lit then
+		button.fill:SetVertexColor(1, 0.82, 0, 1)
+		Paint(button.text, { 0.08, 0.07, 0.05 })
+	elseif gold then
+		button.fill:SetVertexColor(1, 0.82, 0, 0.08)
+		Paint(button.text, { 0.6, 0.6, 0.6 })
 	end
 	if not button.stars then
 		return
@@ -2580,15 +2588,7 @@ local function BuildSets(page)
 		end
 		-- The star chosen in gold, its words dark; the others dark and grey.
 		for index = 1, 3 do
-			local step = steps[index]
-			Chosen(step, index == page.step, SET_STEPS[index][2])
-			if index == page.step then
-				step.fill:SetVertexColor(1, 0.82, 0, 1)
-				Paint(step.text, { 0.08, 0.07, 0.05 })
-			else
-				step.fill:SetVertexColor(1, 0.82, 0, 0.08)
-				Paint(step.text, { 0.6, 0.6, 0.6 })
-			end
+			Chosen(steps[index], index == page.step, SET_STEPS[index][2], true)
 		end
 		page.rule:SetText(SurvivorUI_T(SET_STEPS[page.step][3]))
 		page.underline:SetWidth(page.rule:GetStringWidth())
@@ -2851,15 +2851,7 @@ local function BuildJewels(page)
 			page.note:Hide()
 		end
 		for index = 1, 3 do
-			local chip = kinds[index]
-			Chosen(chip, index == page.kind)
-			if index == page.kind then
-				chip.fill:SetVertexColor(1, 0.82, 0, 1)
-				Paint(chip.text, { 0.08, 0.07, 0.05 })
-			else
-				chip.fill:SetVertexColor(1, 0.82, 0, 0.08)
-				Paint(chip.text, { 0.6, 0.6, 0.6 })
-			end
+			Chosen(kinds[index], index == page.kind, nil, true)
 		end
 		for index = 1, 5 do
 			local grade = grades[index]
