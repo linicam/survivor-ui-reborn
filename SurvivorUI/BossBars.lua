@@ -64,15 +64,6 @@ local function Field(entry, name, index)
 	return entry[index]
 end
 
--- 950, 1.2k, 3.4m
--- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
-
 local function Playing()
 	if not (AZS_GetPhase and AZS_UNITS) then
 		return false

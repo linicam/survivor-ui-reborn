@@ -557,10 +557,6 @@ end
 
 local WAITING = STATE_COLORS.due
 
-local function Hex(color)
-	return string.format("|cff%02x%02x%02x", math.floor(color[1] * 255), math.floor(color[2] * 255), math.floor(color[3] * 255))
-end
-
 ------------------------------------------------------------------------------
 -- The bosses.
 

@@ -61,7 +61,6 @@ local ART = "Interface\\AddOns\\SurvivorUI\\Art\\"
 local FLAT = "Interface\\ChatFrame\\ChatFrameBackground"
 local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 local READ_EVERY = 0.25
-local CELLS = 8                  -- the arrow sheet (Guardians.lua's): 8 x 8 arrows
 local SPECIAL = { "elite", "guardian", "boss", "finalBoss", "riftBoss", "cache", "guardianLair", "downedPartyMember" }
 local ORB = "Explosive Orb"
 -- The rift's marks (AZS_RIFT.m's kinds, Rift.lua) on the range ring.
@@ -666,17 +665,6 @@ local function Mark(index)
 	mark.fill:SetTexture(FLAT)
 	marks[index] = mark
 	return mark
-end
-
--- The arrow sheet's cell nearest to an angle (radians, clockwise from up).
-local function Point(texture, angle)
-	local cells = CELLS * CELLS
-	local k = math.mod(math.floor(angle / (2 * math.pi) * cells + 0.5), cells)
-	if k < 0 then
-		k = k + cells
-	end
-	local column, line = math.mod(k, CELLS), math.floor(k / CELLS)
-	texture:SetTexCoord(column / CELLS, (column + 1) / CELLS, line / CELLS, (line + 1) / CELLS)
 end
 
 -- A lair's time until it is claimed again, as Guardians.lua writes it.

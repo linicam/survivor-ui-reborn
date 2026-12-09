@@ -641,16 +641,6 @@ local function FitSpell(row, name, tag)
 	nameProbe:SetText("")
 end
 
--- The top spell's name and rank a point larger, a touch brighter; set only
--- when it changes, since setting a font costs the engine every time.
-local function Bold(row, bold)
-	if row.bold ~= bold then
-		row.bold = bold
-		row.name:SetFont(SurvivorUI_FONT, 9 + FONT_BUMP + (bold and 1 or 0), "OUTLINE")
-		row.rank:SetFont(SurvivorUI_FONT, 10 + FONT_BUMP + (bold and 1 or 0), "OUTLINE")
-	end
-end
-
 -- A spell's row filled with its color, the text light over it; an empty slot
 -- or the racial only a faint wash, the text in the color.
 local function Paint(row, color, alpha, filled)

@@ -905,32 +905,6 @@ local function Note(page, text)
 	return hint
 end
 
--- A suggestion boxed in an alert's amber, apart from the page's own color
--- (the Nameplates tab's): its title, then its words, room left on its right
--- for a button the caller puts there.
-local ALERT = { 1.00, 0.70, 0.20 }
-local function Callout(page, title, text, room)
-	room = room or 0
-	local box = CreateFrame("Frame", nil, page)
-	box:SetPoint("TOPLEFT", page, "TOPLEFT", 0, page.y)
-	box:SetWidth(PAGE_WIDTH)
-	box:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-	box:SetBackdropColor(ALERT[1], ALERT[2], ALERT[3], 0.10)
-	box:SetBackdropBorderColor(ALERT[1], ALERT[2], ALERT[3], 0.75)
-	local head = Text(box, 10, ALERT)
-	head:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -7)
-	head:SetText(title)
-	local body = Text(box, 9, TEXT)
-	body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
-	body:SetWidth(PAGE_WIDTH - 16 - room)
-	body:SetJustifyH("LEFT")
-	body:SetText(text)
-	local height = 7 + 14 + 4 + 13 * Lines(body, PAGE_WIDTH - 16 - room) + 8
-	box:SetHeight(height)
-	page.y = page.y - height - 6
-	return box
-end
-
 -- A check: a square with a mark in the page's color when on (it reads in any
 -- color, a priest's white too), and its label; a note in grey beside it, or
 -- under it when it does not fit.
@@ -1133,80 +1107,6 @@ local function Inline(page, label, options, get, set, labelWidth)
 	names = table.concat(names, " / ")
 	side.Index(page, (label and label ~= "") and label or names, names, page.y, ROW)
 	page.y = page.y - ROW - 2
-end
-
--- Checks in one row, side by side: { label, isOn, toggle } each.
-local function InlineChecks(page, items, label)
-	local color = page.color
-	local x, gap = 0, 22
-	if label then
-		local text = Text(page, 10, TEXT)
-		text:SetPoint("TOPLEFT", page, "TOPLEFT", 2, page.y - 3)
-		text:SetText(label)
-		x, gap = 140, 12
-	end
-	local checks, start, top = {}, x, page.y
-	for index = 1, table.getn(items) do
-		local item = items[index]
-		local isOn, toggle = item[2], item[3]
-		local check = CreateFrame("Button", nil, page)
-		table.insert(checks, check)
-		check:SetHeight(ROW)
-		check:SetPoint("TOPLEFT", page, "TOPLEFT", x, page.y)
-		check.edge = Fill(check, "BORDER", 0.3, 0.3, 0.35, 1)
-		check.edge:SetWidth(13)
-		check.edge:SetHeight(13)
-		check.edge:SetPoint("TOPLEFT", check, "TOPLEFT", 2, -3)
-		check.box = Fill(check, "ARTWORK", 0.06, 0.06, 0.08, 1)
-		check.box:SetPoint("TOPLEFT", check.edge, "TOPLEFT", 1, -1)
-		check.box:SetPoint("BOTTOMRIGHT", check.edge, "BOTTOMRIGHT", -1, 1)
-		check.mark = Fill(check, "OVERLAY", 1, 1, 1, 0)
-		check.mark:SetPoint("TOPLEFT", check.edge, "TOPLEFT", 3, -3)
-		check.mark:SetPoint("BOTTOMRIGHT", check.edge, "BOTTOMRIGHT", -3, 3)
-		check.label = Text(check, 11, TEXT)
-		check.label:SetPoint("LEFT", check.edge, "RIGHT", 9, 0)
-		check.label:SetText(item[1])
-		local width = 2 + 13 + 9 + check.label:GetStringWidth() + gap
-		check:SetWidth(width)
-		x = x + width
-		check:SetScript("OnClick", function()
-			toggle()
-			RefreshAll()
-		end)
-		check:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
-		check:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
-		function check:Refresh()
-			local on = isOn()
-			if on then
-				self.edge:SetVertexColor(color[1], color[2], color[3], 1)
-				self.mark:SetVertexColor(color[1], color[2], color[3], 1)
-			else
-				self.edge:SetVertexColor(0.3, 0.3, 0.35, 1)
-				self.mark:SetVertexColor(1, 1, 1, 0)
-			end
-			if self.hot then
-				self.label:SetTextColor(1, 1, 1)
-			elseif on then
-				self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-			else
-				self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-			end
-		end
-		table.insert(widgets, check)
-		side.Index(page, item[1], label, page.y, ROW)
-	end
-	-- Their words in another language: side by side again, each as wide as them.
-	table.insert(side.fits, function()
-		local at = start
-		for index = 1, table.getn(checks) do
-			local check = checks[index]
-			check:SetWidth(2 + 13 + 9 + check.label:GetStringWidth() + gap)
-			check:ClearAllPoints()
-			check:SetPoint("TOPLEFT", page, "TOPLEFT", at, top)
-			at = at + check:GetWidth()
-		end
-	end)
-	page.y = page.y - ROW
 end
 
 -- A row of color swatches after a label: {{key, name, {r, g, b} or nil for
@@ -1430,77 +1330,6 @@ keyCapture:SetScript("OnKeyDown", function()
 	end
 	RefreshAll()
 end)
-
-local function KeyButton(page, label, command, note)
-	local text = Text(page, 10, TEXT)
-	text:SetPoint("TOPLEFT", page, "TOPLEFT", 2, page.y - 5)
-	text:SetText(label)
-	local button = CreateFrame("Button", nil, page)
-	button:SetWidth(150)
-	button:SetHeight(ROW)
-	button:SetPoint("TOPLEFT", page, "TOPLEFT", 140, page.y)
-	button.edge = Fill(button, "BORDER", 0.3, 0.3, 0.35, 1)
-	button.edge:SetAllPoints(button)
-	button.fill = Fill(button, "ARTWORK", 0.06, 0.06, 0.08, 1)
-	button.fill:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-	button.fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
-	button.label = Text(button, 10, TEXT)
-	button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
-	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	button:SetScript("OnClick", function()
-		if arg1 == "RightButton" then
-			local old = GetBindingKey and GetBindingKey(command)
-			if old then
-				SetBinding(old)
-				SaveBindings(GetCurrentBindingSet())
-			end
-			keyCapture:Hide()
-		else
-			keyCapture.command = command
-			keyCapture:Show()
-		end
-		RefreshAll()
-	end)
-	button:SetScript("OnEnter", function()
-		this.hot = true
-		this:Refresh()
-		GameTooltip:SetOwner(this, "ANCHOR_TOP")
-		GameTooltip:SetText(SurvivorUI_OT(label), 1, 1, 1)
-		if note then
-			GameTooltip:AddLine(SurvivorUI_OT(note), 0.8, 0.8, 0.8, 1)
-		end
-		GameTooltip:AddLine(SurvivorUI_OT("Click, then press the key (Alt, Ctrl or Shift with it if you like). Escape leaves it as it was; a right click clears it."), 0.8, 0.8, 0.8, 1)
-		GameTooltip:Show()
-	end)
-	button:SetScript("OnLeave", function()
-		this.hot = nil
-		this:Refresh()
-		GameTooltip:Hide()
-	end)
-	function button:Refresh()
-		local color = page.color
-		local waiting = keyCapture:IsShown() and keyCapture.command == command
-		local key = GetBindingKey and GetBindingKey(command)
-		if waiting then
-			self.label:SetText("Press a key...")
-			self.label:SetTextColor(color[1], color[2], color[3])
-		elseif key then
-			self.label:SetText(key)
-			self.label:SetTextColor(1, 1, 1)
-		else
-			self.label:SetText("Not set")
-			self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-		end
-		if waiting or self.hot then
-			self.edge:SetVertexColor(color[1], color[2], color[3], 1)
-		else
-			self.edge:SetVertexColor(0.3, 0.3, 0.35, 1)
-		end
-	end
-	table.insert(widgets, button)
-	side.Index(page, label, note, page.y, ROW)
-	page.y = page.y - ROW - 2
-end
 
 -- A choice from a list that drops down: Items() gives the list, each
 -- { value, name, and as wanted font (the item written in it), color, note (a
@@ -2071,58 +1900,6 @@ local HEALTH_LOOKS = {
 	{ "both", "1.2M / 3.4M", 104 },
 	{ "absolutePercent", "1.2M | 73%", 104 },
 }
-local function HealthRow(label, key, default)
-	local color = page.color
-	local name = Text(page, 10, TEXT)
-	name:SetPoint("TOPLEFT", page, "TOPLEFT", 2, page.y - 3)
-	name:SetText(label)
-	local x = 96
-	for index = 1, table.getn(HEALTH_LOOKS) do
-		local look = HEALTH_LOOKS[index]
-		local value = look[1]
-		local option = CreateFrame("Button", nil, page)
-		option:SetWidth(look[3])
-		option:SetHeight(ROW)
-		option:SetPoint("TOPLEFT", page, "TOPLEFT", x, page.y)
-		x = x + look[3]
-
-		option.ring = Fill(option, "BORDER", 0.3, 0.3, 0.35, 1)
-		option.ring:SetWidth(13)
-		option.ring:SetHeight(13)
-		option.ring:SetPoint("TOPLEFT", option, "TOPLEFT", 2, -4)
-		option.inner = Fill(option, "ARTWORK", 0.05, 0.05, 0.07, 1)
-		option.inner:SetPoint("TOPLEFT", option.ring, "TOPLEFT", 1, -1)
-		option.inner:SetPoint("BOTTOMRIGHT", option.ring, "BOTTOMRIGHT", -1, 1)
-		option.dot = Fill(option, "OVERLAY", 0, 0, 0, 1)
-		option.dot:SetPoint("TOPLEFT", option.ring, "TOPLEFT", 4, -4)
-		option.dot:SetPoint("BOTTOMRIGHT", option.ring, "BOTTOMRIGHT", -4, 4)
-		option.label = Text(option, 10, TEXT)
-		option.label:SetPoint("TOPLEFT", option.ring, "TOPRIGHT", 6, 0)
-		option.label:SetText(look[2])
-
-		option:SetScript("OnClick", function()
-			DB()[key] = value
-			RefreshAll()
-		end)
-		option:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
-		option:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
-		function option:Refresh()
-			local chosen = (DB()[key] or default) == value
-			self.ring:SetVertexColor(chosen and color[1] or 0.3, chosen and color[2] or 0.3, chosen and color[3] or 0.35, 1)
-			self.dot:SetVertexColor(color[1], color[2], color[3], chosen and 1 or 0)
-			if self.hot then
-				self.label:SetTextColor(1, 1, 1)
-			elseif chosen then
-				self.label:SetTextColor(color[1], color[2], color[3])
-			else
-				self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-			end
-		end
-		table.insert(widgets, option)
-	end
-	side.Index(page, label.." health", "health numbers percent", page.y, ROW)
-	page.y = page.y - ROW - 2
-end
 
 ------------------------------------------------------------------------------
 -- A part's size, compact for two columns (the Size and Character tabs): its
@@ -2188,21 +1965,7 @@ local function SizeSlider(page, x, y, width, label, low, high, step, get, set, f
 	return holder
 end
 
--- Two columns of them.
-local SIZE_COLUMN = (PAGE_WIDTH - 18) / 2
-
-local function SizeGrid(page, items)
-	for index = 1, table.getn(items) do
-		local item = items[index]
-		local column = math.mod(index - 1, 2)
-		SizeSlider(page, column * (SIZE_COLUMN + 18), page.y, SIZE_COLUMN, item[1], item[2], item[3], item[4], item[5], item[6], item[7])
-		if column == 1 or index == table.getn(items) then
-			page.y = page.y - 34
-		end
-	end
-end
-
--- A part's size (Mover.lua), as a SizeGrid item.
+-- A part's size (Mover.lua), as a Kit.Fine item.
 local function PartSize(key, label)
 	return { label, 0.5, 2, 0.05,
 		function() return SurvivorUI_GetScale and SurvivorUI_GetScale(key) or 1 end,
