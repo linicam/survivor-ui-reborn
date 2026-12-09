@@ -686,6 +686,14 @@ local function PartScales()
 	return SurvivorUIDB.partScale
 end
 
+local function FindPart(key)
+	for _, part in pairs(PARTS) do
+		if part.key == key then
+			return part
+		end
+	end
+end
+
 -- A part's size on screen: the whole interface's times its group's (the
 -- whole center bar) times its own.
 local Own
@@ -694,15 +702,14 @@ function Own(key)
 	if set then
 		return set
 	end
-	for index = 1, table.getn(PARTS) do
-		if PARTS[index].key == key then
-			if PARTS[index].follows then
-				return Own(PARTS[index].follows)
-			end
-			return PARTS[index].default or 1
-		end
+	local part = FindPart(key)
+	if not part then
+		return 1
 	end
-	return 1
+	if part.follows then
+		return Own(part.follows)
+	end
+	return part.default or 1
 end
 
 local function Effective(part)
@@ -745,12 +752,9 @@ local function ApplyPart(part, from)
 	-- tracker): that one's size, and placed by its own file; its own saved
 	-- place left for when it stands free.
 	local hung = part.under and part.hangs and part.hangs()
-	if hung then
-		for _, each in pairs(PARTS) do
-			if each.key == part.under then
-				scale = Effective(each)
-			end
-		end
+	local host = hung and FindPart(part.under)
+	if host then
+		scale = Effective(host)
 	end
 	-- Kept on the screen: the part's own frames, the ones it moves by. Not the
 	-- action buttons: the ones put away wait below the screen's edge.
@@ -795,14 +799,6 @@ local function ApplyScale()
 	SurvivorUIDB = SurvivorUIDB or {}
 	for _, part in pairs(PARTS) do
 		ApplyPart(part)
-	end
-end
-
-local function FindPart(key)
-	for _, part in pairs(PARTS) do
-		if part.key == key then
-			return part
-		end
 	end
 end
 
