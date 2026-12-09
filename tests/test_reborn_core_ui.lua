@@ -520,6 +520,42 @@ end
 
 do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local savedTime, savedWorld, savedProject = GetTime, WorldFrame, AZS_ProjectWorldAnchors
+	GetTime = function() return 100 end
+	WorldFrame = { GetEffectiveScale = function() return 1 end }
+	local projected = 0
+	-- A dragon's overhead spot, 400 points over its plate.
+	AZS_ProjectWorldAnchors = function(requests)
+		projected = projected + table.getn(requests)
+		local entries = {}
+		for index = 1, table.getn(requests) do entries[index] = { state = "onScreen", x = 500, y = 900 } end
+		return { entries = entries }
+	end
+	local claim, set = assert(Load(Section(source, "local CLAIM_LASTS", "local HOVER_RISE")
+		.. Section(source, "local overlays =", "-- A name's kind in a list")
+		.. Section(source, "-- Each anchor claims its plate", "-- The enemy Survivor UI's boss bar under")
+		.. "return Claim, function(v, n, a, u) visible, shownCount, anchors, plateUnits = v, n, a, u end"))()
+	local function Plate()
+		return { GetCenter = function() return 500, 500 end, GetEffectiveScale = function() return 1 end }
+	end
+	local horror = { plate = Plate(), lastName = "Black Horror", shown = true }
+	local anchors = { { id = "unit:7", kind = "guardian", name = "Black Horror", unit = "7" } }
+	set({ horror }, 1, anchors, {})
+	claim()
+	assert(not horror.claim and projected == 1, "with no unit known, an overhead spot far from the plate claims nothing")
+	set({ horror }, 1, anchors, { [horror.plate] = { id = "7" } })
+	projected = 0
+	claim()
+	assert(horror.claim == "guardian" and horror.unit == "7" and horror.claimName == "Black Horror",
+		"the plate of the anchor's unit is claimed however far its overhead spot stands")
+	assert(projected == 0, "an anchor claimed by its unit is not projected")
+	assert(SurvivorPlates_PlateShows("7"), "World markers leave that enemy to its plate")
+	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
+	print("PASS: a large model's plate takes its anchor by unit, so its mark sits on the plate")
+end
+
+do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
 	local function Bar(low, high, value)
 		return { GetMinMaxValues = function() return low, high end, GetValue = function() return value end }
 	end

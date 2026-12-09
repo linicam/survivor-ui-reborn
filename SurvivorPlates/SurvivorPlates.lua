@@ -492,26 +492,47 @@ local function EnemyKind(overlay, name, isTarget, now)
 	return overlay.baseKind, false
 end
 
--- Each anchor on the screen claims the nearest plate of its name, one plate
--- each, in WorldFrame's units (the plates are its children).
+-- Each anchor claims its plate: the plate of its unit where the client names
+-- the plates' units (NAME_PLATE_UNIT_ADDED), else the nearest plate of its
+-- name to its overhead spot on the screen, one plate each, in WorldFrame's
+-- units (the plates are its children). A large model's overhead spot can
+-- stand far above its plate, so only the unit's plate is sure for it.
 local function Claim()
 	local count = table.getn(anchors)
 	if count == 0 or count > 256 or shownCount == 0 then
 		return
 	end
-	local requests = {}
-	for index = 1, count do
-		requests[index] = { anchorId = anchors[index].id, attachment = "overhead", offset = { x = 0, y = 0, z = 0 } }
-	end
-	local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
-	local entries = ok and result and result.entries
-	if not entries then
-		return
-	end
-	local world, now, taken = WorldFrame:GetEffectiveScale(), GetTime(), {}
+	local now, taken, byUnit = GetTime(), {}, {}
 	local eliteAnchors, eliteMisses = 0, 0
+	for each = 1, shownCount do
+		local overlay = visible[each]
+		local unit = plateUnits[overlay.plate]
+		if unit and unit.id then byUnit[unit.id] = overlay end
+	end
+	local requests, open = {}, {}
 	for index = 1, count do
-		local spot, anchor = entries[index], anchors[index]
+		local anchor = anchors[index]
+		local own = anchor.unit and byUnit[anchor.unit]
+		if own and own.lastName == anchor.name then
+			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
+			taken[own] = true
+			own.claim, own.claimName, own.claimAt, own.unit = anchor.kind, anchor.name, now, anchor.unit
+		else
+			table.insert(open, anchor)
+			table.insert(requests, { anchorId = anchor.id, attachment = "overhead", offset = { x = 0, y = 0, z = 0 } })
+		end
+	end
+	local entries = {}
+	if table.getn(requests) > 0 then
+		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
+		entries = ok and result and result.entries
+		if not entries then
+			return
+		end
+	end
+	local world = WorldFrame:GetEffectiveScale()
+	for index = 1, table.getn(open) do
+		local spot, anchor = entries[index], open[index]
 		if spot and spot.state == "onScreen" and spot.x then
 			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
 			local best, bestFar
