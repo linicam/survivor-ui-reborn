@@ -62,7 +62,7 @@ local FLAT = "Interface\\ChatFrame\\ChatFrameBackground"
 local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 local READ_EVERY = 0.25
 local CELLS = 8                  -- the arrow sheet (Guardians.lua's): 8 x 8 arrows
-local SPECIAL = { "elite", "guardian", "boss", "finalBoss", "cache", "guardianLair", "downedPartyMember" }
+local SPECIAL = { "elite", "guardian", "boss", "finalBoss", "riftBoss", "cache", "guardianLair", "downedPartyMember" }
 local ORB = "Explosive Orb"
 -- The rift's marks (AZS_RIFT.m's kinds, Rift.lua) on the range ring.
 local RIFT_LOOKS = { p = "altar", o = "portal", v = "vault", c = "crystal" }
@@ -71,7 +71,9 @@ local COLORS = {
 	elite = { 0.40, 0.90, 0.45 }, guardian = { 1.00, 0.62, 0.22 },
 	boss = { 0.78, 0.48, 1.00 }, finalBoss = { 1.00, 0.45, 0.20 },
 }
-local MARK_KIND = { elite = "elite", guardian = "guardian", boss = "boss", finalBoss = "boss" }
+-- A rift boss is its own kind from the game's 0.8.15; it is drawn as a boss.
+COLORS.riftBoss = COLORS.boss
+local MARK_KIND = { elite = "elite", guardian = "guardian", boss = "boss", finalBoss = "boss", riftBoss = "boss" }
 local GOLD = { 1.00, 0.82, 0.00 }
 local RESPAWN = { 1.00, 0.28, 0.22 }  -- an empty lair's time, as Guardians.lua's
 local DEFAULTS = {
@@ -469,7 +471,7 @@ local function ReadAll()
 				spot.x, spot.y, spot.z = entry.x, entry.y, entry.z
 				table.insert(spots, spot)
 			end
-			if (entry.kind == "boss" or entry.kind == "finalBoss") and entry.x then
+			if MARK_KIND[entry.kind] == "boss" and entry.x then
 				table.insert(guides, { look = "boss", final = entry.kind == "finalBoss" or nil, x = entry.x, y = entry.y, z = entry.z or 0 })
 			end
 		end
@@ -724,7 +726,7 @@ local function Paint(mark, spot, x, y, yards)
 		local top = 0
 		if spot.bar then
 			local color = COLORS[spot.kind] or GOLD
-			local width = (spot.kind == "boss" or spot.kind == "finalBoss") and 110 or 74
+			local width = MARK_KIND[spot.kind] == "boss" and 110 or 74
 			back:SetWidth(width + 2)
 			back:SetHeight(7)
 			back:SetPoint("CENTER", mark, "CENTER", 0, 0)

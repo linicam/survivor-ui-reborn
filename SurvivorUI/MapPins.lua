@@ -415,12 +415,14 @@ end
 -- as it leaves the lair to fight, and the bosses (elites too, with "Elites")
 -- get a pin of their own that goes where they go. On an older game, none.
 
-local MOVING = { "guardian", "elite", "boss", "finalBoss", "guardianLair" }
+local MOVING = { "guardian", "elite", "boss", "finalBoss", "riftBoss", "guardianLair" }
 local UNIT_PIN = {
 	boss = { art = "PinBoss", title = "Boss", size = 4 },
 	finalBoss = { art = "PinBoss", title = "Final boss", size = 4, glow = { 1, 0.5, 0 } },
 	elite = { art = "PinElite", title = "Elite", size = -2 },
 }
+-- A rift boss is its own kind from the game's 0.8.15; its pin is a boss's.
+UNIT_PIN.riftBoss = UNIT_PIN.boss
 
 -- The guardians away from their lairs ([lair index] = the guardian's anchor)
 -- and the bosses and elites, alive, from the game's anchors now; and every

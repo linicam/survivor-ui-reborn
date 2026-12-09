@@ -166,9 +166,10 @@ local FADE = 0.75                -- the rank and file's colors, behind the rest
 local SWITCH = { normal = "normal", elite = "elite", guardian = "guardian", boss = "boss", final = "boss" }
 local MARKED = { elite = "elite", guardian = "guardian", boss = "boss", final = "boss" }
 -- The kinds as the anchors, AZS_UNITS and AZS_UnitKind name them.
+-- A rift boss is its own kind from the game's 0.8.15 (riftBoss, rift); its plate is a boss's.
 local KIND_OF = { elite = "elite", guardian = "guardian", boss = "boss", finalBoss = "final", final = "final",
-	normal = "normal" }
-local QUERY = { kinds = { "elite", "guardian", "boss", "finalBoss" }, states = { "alive" } }
+	riftBoss = "boss", rift = "boss", normal = "normal" }
+local QUERY = { kinds = { "elite", "guardian", "boss", "finalBoss", "riftBoss" }, states = { "alive" } }
 local READ_EVERY = 0.25          -- the anchors' catalog
 local CLAIM_EVERY = 0.1          -- their spots on the screen
 local CLAIM_LASTS = 0.6          -- a plate's claim, unclaimed since
@@ -286,7 +287,7 @@ local function RefreshLiveKinds()
 			table.insert(found[name], most)
 			seen = seen..name..most..";"
 		elseif name and not kindByName[name] then
-			kind = (kind == "final" or kind == "boss") and kind or "elite"
+			kind = (kind == "final" or kind == "boss") and kind or kind == "rift" and "boss" or "elite"
 			if liveKind[name] ~= kind then
 				liveKind[name] = kind
 				changed = true

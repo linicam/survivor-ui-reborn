@@ -460,7 +460,7 @@ local function LookAtBosses()
 	for index = 1, table.getn(AZS_UNITS) do
 		local unit = AZS_UNITS[index]
 		local kind = Field(unit, "kind", 1)
-		if (kind == "final" or kind == "boss" or kind == "guardian") and (tonumber(Field(unit, "hp", 4)) or 0) > 0 then
+		if (kind == "final" or kind == "boss" or kind == "rift" or kind == "guardian") and (tonumber(Field(unit, "hp", 4)) or 0) > 0 then
 			seen[Field(unit, "id", 2)] = Field(unit, "name", 3)
 		end
 	end

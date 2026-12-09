@@ -53,7 +53,16 @@ local downed = {}
 function AZS_GetDownedPartyMembers() return downed end
 
 local catalog = {}
-function AZS_GetWorldAnchors() return { entries = catalog, hasMore = false } end
+-- As the game's: only the kinds asked for, when the query names any.
+function AZS_GetWorldAnchors(query)
+	if not (query and query.kinds) then return { entries = catalog, hasMore = false } end
+	local wanted, entries = {}, {}
+	for _, kind in ipairs(query.kinds) do wanted[kind] = true end
+	for _, entry in ipairs(catalog) do
+		if wanted[entry.kind] then table.insert(entries, entry) end
+	end
+	return { entries = entries, hasMore = false }
+end
 -- Every request, answered on screen as the anchor plus its offset, flat.
 local asked = {}
 -- ringOff: every point more than 20 yards from the hero is off the screen, as
@@ -215,6 +224,11 @@ local gold = Find(shown, "PinCache", "80 yd")
 check("a boss's chest: the chest in gold", gold and gold.color and gold.color[1] == 1 and gold.color[3] == 0, gold and gold.color and table.concat(gold.color, ","))
 check("a guardian in its lair: its skull", Find(shown, "PinLair", "60 yd") ~= nil)
 check("a boss alive: its icon", Find(shown, "PinBoss", "64 yd") ~= nil)
+catalog[6].kind = "riftBoss"
+Tick()
+check("a rift boss (its own kind from the game's 0.8.15): a boss's icon", Find(Guides(), "PinBoss", "64 yd") ~= nil)
+catalog[6].kind = "boss"
+Tick()
 
 -- The row line at the hero: every icon under the hero leaves the ring for the row.
 SurvivorUIDB.worldGuidesLine = 100

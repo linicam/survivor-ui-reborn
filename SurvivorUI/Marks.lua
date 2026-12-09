@@ -195,7 +195,7 @@ end
 -- the game still calls it asleep, as the boss bars have it).
 local function FightKind(unit)
 	local kind = Field(unit, "kind", 1)
-	if kind == "final" or kind == "boss" then
+	if kind == "final" or kind == "boss" or kind == "rift" then
 		return "boss"
 	elseif kind == "elite" then
 		return "elite"
@@ -269,7 +269,7 @@ end
 -- a kind ticked wears it, in the fight or not.
 local function DrawnMark(entry)
 	local kind = Field(entry, "kind", 1)
-	if kind == "final" then
+	if kind == "final" or kind == "rift" then
 		kind = "boss"
 	end
 	if (kind == "boss" or kind == "guardian" or kind == "elite") and SurvivorUI_AutoMarkOn(kind) then

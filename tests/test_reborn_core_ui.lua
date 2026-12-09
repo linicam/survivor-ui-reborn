@@ -483,14 +483,15 @@ end
 
 do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
-	local names = { plateOne = Frame(), plateTwo = Frame(), guardian = Frame(), boss = Frame() }
-	local ids = { plateOne = "F130000000000004", plateTwo = "F130000000000005", guardian = "F130000000000006", boss = "F130000000000007" }
+	local names = { plateOne = Frame(), plateTwo = Frame(), guardian = Frame(), boss = Frame(), rift = Frame(), riftUnit = Frame() }
+	local ids = { plateOne = "F130000000000004", plateTwo = "F130000000000005", guardian = "F130000000000006", boss = "F130000000000007",
+		rift = "F130000000000008", riftUnit = "F130000000000009" }
 	C_NamePlate = { GetNamePlateForUnit = function(unit) return names[unit] end }
 	function UnitGUID(unit) return ids[unit] end
 	function AZS_RequestAbilities() error("presentation must not request abilities") end
-	function AZS_UnitKind(unit) return unit == "plateOne" and "elite" or "normal" end
+	function AZS_UnitKind(unit) return unit == "plateOne" and "elite" or unit == "riftUnit" and "rift" or "normal" end
 	function AZS_GetWorldAnchors()
-		return { entries = { { unitId = 6, kind = "guardian" }, { unitId = 7, kind = "finalBoss" } } }
+		return { entries = { { unitId = 6, kind = "guardian" }, { unitId = 7, kind = "finalBoss" }, { unitId = 8, kind = "riftBoss" } } }
 	end
 	local resolve, refresh, switches = assert(Load(
 		Section(source, "local SWITCH =", "local HOVER_RISE")
@@ -507,6 +508,8 @@ do
 	assert(Kind("plateTwo") == "normal" and not enabled[switches[Kind("plateTwo")]])
 	assert(Kind("guardian") == "guardian" and enabled[switches[Kind("guardian")]])
 	assert(Kind("boss") == "final" and enabled[switches[Kind("boss")]])
+	assert(Kind("rift") == "boss", "a rift boss's anchor (riftBoss, the game's 0.8.15) is a boss's plate")
+	assert(Kind("riftUnit") == "boss", "a rift boss's unit kind (rift) is a boss's plate")
 	selectKind(listener, "NAME_PLATE_UNIT_REMOVED", "plateOne")
 	assert(Kind("plateOne") == "normal")
 	selectKind(listener, "PLAYER_LEAVING_WORLD")

@@ -2437,7 +2437,7 @@ function SurvivorUI_RebornProbe()
 		Add(tooltipLines[i])
 	end
 	if AZS_GetWorldAnchors then
-		local kinds = { "cache", "guardianLair", "guardian", "elite", "boss", "finalBoss", "enemy", "ping" }
+		local kinds = { "cache", "guardianLair", "guardian", "elite", "boss", "finalBoss", "riftBoss", "enemy", "ping" }
 		local ok, answer = pcall(AZS_GetWorldAnchors, { kinds = kinds }, nil, 256)
 		if ok and type(answer) == "table" and type(answer.entries) == "table" then
 			local census = {}
