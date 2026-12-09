@@ -291,39 +291,45 @@ local function CarryByHand(handle, piece)
 	end)
 end
 
+local function DragStart()
+	local mover = this.mover
+	if SurvivorUI_EditBefore then
+		SurvivorUI_EditBefore(this)
+	end
+	this.wasDragged = true
+	dragging = this
+	if this.sideRoom then
+		CarryByHand(this, mover)
+	else
+		mover:StartMoving()
+	end
+end
+
+local function DragStop()
+	local mover, save = this.mover, this.save
+	dragging = nil
+	if this.sideRoom then
+		this:SetScript("OnUpdate", nil)
+	else
+		mover:StopMovingOrSizing()
+	end
+	Snap(mover, this)
+	if save then
+		save()
+	end
+	if editing and SurvivorUI_EditSelect then
+		SurvivorUI_EditSelect(this)
+	end
+end
+
 function SurvivorUI_RegisterMover(frame, label, save, mover, default)
 	mover = mover or frame
 	local handle = MakeHandle(label)
 	handle.default = default
 	handle.frame, handle.mover, handle.save = frame, mover, save
 	handle:SetAllPoints(frame)
-	handle:SetScript("OnDragStart", function()
-		if SurvivorUI_EditBefore then
-			SurvivorUI_EditBefore(this)
-		end
-		this.wasDragged = true
-		dragging = this
-		if this.sideRoom then
-			CarryByHand(this, mover)
-		else
-			mover:StartMoving()
-		end
-	end)
-	handle:SetScript("OnDragStop", function()
-		dragging = nil
-		if this.sideRoom then
-			this:SetScript("OnUpdate", nil)
-		else
-			mover:StopMovingOrSizing()
-		end
-		Snap(mover, this)
-		if save then
-			save()
-		end
-		if editing and SurvivorUI_EditSelect then
-			SurvivorUI_EditSelect(this)
-		end
-	end)
+	handle:SetScript("OnDragStart", DragStart)
+	handle:SetScript("OnDragStop", DragStop)
 	return handle
 end
 
@@ -358,23 +364,8 @@ middle:SetPoint("TOPLEFT", row, "TOPLEFT", -4, 4)
 middle:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 4, -12)
 middle.label:ClearAllPoints()
 middle.label:SetPoint("BOTTOM", middle, "TOP", 0, 3)
-middle:SetScript("OnDragStart", function()
-	if SurvivorUI_EditBefore then
-		SurvivorUI_EditBefore(this)
-	end
-	this.wasDragged = true
-	dragging = this
-	row:StartMoving()
-end)
-middle:SetScript("OnDragStop", function()
-	dragging = nil
-	row:StopMovingOrSizing()
-	Snap(row, this)
-	Save()
-	if editing and SurvivorUI_EditSelect then
-		SurvivorUI_EditSelect(this)
-	end
-end)
+middle:SetScript("OnDragStart", DragStart)
+middle:SetScript("OnDragStop", DragStop)
 
 -- The frames and the buffs: their own handles. Left where they are, they
 -- follow the middle block; once moved, they stay put.
