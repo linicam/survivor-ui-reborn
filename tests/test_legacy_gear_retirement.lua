@@ -14,6 +14,7 @@ for name in Read("SurvivorUI.toc"):gmatch("[^\r\n]+") do
 end
 for _, name in ipairs({ "RebornGear.lua", "RebornGearModel.lua", "RebornGearPlanner.lua" }) do
 	assert(not manifest[name], name .. " must stay offline")
+	assert(not io.open("SurvivorUI/" .. name, "rb"), name .. " must not ship")
 end
 for _, name in ipairs({
 	"RebornCompat.lua", "RebornDiagnostics.lua", "BuildList.lua", "CharacterPane.lua",

@@ -41,7 +41,6 @@ jobs:
           lua tests/test_reborn_analysis.lua
           lua tests/test_reborn_core_ui.lua
           lua tests/test_reborn_progression.lua
-          lua tests/test_reborn_gear.lua
           lua tests/test_legacy_gear_retirement.lua
           lua tests/test_reborn_luck.lua
           lua tests/test_card_layout.lua

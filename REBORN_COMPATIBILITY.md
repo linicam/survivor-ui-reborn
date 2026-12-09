@@ -17,8 +17,8 @@ required for several items; see the [testing checklist](#in-game-testing-checkli
 ## What changed, in one paragraph
 
 The legacy Gear Analyzer and Equipment Simulator are suspended following the
-Reborn 0.8.0 random-loot overhaul. No client loads the legacy planner through
-the addon manifest. See the [historical equipment model](docs/REBORN_GEAR.md).
+Reborn 0.8.0 random-loot overhaul. The addon no longer ships the legacy
+planner; `/sui gear` reports the suspension.
 
 ### Reborn 0.8.6 to 0.8.8 native contract changes
 
