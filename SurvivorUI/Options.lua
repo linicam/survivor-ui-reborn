@@ -10791,6 +10791,7 @@ do
 			Kind("Elites", "elite", "elites", "In green, a bone skull over the name."),
 			Kind("Guardians", "guardian", "guardians", "In blue, the lair's skull over the name; told from an elite of the same name by the game."),
 			Kind("Bosses", "boss", "bosses", "In purple, the final boss in orange, a horned skull over the name, in front of every other plate."),
+			Kind("Rift bosses", "rift", "rifts", "The bosses a Rift Portal summons: a boss's plate, on a switch of their own."),
 			{ "Your target, whatever its kind", function() return SurvivorPlates_TargetPlate and SurvivorPlates_TargetPlate() end,
 				function() Plates("target") end, "Your target's plate, its line in gold, even when its kind is off.", gold and gold.target },
 		})
@@ -10844,7 +10845,7 @@ do
 		Kit.Join(tab)
 
 		Kit.Foot(tab, { reset = Asked("Nameplates back to default?",
-			"The guardians' and bosses' plates; every other kind off, the enemies' and the friends'; your target's only with its kind; a name on every plate, the debuffs inside, overlapping, clicks through, V and Shift+V ignored, the first size. The key stays.", "Back to default",
+			"The guardians', bosses' and rift bosses' plates; every other kind off, the enemies' and the friends'; your target's only with its kind; a name on every plate, the debuffs inside, overlapping, clicks through, V and Shift+V ignored, the first size. The key stays.", "Back to default",
 			function()
 				if SurvivorPlates_Defaults then
 					SurvivorPlates_Defaults()

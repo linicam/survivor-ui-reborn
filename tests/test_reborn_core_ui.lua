@@ -508,8 +508,8 @@ do
 	assert(Kind("plateTwo") == "normal" and not enabled[switches[Kind("plateTwo")]])
 	assert(Kind("guardian") == "guardian" and enabled[switches[Kind("guardian")]])
 	assert(Kind("boss") == "final" and enabled[switches[Kind("boss")]])
-	assert(Kind("rift") == "boss", "a rift boss's anchor (riftBoss, the game's 0.8.15) is a boss's plate")
-	assert(Kind("riftUnit") == "boss", "a rift boss's unit kind (rift) is a boss's plate")
+	assert(Kind("rift") == "rift" and switches.rift == "rift", "a rift boss's anchor (riftBoss, the game's 0.8.15): its own kind and switch")
+	assert(Kind("riftUnit") == "rift", "a rift boss's unit kind (rift): its own kind")
 	selectKind(listener, "NAME_PLATE_UNIT_REMOVED", "plateOne")
 	assert(Kind("plateOne") == "normal")
 	selectKind(listener, "PLAYER_LEAVING_WORLD")
@@ -594,7 +594,7 @@ end
 do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
 	local settings = assert(Load(Section(source, "local function ShowDefault", "local overlays =") .. "return Settings"))()
-	local kinds = { normal = false, elite = false, guardian = true, boss = true, pet = false, totem = false, party = false }
+	local kinds = { normal = false, elite = false, guardian = true, boss = true, rift = true, pet = false, totem = false, party = false }
 	local function DefaultShown(db)
 		for kind, on in pairs(kinds) do
 			if db.show[kind] ~= on then return false end
@@ -603,7 +603,7 @@ do
 	end
 	SurvivorPlatesDB = nil
 	local fresh = settings()
-	assert(DefaultShown(fresh) and not fresh.hidden and fresh.defaults == 6, "a new install shows the guardians' and bosses' plates only")
+	assert(DefaultShown(fresh) and not fresh.hidden and fresh.defaults == 7, "a new install shows the guardians', bosses' and rift bosses' plates only")
 	SurvivorPlatesDB = { defaults = 4, show = { normal = false, elite = true, guardian = true, boss = true,
 		pet = true, totem = true, party = true }, names = true, scale = 1.2 }
 	local earlier = settings()
@@ -613,10 +613,15 @@ do
 	local reborn = settings().show
 	assert(reborn.guardian and reborn.boss and reborn.elite and reborn.pet and not reborn.normal,
 		"no plates by Reborn's first default: the guardians' and bosses' come on once, the other kinds as chosen")
-	reborn.boss = false
-	assert(not settings().show.boss, "a kind turned off afterwards stays off")
+	assert(reborn.rift, "the rift bosses' plates come on once")
+	reborn.boss, reborn.rift = false, false
+	assert(not settings().show.boss and not settings().show.rift, "a kind turned off afterwards stays off")
+	SurvivorPlatesDB = { defaults = 6, show = { normal = false, elite = false, guardian = true, boss = false,
+		pet = false, totem = false, party = false } }
+	local six = settings()
+	assert(six.defaults == 7 and six.show.rift and not six.show.boss, "version 6: the rift bosses' plates on once, the rest as chosen")
 	SurvivorPlatesDB = nil
-	print("PASS: Survivor Plates shows the guardians' and bosses' plates by default, once for earlier installs")
+	print("PASS: Survivor Plates shows the guardians', bosses' and rift bosses' plates by default, once for earlier installs")
 end
 
 do

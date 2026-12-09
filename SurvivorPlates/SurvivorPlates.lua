@@ -61,7 +61,7 @@
 --
 -- Slash commands:
 --   /splates none       no nameplates at all, or back (the default)
---   /splates normal | elites | guardians | bosses     each enemy kind, on or off
+--   /splates normal | elites | guardians | bosses | rifts     each enemy kind, on or off
 --   /splates pets | totems | party                    each friend's, on or off
 --   /splates target     the target's plate though its kind is left out, or not (the default)
 --   /splates names      names on every plate (the default), or only on elites, guardians, bosses and friends
@@ -159,16 +159,17 @@ local KINDS = {
 	pet      = { width = 81,  height = 5.5, name = 6.4, share = 5, rim = true, color = { 0.30, 0.88, 0.62 } },
 	totem    = { width = 81,  height = 5.5, name = 6.4, share = 5, rim = true, color = { 0.30, 0.88, 0.62 } },
 }
+-- A rift boss (its own kind from the game's 0.8.15) looks as a boss, on a switch of its own.
+KINDS.rift = KINDS.boss
 local FRIEND_KINDS = { pet = true, totem = true, party = true }
 local FADE = 0.75                -- the rank and file's colors, behind the rest
 -- Each enemy kind's switch (the final boss's is the bosses'), and its mark's
 -- in Survivor UI's Raid marks.
-local SWITCH = { normal = "normal", elite = "elite", guardian = "guardian", boss = "boss", final = "boss" }
-local MARKED = { elite = "elite", guardian = "guardian", boss = "boss", final = "boss" }
+local SWITCH = { normal = "normal", elite = "elite", guardian = "guardian", boss = "boss", final = "boss", rift = "rift" }
+local MARKED = { elite = "elite", guardian = "guardian", boss = "boss", final = "boss", rift = "boss" }
 -- The kinds as the anchors, AZS_UNITS and AZS_UnitKind name them.
--- A rift boss is its own kind from the game's 0.8.15 (riftBoss, rift); its plate is a boss's.
 local KIND_OF = { elite = "elite", guardian = "guardian", boss = "boss", finalBoss = "final", final = "final",
-	riftBoss = "boss", rift = "boss", normal = "normal" }
+	riftBoss = "rift", rift = "rift", normal = "normal" }
 local QUERY = { kinds = { "elite", "guardian", "boss", "finalBoss", "riftBoss" }, states = { "alive" } }
 local READ_EVERY = 0.25          -- the anchors' catalog
 local CLAIM_EVERY = 0.1          -- their spots on the screen
@@ -287,7 +288,7 @@ local function RefreshLiveKinds()
 			table.insert(found[name], most)
 			seen = seen..name..most..";"
 		elseif name and not kindByName[name] then
-			kind = (kind == "final" or kind == "boss") and kind or kind == "rift" and "boss" or "elite"
+			kind = (kind == "final" or kind == "boss" or kind == "rift") and kind or "elite"
 			if liveKind[name] ~= kind then
 				liveKind[name] = kind
 				changed = true
@@ -325,9 +326,9 @@ local function Classify(name, most)
 	return named or "normal"
 end
 
--- Reborn's defaults: the guardians' and bosses' plates, every other kind off.
+-- Reborn's defaults: the guardians', bosses' and rift bosses' plates, every other kind off.
 local function ShowDefault(show)
-	show.normal, show.elite, show.guardian, show.boss = false, false, true, true
+	show.normal, show.elite, show.guardian, show.boss, show.rift = false, false, true, true, true
 	show.pet, show.totem, show.party = false, false, false
 end
 
@@ -383,6 +384,12 @@ local function Settings()
 	if db.defaults < 6 then
 		db.defaults = 6
 		db.show.guardian, db.show.boss = true, true
+	end
+	-- The rift bosses' plates, a kind of their own (asked by its user,
+	-- 2026-12-09), on once for everyone.
+	if db.defaults < 7 then
+		db.defaults = 7
+		db.show.rift = true
 	end
 	db.scale = db.scale or 1
 	-- From v3.0.36 clicks go through the plates, as asked on Discord.
@@ -667,7 +674,7 @@ end
 -- elite's while it is your target or under the mouse.
 local PLATE_DEBUFFS = 8
 local DEBUFF_SIZE = 15
-local INSIDE_KINDS = { elite = true, guardian = true, boss = true, final = true }
+local INSIDE_KINDS = { elite = true, guardian = true, boss = true, final = true, rift = true }
 local INSIDE_EVERY = 0.2
 local INSIDE_ROOM = 24          -- the health's share, at the bar's right end
 
@@ -1588,8 +1595,10 @@ end
 
 -- Each kind's command (all, friends: the earlier ones) and its name.
 local COMMAND_KINDS = { normal = "normal", all = "normal", elites = "elite", guardians = "guardian", bosses = "boss",
+	rifts = "rift", rift = "rift",
 	pets = "pet", friends = "pet", totems = "totem", party = "party", coop = "party" }
 local KIND_NAMES = { normal = "The rank and file", elite = "Elites", guardian = "Guardians", boss = "Bosses",
+	rift = "Rift bosses",
 	pet = "Your pets and summons", totem = "Your totems", party = "Co-op members" }
 
 SLASH_SURVIVORPLATES1 = "/splates"
@@ -1675,14 +1684,14 @@ SlashCmdList["SURVIVORPLATES"] = function(msg)
 		settings.scale = math.max(0.5, math.min(2, number))
 		Say("scale "..settings.scale..".")
 	else
-		Say("/splates none | normal | elites | guardians | bosses | pets | totems | party | suggested | target | names | keys | click | count | scale 0.5-2")
+		Say("/splates none | normal | elites | guardians | bosses | rifts | pets | totems | party | suggested | target | names | keys | click | count | scale 0.5-2")
 		return
 	end
 	Restyle()
 end
 
 -- For Survivor UI's options: whether a kind's plates show (normal, elite,
--- guardian, boss, pet, totem, party), the plates' size, quietly.
+-- guardian, boss, rift, pet, totem, party), the plates' size, quietly.
 function SurvivorPlates_Shown(kind)
 	return Settings().show[kind] == true
 end
@@ -1734,7 +1743,7 @@ function SurvivorPlates_Look(kind)
 end
 
 -- Survivor UI's Reset this page: the plates as first installed, quietly:
--- the guardians' and bosses' plates, every other kind off; a name on every
+-- the guardians', bosses' and rift bosses' plates, every other kind off; a name on every
 -- plate; a target of a kind left out without one; the debuffs inside; clicks through; V and Shift+V ignored;
 -- overlapping; the first size. The key stays.
 function SurvivorPlates_Defaults()

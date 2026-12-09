@@ -61,8 +61,8 @@ Survivor UI Reborn 从 morderous 为原版 Azeroth Survivors 制作的 [Survivor
 
 ## Survivor Plates
 
-- 每个敌人一条细血条，名字在上，生命值在条内。每种敌人有自己的颜色：普通怪红色、精英绿色、巢穴守护者蓝色、首领紫色、最终首领橙色。精英、守护者和首领头上有骷髅标记。
-- **默认只显示守护者和首领的姓名板**；精英、普通怪和友方的关闭。每种都可以在选项的 Nameplates 中或用 `/splates` 单独开关。
+- 每个敌人一条细血条，名字在上，生命值在条内。每种敌人有自己的颜色：普通怪红色、精英绿色、巢穴守护者蓝色、首领和裂隙首领紫色、最终首领橙色。精英、守护者和首领头上有骷髅标记。
+- **默认只显示守护者、首领和裂隙首领的姓名板**；精英、普通怪和友方的关闭。每种都可以在选项的 Nameplates 中或用 `/splates` 单独开关。
 - 人多时首领的姓名板在最前，其次是守护者、精英。目标的姓名板有金色描边并显示减益；鼠标下的姓名板会发光并响应点击。
 - 友方姓名板：你的宠物、召唤物和图腾，以及合作模式中按职业着色的队友。
 
@@ -88,7 +88,7 @@ Survivor UI Reborn 从 morderous 为原版 Azeroth Survivors 制作的 [Survivor
 | `/sui guide` | 指南 |
 | `/sui reborn` | Reborn 诊断；`/sui reborn probe` 打印完整报告 |
 | `/sui chat 10` | 聊天文字大小，8 到 18 |
-| `/splates guardians`、`bosses`、`elites`、`normal` | 每种敌人的姓名板：开或关 |
+| `/splates guardians`、`bosses`、`rifts`、`elites`、`normal` | 每种敌人的姓名板：开或关 |
 | `/splates pets`、`totems`、`party` | 每种友方的姓名板：开或关 |
 | `/splates none` | 关闭所有姓名板，或重新开启 |
 | `/splates scale 1.3` | 姓名板大小，0.5 到 2 |
