@@ -643,64 +643,6 @@ function SurvivorUI_RebornNextBossText(nextBoss)
 	return nil, false
 end
 
--- The schedule's next due row, if any (re-reads AZS_SCHEDULE every call;
--- the game replaces the table on every line).
-function SurvivorUI_RebornScheduleNext()
-	local schedule = AZS_SCHEDULE
-	if type(schedule) ~= "table" then
-		return nil, nil
-	end
-	for index = 1, table.getn(schedule) do
-		local entry = schedule[index]
-		if Field(entry, "state", 5) == "due" then
-			return entry, index
-		end
-	end
-	return nil, nil
-end
-
--- Bosses alive right now, via the documented getters when present, else
--- AZS_UNITS. Returns an array of { name, hp, hpm, final, enraged }.
-function SurvivorUI_RebornLiveBosses()
-	local out = {}
-	if AZS_GetBosses then
-		local ok, bosses = pcall(AZS_GetBosses)
-		if ok and type(bosses) == "table" then
-			for i = 1, table.getn(bosses) do
-				local b = bosses[i]
-				if type(b) == "table" then
-					table.insert(out, {
-						name = Field(b, "name", 2),
-						hp = Num(Field(b, "hp", 3)),
-						hpm = Num(Field(b, "hpm", 4)),
-						final = Field(b, "final", 5) == true or Num(Field(b, "final", 5)) == 1,
-						enraged = Field(b, "enraged", 6) == true or Num(Field(b, "enraged", 6)) == 1,
-					})
-				end
-			end
-			return out
-		end
-	end
-	-- Fallback: AZS_UNITS { kind, id, name, hp, hpm, state }.
-	local units = AZS_UNITS
-	if type(units) == "table" then
-		for i = 1, table.getn(units) do
-			local u = units[i]
-			local kind = Field(u, "kind", 1)
-			if kind == "boss" or kind == "final" or kind == "rift" then
-				table.insert(out, {
-					name = Field(u, "name", 3),
-					hp = Num(Field(u, "hp", 4)),
-					hpm = Num(Field(u, "hpm", 5)),
-					final = kind == "final",
-					enraged = Num(Field(u, "state", 6)) == 1,
-				})
-			end
-		end
-	end
-	return out
-end
-
 ------------------------------------------------------------------------------
 -- Abilities: AZS_ABILITIES snapshot merged with AZS_SPELLS
 --
@@ -1112,10 +1054,6 @@ function SurvivorUI_RebornRequestAbilities(force)
 		SurvivorUI_RebornRecord("abilities_request", { signature = signature, forced = force == true, racialDue = racialDue or nil })
 	end
 	return true
-end
-
-function SurvivorUI_RebornAbilitiesRequested()
-	return abilitiesRequested
 end
 
 -- Register the AZSABILITIES handler as soon as the router exists; if it
@@ -2671,10 +2609,6 @@ function SurvivorUI_RebornProbe()
 		end
 	end
 	return lines
-end
-
-function SurvivorUI_RebornDumpText()
-	return table.concat(SurvivorUI_RebornProbe(), "\n")
 end
 
 -- Raw jewelry payload dump, for /sui reborn jewelry raw. Prints every
