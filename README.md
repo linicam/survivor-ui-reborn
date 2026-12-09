@@ -62,7 +62,7 @@ To remove it, delete the two folders. To go back, put your backed-up folders in 
 ## Survivor Plates
 
 - A thin bar per enemy, its name over it and its health inside, each kind in its own color: the rank and file red, elites green, lair guardians blue, bosses and rift bosses purple, the final boss orange. A skull over elites, guardians and bosses.
-- **On by default for guardians, bosses and rift bosses**; elites, the rank and file, and friendly plates are off. Each kind is switched on its own in the options (Nameplates) or with `/splates`.
+- **On by default for elites, guardians, bosses and rift bosses**; the rank and file and friendly plates are off. Each kind is switched on its own in the options (Nameplates) or with `/splates`.
 - In a crowd, a boss's plate is in front, then a guardian's, then an elite's. The target's plate has a gold line and its debuffs; the plate under the mouse glows and takes the click.
 - Friendly plates for your pets, summons and totems, and your co-op friends in their class's color.
 

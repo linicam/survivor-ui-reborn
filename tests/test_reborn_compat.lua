@@ -1028,6 +1028,34 @@ do
 	check("curse: the native call receives the translated text, so a later slot shuffle keeps it",
 		passed ~= horde and passed:find("20秒", 1, true))
 	RaidWarningFrame.slot1.SetText = function(_, value) warningText = value end
+	local lava = "Lava rain! Leave the impact circles and save room to dodge the breath."
+	warningText = lava
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("cue: an objective cue as a raid warning in Chinese", warningText, "熔岩之雨！离开落点圆圈，留出躲避龙息的空间。")
+	warningText = "Rift boss appeared"
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("cue: other warnings pass through", warningText, "Rift boss appeared")
+	local shown, size = lava, nil
+	local line = { GetObjectType = function() return "FontString" end, GetText = function() return shown end,
+		SetText = function(_, value) shown = value end, SetWidth = function() end,
+		GetStringWidth = function() return 500 end, GetStringHeight = function() return 30 end }
+	local objective = { SetSize = function(_, w, h) size = { w, h } end }
+	local backdrop = { GetRegions = function() return line end, GetParent = function() return objective end }
+	line.GetParent = function() return backdrop end
+	objective.GetChildren = function() return backdrop end
+	local other = { GetChildren = function() end }
+	UIParent.GetChildren = function() return other, objective end
+	compatHandlers.AZSBANNER("AZSBANNER;id=9;kind=objective;text=" .. lava)
+	eq("cue: the native objective line is written again in Chinese", shown, "熔岩之雨！离开落点圆圈，留出躲避龙息的空间。")
+	check("cue: the objective frame is sized as Banner.lua sizes it", size and size[1] == 376 and size[2] == 38)
+	shown = "Break the seal."
+	compatHandlers.AZSBANNER("AZSBANNER;id=10;kind=objective;text=Break the seal.")
+	eq("cue: a cue with no translation stays as the game sent it", shown, "Break the seal.")
+	locale, localeTime = "en", 1011
+	shown = lava
+	compatHandlers.AZSBANNER("AZSBANNER;id=11;kind=objective;text=" .. lava)
+	eq("cue: an English client keeps the English cue", shown, lava)
+	UIParent.GetChildren = nil
 	locale, localeTime, curseClock = "en", 1012, 360
 	local first = { id = 71, kind = "curse", text = AZS_BANNERS[1].text, time = localeTime }
 	AZS_BANNERS = { first }

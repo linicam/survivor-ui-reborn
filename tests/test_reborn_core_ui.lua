@@ -511,9 +511,34 @@ do
 	assert(Kind("Shared name", { claim = "elite", claimName = "Shared name", claimAt = 99.8 }) == "elite",
 		"a claimed plate takes its anchor's kind")
 	assert(Kind("Shared name", { claim = "elite", claimName = "Shared name", claimAt = 99 }) == "normal", "a stale claim lapses")
+	local held = { baseKind = "normal", claim = "guardian", claimName = "Shared name", claimAt = 99.9, lastHigh = 100 }
+	assert(resolve(held, "Shared name", false, 100) == "guardian")
+	held.claimAt = 90
+	assert(resolve(held, "Shared name", false, 100) == "guardian", "a missed claim keeps the plate's kind, so it stays shown")
+	held.lastHigh = 4800
+	assert(resolve(held, "Shared name", false, 100) == "normal", "another unit's max health drops the kept kind")
+	held.lastHigh = 100
+	assert(resolve(held, "Ghoul", false, 100) == "normal", "another name drops it")
 	assert(Kind("Ghoul") == "normal" and not enabled[switches[Kind("Ghoul")]])
 	assert(resolve({ baseKind = "elite" }, "Known fallback name", false, 100) == "elite")
 	print("PASS: anchor kinds by name and claim, mixed names, rift bosses and normal suppression")
+end
+
+do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local refresh, health = assert(Load("local kindByName = {}\n"
+		.. Section(source, "local liveKind = {}", "-- An enemy's kind by its name")
+		.. "return RefreshLiveKinds, function() return bossHealth end"))()
+	AZS_UNITS = { { kind = "final", id = 9001, name = "Deathwing", hp = 5290000, hpm = 14700000 },
+		{ kind = "boss", id = 9002, name = "Twin", hp = 1, hpm = 2 }, { kind = "boss", id = 9003, name = "Twin", hp = 2, hpm = 2 } }
+	AZS_UNITS_UPDATED = 1
+	refresh()
+	local list = health()
+	assert(list["9001"][1] == 5290000 and list["9001"][2] == 14700000 and list.Deathwing == list["9001"],
+		"a boss's health from the game's list, by its unit and its name")
+	assert(list.Twin == false and list["9003"][1] == 2, "a name two bosses share gives no health; each unit's still does")
+	AZS_UNITS, AZS_UNITS_UPDATED = nil, nil
+	print("PASS: a boss plate's health comes from the game's list of units, as the boss bars'")
 end
 
 do
@@ -571,6 +596,13 @@ do
 	projected = 0
 	claim()
 	assert(projected == 0, "no plate of an anchor's name: nothing projected")
+	local crowd = {}
+	for index = 1, 300 do crowd[index] = { id = "unit:" .. (1000 + index), kind = "elite", name = "Far elite", unit = tostring(1000 + index) } end
+	table.insert(crowd, anchors[1])
+	horror.claim = nil
+	set({ horror }, 1, crowd)
+	claim()
+	assert(horror.claim == "guardian", "hundreds of anchors elsewhere on the map still let a plate be claimed")
 	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
 	print("PASS: a large model's plate is claimed along its feet-to-overhead line, so its mark sits on the plate")
 end
@@ -615,7 +647,7 @@ end
 do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
 	local settings = assert(Load(Section(source, "local function ShowDefault", "local overlays =") .. "return Settings"))()
-	local kinds = { normal = false, elite = false, guardian = true, boss = true, rift = true, pet = false, totem = false, party = false }
+	local kinds = { normal = false, elite = true, guardian = true, boss = true, rift = true, pet = false, totem = false, party = false }
 	local function DefaultShown(db)
 		for kind, on in pairs(kinds) do
 			if db.show[kind] ~= on then return false end
@@ -624,7 +656,7 @@ do
 	end
 	SurvivorPlatesDB = nil
 	local fresh = settings()
-	assert(DefaultShown(fresh) and not fresh.hidden and fresh.defaults == 7, "a new install shows the guardians', bosses' and rift bosses' plates only")
+	assert(DefaultShown(fresh) and not fresh.hidden and fresh.defaults == 8, "a new install shows the elites', guardians', bosses' and rift bosses' plates only")
 	SurvivorPlatesDB = { defaults = 4, show = { normal = false, elite = true, guardian = true, boss = true,
 		pet = true, totem = true, party = true }, names = true, scale = 1.2 }
 	local earlier = settings()
@@ -640,9 +672,11 @@ do
 	SurvivorPlatesDB = { defaults = 6, show = { normal = false, elite = false, guardian = true, boss = false,
 		pet = false, totem = false, party = false } }
 	local six = settings()
-	assert(six.defaults == 7 and six.show.rift and not six.show.boss, "version 6: the rift bosses' plates on once, the rest as chosen")
+	assert(six.defaults == 8 and six.show.rift and six.show.elite and not six.show.boss, "version 6: the rift bosses' and elites' plates on once, the rest as chosen")
+	six.show.elite = false
+	assert(not settings().show.elite, "elites turned off afterwards stay off")
 	SurvivorPlatesDB = nil
-	print("PASS: Survivor Plates shows the guardians', bosses' and rift bosses' plates by default, once for earlier installs")
+	print("PASS: Survivor Plates shows the elites', guardians', bosses' and rift bosses' plates by default, once for earlier installs")
 end
 
 do

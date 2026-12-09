@@ -1638,6 +1638,76 @@ local function LocalizedCurseWarning(text)
 	return string.format(T("Curse: %s (%d sec)!"), label, tonumber(seconds)), id
 end
 
+-- The bosses' and arenas' objective cues (AZSBANNER, kind=objective in the
+-- native frame, else a raid warning): the game's content gives them in English
+-- and German only (0.8.15: cue, dodge, landed and the relays' collected,
+-- grounded and expired), so a Chinese client read them in English.
+local GAME_CUES = {
+	["Lava rain! Leave the impact circles and save room to dodge the breath."] = true,
+	["Deathwing draws breath. Step out of the cone and keep clear of the lava!"] = true,
+	["Frostfall! Hide behind a pillar, away from the impact in the center."] = true,
+	["Double Frostfall! Hide behind a pillar. When the second meteor falls, move to its sheltered side!"] = true,
+	["Illidan takes to the sky! Slay both Flames of Azzinoth to bring him down."] = true,
+	["The Flames of Azzinoth are slain. Illidan lands. Dodge his charges!"] = true,
+	["Shrine Keeper: Step into the center circle to collect a charge. Carry it to the nearby socket."] = true,
+	["Carry the charge to the marked socket."] = true,
+	["Jade Charge grounded."] = true,
+	["The charge faded. Start again in the center."] = true,
+	["Collect a Jade Charge at the center, then enter an outer circle. Ground both sockets."] = true,
+	["Jade Charge ready. Carry it to an outer circle."] = true,
+	["The practice circuit is complete."] = true,
+	["The circuit faded. It will reopen shortly."] = true,
+	["Draw power from the lattice and ground both vault nodes."] = true,
+	["Lattice charge ready. Move to a marked node."] = true,
+	["Node activated."] = true,
+	["Lattice charge lost. The source will reopen."] = true,
+	["Break through the hatch guard to open the next safe sector."] = true,
+	["The chamber is surging. Move to a marked safe sector."] = true,
+	["Collect lightning from the tower and ground both conductors."] = true,
+	["Tower charge ready. Move to a marked conductor."] = true,
+	["Conductor activated."] = true,
+	["Tower charge lost. The source will reopen."] = true,
+	["Realm of Doubt: take faith from the Heart to both seals."] = true,
+	["Faith kindled. Carry it to an unlit seal."] = true,
+	["Faith restored to the seal."] = true,
+	["Doubt returns. Gather faith at the Heart."] = true,
+	["Realm of Fear: get behind a marked pillar before Annihilation strikes."] = true,
+	["Realm of Despair: destroy Embodied Despair to break the Heart's protection."] = true,
+	["Carry a seed from the junction to each irrigation gate."] = true,
+	["Seed ready. Move to a marked gate."] = true,
+	["Gate activated."] = true,
+	["Seed lost. The source will reopen."] = true,
+	["The gates are open. Take shelter in a marked circle before the seed strikes."] = true,
+	["Draw from the basin and charge both marked pools in either order."] = true,
+	["Basin charge ready. Move to a marked pool."] = true,
+	["Pool activated."] = true,
+	["Basin charge lost. The source will reopen."] = true,
+	["Move to a marked refuge before the first avalanche."] = true,
+	["Two avalanches are coming from opposite sides. Follow the marked refuges."] = true,
+	["Take the signal from the center to either pin to divert the ram."] = true,
+	["Ram signal ready. Move to a marked pin."] = true,
+	["Pin activated."] = true,
+	["Ram signal lost. The source will reopen."] = true,
+	["Carry a channel marker to each bank before the water rises."] = true,
+	["Channel marker ready. Move to a marked bank."] = true,
+	["Bank activated."] = true,
+	["Channel marker lost. The source will reopen."] = true,
+	["Clear the scout guarding the last crossing."] = true,
+	["Defeat the runner in the molting lane before the brood hatches."] = true,
+	["A second runner is sealing the return lane. Clear it."] = true,
+	["Lift the spring ward from the center and carry it to the marked lantern."] = true,
+	["Spring ward collected."] = true,
+	["The spring seal is open."] = true,
+	["The lantern faded. Return to the spring."] = true,
+}
+
+local function GameCue(text)
+	if type(text) == "string" and GAME_CUES[text] and SurvivorUI_RebornActive() then
+		local translated = T(text)
+		if translated ~= text then return translated end
+	end
+end
+
 if RaidNotice_AddMessage then
 	local ShowNotice = RaidNotice_AddMessage
 	RaidNotice_AddMessage = function(frame, text, ...)
@@ -1646,8 +1716,45 @@ if RaidNotice_AddMessage then
 		if localized and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
 			SurvivorUI_RebornRecord("curse_warning", { effectId = id, displayed = true, text = localized })
 		end
-		return ShowNotice(frame, localized or text, ...)
+		return ShowNotice(frame, localized or GameCue(text) or text, ...)
 	end
+end
+
+-- Native Banner.lua shows an objective cue in a frame of its own, local to
+-- it: its line is found by the text it was just given, and written again.
+if AZS and type(AZS.On) == "function" then
+	local objectiveLine
+	local function ObjectiveLine(text)
+		if objectiveLine and objectiveLine:GetText() == text then return objectiveLine end
+		local frames = { UIParent:GetChildren() }
+		for index = 1, table.getn(frames) do
+			local inner = { frames[index]:GetChildren() }
+			for each = 1, table.getn(inner) do
+				local regions = { inner[each]:GetRegions() }
+				for region = 1, table.getn(regions) do
+					local line = regions[region]
+					if line.GetObjectType and line:GetObjectType() == "FontString" and line:GetText() == text then
+						objectiveLine = line
+						return line
+					end
+				end
+			end
+		end
+	end
+	-- Registered after Banner.lua's handler (AzerothSurvivors loads first), so
+	-- the native line already holds the text.
+	AZS.On("AZSBANNER", function(msg)
+		if not string.find(msg or "", ";kind=objective;", 1, true) then return end
+		local text = string.match(msg, ";text=(.*)$")
+		local translated = GameCue(text)
+		local line = translated and ObjectiveLine(text)
+		if not line then return end
+		line:SetText(translated)
+		-- As Banner.lua sizes it: 352 points across at most.
+		local width = math.max(1, math.ceil(math.min(line:GetStringWidth(), 352)))
+		line:SetWidth(width)
+		line:GetParent():GetParent():SetSize(width + 24, math.ceil(line:GetStringHeight()) + 8)
+	end)
 end
 
 -- Explicit ending banners observed in game: "涌动平息了。" ends the

@@ -260,6 +260,7 @@ end
 -- guardians are named as its elites (Elwynn's three). kindsVersion tells the
 -- plates to look again.
 local liveKind = {}
+local bossHealth = {}             -- [unit id or name] = { hp, hpm } of each the game lists; a shared name false
 local guardians = {}              -- [name] = the max health of each one alive
 local guardiansSeen = ""
 local liveUpdated
@@ -279,10 +280,15 @@ local function RefreshLiveKinds()
 	liveUpdated = AZS_UNITS_UPDATED
 	local changed = false
 	local found, seen = {}, ""
+	bossHealth = {}
 	for index = 1, table.getn(AZS_UNITS) do
 		local unit = AZS_UNITS[index]
 		local name = Field(unit, "name", 3)
 		local kind = Field(unit, "kind", 1)
+		local health = { tonumber(Field(unit, "hp", 4)) or 0, tonumber(Field(unit, "hpm", 5)) or 0 }
+		local id = Field(unit, "id", 2)
+		if id then bossHealth[tostring(id)] = health end
+		if name then bossHealth[name] = bossHealth[name] == nil and health or false end
 		if name and kind == "guardian" then
 			local most = tonumber(Field(unit, "hpm", 5)) or 0
 			found[name] = found[name] or {}
@@ -327,9 +333,9 @@ local function Classify(name, most)
 	return named or "normal"
 end
 
--- Reborn's defaults: the guardians', bosses' and rift bosses' plates, every other kind off.
+-- Reborn's defaults: the elites', guardians', bosses' and rift bosses' plates, every other kind off.
 local function ShowDefault(show)
-	show.normal, show.elite, show.guardian, show.boss, show.rift = false, false, true, true, true
+	show.normal, show.elite, show.guardian, show.boss, show.rift = false, true, true, true, true
 	show.pet, show.totem, show.party = false, false, false
 end
 
@@ -392,6 +398,11 @@ local function Settings()
 		db.defaults = 7
 		db.show.rift = true
 	end
+	-- The elites' plates too (asked by its user, 2026-12-09), on once for everyone.
+	if db.defaults < 8 then
+		db.defaults = 8
+		db.show.elite = true
+	end
 	db.scale = db.scale or 1
 	-- From v3.0.36 clicks go through the plates, as asked on Discord.
 	if db.clickThrough == nil then
@@ -452,8 +463,16 @@ end
 
 local function EnemyKind(overlay, name, isTarget, now)
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
-	if claimed then return overlay.claim, true end
+	if claimed then
+		overlay.keptKind, overlay.keptName, overlay.keptHigh = overlay.claim, name, overlay.lastHigh
+		return overlay.claim, true
+	end
 	if isTarget and targetKind then return targetKind, false end
+	-- A claim missed for a moment (its spot off the screen, a plate moved by
+	-- the crowd) keeps its kind while the plate keeps its name and max
+	-- health; else it fell back to its name's kind, often the rank and file's,
+	-- and the plate went out.
+	if overlay.keptName == name and overlay.keptHigh == overlay.lastHigh then return overlay.keptKind, false end
 	if name and named[name] ~= "mixed" and named[name] then return named[name], false end
 	return overlay.baseKind, false
 end
@@ -466,7 +485,7 @@ end
 -- C_NamePlate in its 0.8.15 exe), so nothing names a plate's unit.
 local function Claim()
 	local count = table.getn(anchors)
-	if count == 0 or count > 256 or shownCount == 0 then
+	if count == 0 or shownCount == 0 then
 		return
 	end
 	local now, taken, onPlates = GetTime(), {}, {}
@@ -635,6 +654,7 @@ end
 local PLATE_DEBUFFS = 8
 local DEBUFF_SIZE = 15
 local INSIDE_KINDS = { elite = true, guardian = true, boss = true, final = true, rift = true }
+local BOSS_KINDS = { boss = true, final = true, rift = true }
 local INSIDE_EVERY = 0.2
 local INSIDE_ROOM = 24          -- the health's share, at the bar's right end
 
@@ -1104,8 +1124,13 @@ local function Update(overlay, settings, hasTarget, now)
 		return
 	end
 
+	-- A boss's health as the game's list of units (the boss bars') has it:
+	-- Deathwing's plate stood at twice the share of his (seen 2026-12-09).
+	local game = BOSS_KINDS[kind] and (sure and bossHealth[overlay.unit] or bossHealth[name])
 	local share = 0
-	if low and high and high > low then
+	if game and game[2] > 0 then
+		share = math.max(0, math.min(1, game[1] / game[2]))
+	elseif low and high and high > low then
 		share = math.max(0, math.min(1, (stock.health:GetValue() - low) / (high - low)))
 	end
 	local across = math.floor(share * overlay.width * 2 + 0.5) / 2

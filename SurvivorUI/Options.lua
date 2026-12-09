@@ -10845,7 +10845,7 @@ do
 		Kit.Join(tab)
 
 		Kit.Foot(tab, { reset = Asked("Nameplates back to default?",
-			"The guardians', bosses' and rift bosses' plates; every other kind off, the enemies' and the friends'; your target's only with its kind; a name on every plate, the debuffs inside, overlapping, clicks through, V and Shift+V ignored, the first size. The key stays.", "Back to default",
+			"The elites', guardians', bosses' and rift bosses' plates; every other kind off, the enemies' and the friends'; your target's only with its kind; a name on every plate, the debuffs inside, overlapping, clicks through, V and Shift+V ignored, the first size. The key stays.", "Back to default",
 			function()
 				if SurvivorPlates_Defaults then
 					SurvivorPlates_Defaults()
