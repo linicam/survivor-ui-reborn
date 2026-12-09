@@ -379,7 +379,7 @@ local function KeepPiece(frame, label, xKey, yKey, point, default)
 	end
 	local function SavePiece()
 		SurvivorUIDB = SurvivorUIDB or {}
-		local x = point == "BOTTOMLEFT" and frame:GetLeft() or frame:GetLeft()
+		local x = frame:GetLeft()
 		local y = point == "BOTTOMLEFT" and frame:GetBottom() or frame:GetTop()
 		SurvivorUIDB[xKey] = math.floor(x + 0.5)
 		SurvivorUIDB[yKey] = math.floor(y + 0.5)
