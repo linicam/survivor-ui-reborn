@@ -593,35 +593,40 @@ hint:SetWidth(120)
 hint:SetHeight(32)
 hint:Hide()
 
--- Made the first time: the box is Run History's, which loads after this file.
-local function HintParts()
-	if hint.face then
+-- The box and the words over it (a hint's or a notice's), made the first time: the box is
+-- Run History's, which loads after this file.
+local function NoteParts(note, title, lineColor, line, badge)
+	if note.face then
 		return
 	end
 	if SurvivorUI_ResultBadge then
-		hint.look = SurvivorUI_ResultBadge(hint)
-		hint.look:SetAllPoints(hint)
-		hint.look.text:Hide()
-		hint.look.time:Hide()
-		SurvivorUI_SetResultBadge(hint.look, "guide", nil)
+		note.look = SurvivorUI_ResultBadge(note)
+		note.look:SetAllPoints(note)
+		note.look.text:Hide()
+		note.look.time:Hide()
+		if badge then
+			SurvivorUI_SetResultBadge(note.look, badge, nil)
+		end
 	else
-		hint:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-		hint:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+		note:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+		note:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
 	end
-	local face = CreateFrame("Frame", nil, hint)
-	face:SetAllPoints(hint)
-	face:SetFrameLevel(hint:GetFrameLevel() + 10)
-	hint.face = face
-	hint.title = face:CreateFontString(nil, "OVERLAY")
-	hint.title:SetFont(SurvivorUI_FONT, 8 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
-	hint.title:SetPoint("TOPLEFT", face, "TOPLEFT", 7, -5)
-	hint.title:SetTextColor(1, 1, 1)
-	hint.title:SetText(SurvivorUI_T("Questions about a mechanic?"))
-	hint.line = face:CreateFontString(nil, "OVERLAY")
-	hint.line:SetFont(SurvivorUI_FONT, 7 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
-	hint.line:SetPoint("TOPLEFT", hint.title, "BOTTOMLEFT", 0, -3)
-	hint.line:SetTextColor(1, 0.92, 0.65)
-	hint.line:SetText(SurvivorUI_T("Click: the Guide explains it"))
+	local face = CreateFrame("Frame", nil, note)
+	face:SetAllPoints(note)
+	face:SetFrameLevel(note:GetFrameLevel() + 10)
+	note.face = face
+	note.title = face:CreateFontString(nil, "OVERLAY")
+	note.title:SetFont(SurvivorUI_FONT, 8 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
+	note.title:SetPoint("TOPLEFT", face, "TOPLEFT", 7, -5)
+	note.title:SetTextColor(1, 1, 1)
+	note.title:SetText(title)
+	note.line = face:CreateFontString(nil, "OVERLAY")
+	note.line:SetFont(SurvivorUI_FONT, 7 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
+	note.line:SetPoint("TOPLEFT", note.title, "BOTTOMLEFT", 0, -3)
+	note.line:SetTextColor(lineColor[1], lineColor[2], lineColor[3])
+	if line then
+		note.line:SetText(line)
+	end
 	local close = CreateFrame("Button", nil, face)
 	close:SetWidth(12)
 	close:SetHeight(12)
@@ -631,9 +636,21 @@ local function HintParts()
 	close.text:SetPoint("CENTER", close, "CENTER", 0, 0)
 	close.text:SetText(SurvivorUI_T("x"))
 	close.text:SetTextColor(0.85, 0.85, 0.9)
-	close:SetScript("OnClick", function() hint:Hide() end)
+	close:SetScript("OnClick", function() note:Hide() end)
 	close:SetScript("OnEnter", function() this.text:SetTextColor(1, 1, 1) end)
 	close:SetScript("OnLeave", function() this.text:SetTextColor(0.85, 0.85, 0.9) end)
+end
+
+-- Under the mouse the box glows brighter, as Run History's does.
+local function NoteEnter()
+	if this.look then
+		this.look.hot = true
+	end
+end
+local function NoteLeave()
+	if this.look then
+		this.look.hot = nil
+	end
 end
 
 hint:SetScript("OnClick", function()
@@ -642,16 +659,8 @@ hint:SetScript("OnClick", function()
 		SurvivorUI_ToggleGuide()
 	end
 end)
-hint:SetScript("OnEnter", function()
-	if this.look then
-		this.look.hot = true
-	end
-end)
-hint:SetScript("OnLeave", function()
-	if this.look then
-		this.look.hot = nil
-	end
-end)
+hint:SetScript("OnEnter", NoteEnter)
+hint:SetScript("OnLeave", NoteLeave)
 hint:SetScript("OnUpdate", function()
 	this.age = this.age + arg1
 	local left = HINT_SECONDS - this.age
@@ -685,7 +694,8 @@ hintWatch:SetScript("OnUpdate", function()
 	hintPlayed = hintPlayed + 1
 	if hintPlayed >= HINT_DELAY then
 		SurvivorUIDB.guideHintSeen = true
-		HintParts()
+		NoteParts(hint, SurvivorUI_T("Questions about a mechanic?"), { 1, 0.92, 0.65 },
+			SurvivorUI_T("Click: the Guide explains it"), "guide")
 		hint:SetWidth(math.max(hint.title:GetStringWidth() + 24, hint.line:GetStringWidth() + 16))
 		Beside(hint, guideButton)
 		hint.age = 0
@@ -899,48 +909,6 @@ notice:SetWidth(120)
 notice:SetHeight(32)
 notice:Hide()
 
--- The box and the words over it, made the first time: the box is Run
--- History's, which loads after this file.
-local function NoticeParts()
-	if notice.face then
-		return
-	end
-	if SurvivorUI_ResultBadge then
-		notice.look = SurvivorUI_ResultBadge(notice)
-		notice.look:SetAllPoints(notice)
-		notice.look.text:Hide()
-		notice.look.time:Hide()
-	else
-		notice:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-		notice:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
-	end
-	local face = CreateFrame("Frame", nil, notice)
-	face:SetAllPoints(notice)
-	face:SetFrameLevel(notice:GetFrameLevel() + 10)
-	notice.face = face
-	notice.title = face:CreateFontString(nil, "OVERLAY")
-	notice.title:SetFont(SurvivorUI_FONT, 8 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
-	notice.title:SetPoint("TOPLEFT", face, "TOPLEFT", 7, -5)
-	notice.title:SetTextColor(1, 1, 1)
-	notice.title:SetText(SurvivorUI_T("Last run summary is available!"))
-	notice.line = face:CreateFontString(nil, "OVERLAY")
-	notice.line:SetFont(SurvivorUI_FONT, 7 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
-	notice.line:SetPoint("TOPLEFT", notice.title, "BOTTOMLEFT", 0, -3)
-	notice.line:SetTextColor(0.95, 0.95, 1)
-	local close = CreateFrame("Button", nil, face)
-	close:SetWidth(12)
-	close:SetHeight(12)
-	close:SetPoint("TOPRIGHT", face, "TOPRIGHT", -1, -1)
-	close.text = close:CreateFontString(nil, "OVERLAY")
-	close.text:SetFont(SurvivorUI_FONT, 8 + (SurvivorUI_FONT_BUMP or 0), "OUTLINE")
-	close.text:SetPoint("CENTER", close, "CENTER", 0, 0)
-	close.text:SetText(SurvivorUI_T("x"))
-	close.text:SetTextColor(0.85, 0.85, 0.9)
-	close:SetScript("OnClick", function() notice:Hide() end)
-	close:SetScript("OnEnter", function() this.text:SetTextColor(1, 1, 1) end)
-	close:SetScript("OnLeave", function() this.text:SetTextColor(0.85, 0.85, 0.9) end)
-end
-
 notice:SetScript("OnClick", function()
 	this:Hide()
 	local history = getglobal("SurvivorUILastRuns")
@@ -948,17 +916,8 @@ notice:SetScript("OnClick", function()
 		SurvivorUI_ShowLastRuns()
 	end
 end)
--- Under the mouse the box glows brighter, as Run History's does.
-notice:SetScript("OnEnter", function()
-	if this.look then
-		this.look.hot = true
-	end
-end)
-notice:SetScript("OnLeave", function()
-	if this.look then
-		this.look.hot = nil
-	end
-end)
+notice:SetScript("OnEnter", NoteEnter)
+notice:SetScript("OnLeave", NoteLeave)
 -- In over a third of a second, out the same way after its time.
 notice:SetScript("OnUpdate", function()
 	this.age = this.age + arg1
@@ -992,7 +951,7 @@ function SurvivorUI_HistoryNotice(force, look)
 	if not look then
 		SurvivorUIDB.historyNoticed = run.at
 	end
-	NoticeParts()
+	NoteParts(notice, SurvivorUI_T("Last run summary is available!"), { 0.95, 0.95, 1 })
 	local color = RESULT_COLORS[kind]
 	local seconds = kind == "endless" and run.endless and run.endless.time or run.time
 	if notice.look then
