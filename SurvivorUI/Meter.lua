@@ -246,13 +246,17 @@ end
 
 local function StartMove()
 	if SurvivorUI_MoveKeyDown() then
+		meter.moving = true
 		meter:StartMoving()
 	end
 end
 
 local function StopMove()
 	meter:StopMovingOrSizing()
-	SavePlace()
+	if meter.moving then
+		meter.moving = nil
+		SavePlace()
+	end
 end
 
 meter:SetScript("OnDragStart", StartMove)

@@ -114,8 +114,19 @@ local function RestorePlace()
 end
 SurvivorUI_PlaceTracker = RestorePlace
 
-head:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then head:StartMoving() end end)
-head:SetScript("OnDragStop", function() head:StopMovingOrSizing() SavePlace() end)
+head:SetScript("OnDragStart", function()
+	if SurvivorUI_MoveKeyDown() then
+		head.moving = true
+		head:StartMoving()
+	end
+end)
+head:SetScript("OnDragStop", function()
+	head:StopMovingOrSizing()
+	if head.moving then
+		head.moving = nil
+		SavePlace()
+	end
+end)
 
 local function HeadText(size, flags, justify)
 	local text = head:CreateFontString(nil, "OVERLAY")

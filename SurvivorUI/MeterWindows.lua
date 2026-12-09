@@ -283,12 +283,16 @@ local function Window(index)
 	-- Moved with Alt held, as every piece; the bars lend their drag too.
 	window.StartMove = function()
 		if SurvivorUI_MoveKeyDown() then
+			window.moving = true
 			window:StartMoving()
 		end
 	end
 	window.StopMove = function()
 		window:StopMovingOrSizing()
-		SavePlace(window)
+		if window.moving then
+			window.moving = nil
+			SavePlace(window)
+		end
 	end
 	window:SetScript("OnDragStart", window.StartMove)
 	window:SetScript("OnDragStop", window.StopMove)

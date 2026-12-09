@@ -312,8 +312,19 @@ local function Title(text, tip)
 	handle:SetHeight(TITLE_HEIGHT - 6)
 	handle:EnableMouse(true)
 	handle:RegisterForDrag("LeftButton")
-	handle:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then panel:StartMoving() end end)
-	handle:SetScript("OnDragStop", function() panel:StopMovingOrSizing() SavePanel() end)
+	handle:SetScript("OnDragStart", function()
+		if SurvivorUI_MoveKeyDown() then
+			panel.moving = true
+			panel:StartMoving()
+		end
+	end)
+	handle:SetScript("OnDragStop", function()
+		panel:StopMovingOrSizing()
+		if panel.moving then
+			panel.moving = nil
+			SavePanel()
+		end
+	end)
 	handle:SetScript("OnEnter", function()
 		Beside(this, panel)
 		GameTooltip:SetText(SurvivorUI_T(text), 1, 0.82, 0)

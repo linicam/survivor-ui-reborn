@@ -420,12 +420,16 @@ local function Bar(index)
 	bar:RegisterForDrag("LeftButton")
 	bar:SetScript("OnDragStart", function()
 		if SurvivorUI_MoveKeyDown() then
+			holder.moving = true
 			holder:StartMoving()
 		end
 	end)
 	bar:SetScript("OnDragStop", function()
 		holder:StopMovingOrSizing()
-		SavePlace()
+		if holder.moving then
+			holder.moving = nil
+			SavePlace()
+		end
 	end)
 	bar:SetScript("OnEnter", function()
 		Light(this)

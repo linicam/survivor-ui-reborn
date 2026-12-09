@@ -106,8 +106,23 @@ local function DefaultPlace(again)
 	end
 end
 
-log:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then log:StartMoving() end end)
-log:SetScript("OnDragStop", function() log:StopMovingOrSizing() SavePlace() end)
+local function StartMove()
+	if SurvivorUI_MoveKeyDown() then
+		log.moving = true
+		log:StartMoving()
+	end
+end
+
+local function StopMove()
+	log:StopMovingOrSizing()
+	if log.moving then
+		log.moving = nil
+		SavePlace()
+	end
+end
+
+log:SetScript("OnDragStart", StartMove)
+log:SetScript("OnDragStop", StopMove)
 
 -- The title on a band in the panels' shade, as wide as the rows, the run's
 -- marks at its other end.
@@ -136,8 +151,8 @@ head:SetHeight(16)
 head:SetWidth(20)
 head:EnableMouse(true)
 head:RegisterForDrag("LeftButton")
-head:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then log:StartMoving() end end)
-head:SetScript("OnDragStop", function() log:StopMovingOrSizing() SavePlace() end)
+head:SetScript("OnDragStart", StartMove)
+head:SetScript("OnDragStop", StopMove)
 
 ------------------------------------------------------------------------------
 -- The pieces the hero has worn in a run, by name, with their links: the game's
@@ -247,8 +262,8 @@ local function Bar(index)
 	end)
 	bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	bar:RegisterForDrag("LeftButton")
-	bar:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then log:StartMoving() end end)
-	bar:SetScript("OnDragStop", function() log:StopMovingOrSizing() SavePlace() end)
+	bar:SetScript("OnDragStart", StartMove)
+	bar:SetScript("OnDragStop", StopMove)
 	bars[index] = bar
 	return bar
 end
