@@ -2752,6 +2752,14 @@ function Jewel.CapTip()
 	SolidTip()
 end
 
+-- The gold wash the addon's rows wear under the mouse (RebornProgressionView's).
+function Jewel.Glow(button)
+	local glow = button:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetTexture(FLAT)
+	glow:SetAllPoints(button)
+	glow:SetVertexColor(1, 0.82, 0, 0.10)
+end
+
 local function BuildJewels(page)
 	page.kind, page.rarity = 1, 5
 	Title(page, SurvivorUI_T("Jewels: nothing is rolled"))
@@ -2805,7 +2813,7 @@ local function BuildJewels(page)
 		row.stripe:SetTexture(FLAT)
 		row.stripe:SetAllPoints(row)
 		row.stripe:SetVertexColor(1, 1, 1, math.mod(index, 2) == 1 and 0.04 or 0)
-		row:SetHighlightTexture(HIGHLIGHT, "ADD")
+		Jewel.Glow(row)
 		row.icon = row:CreateTexture(nil, "ARTWORK")
 		row.icon:SetWidth(Jewel.ICON)
 		row.icon:SetHeight(Jewel.ICON)
@@ -2831,7 +2839,7 @@ local function BuildJewels(page)
 		row.cap:SetHeight(Jewel.ICON - 2)
 		row.cap.icon = row.cap:CreateTexture(nil, "ARTWORK")
 		row.cap.icon:SetAllPoints(row.cap)
-		row.cap:SetHighlightTexture(HIGHLIGHT, "ADD")
+		Jewel.Glow(row.cap)
 		row.cap.row = row
 		row.cap:SetScript("OnEnter", Jewel.CapTip)
 		row.cap:SetScript("OnLeave", CloseTip)
