@@ -92,12 +92,6 @@ local function Running()
 	return phase and phase ~= "ready"
 end
 
--- On, and the game sharing its meter: the run panel asks, to leave its crit
--- list out.
-function SurvivorUI_MeterActive()
-	return Settings().meter and AZS_GetMeter ~= nil
-end
-
 ------------------------------------------------------------------------------
 -- The frame: a title line, then room for every bar from the start, so its size
 -- holds through a run. At the bottom of the right column, under the run panel.
@@ -335,18 +329,6 @@ local function SetView(index, passing)
 	end
 	meter.title:SetText(SurvivorUI_T(VIEWS[index].title))
 	FitTitle()
-end
-
--- A page by its key ("damage", "healing", "boss", "party"...), as its button:
--- true if the game shares it now.
-function SurvivorUI_SetMeterView(key)
-	for index = 1, table.getn(VIEWS) do
-		if VIEWS[index].key == key and VIEWS[index].get() then
-			SetView(index)
-			return true
-		end
-	end
-	return false
 end
 
 titleButton:RegisterForDrag("LeftButton")
@@ -1366,13 +1348,9 @@ local function Roman(number)
 	return text
 end
 
--- A source's rank as the meter shows it after the name, and a number in Roman
--- numerals (the last runs, RunHistory.lua).
+-- A source's rank as the meter shows it after the name (the last runs,
+-- RunHistory.lua).
 SurvivorUI_MeterRank = RankOf
-
-function SurvivorUI_Roman(number)
-	return Roman(tonumber(number) or 0)
-end
 
 -- A spell's rank as the tooltips show it, "Rank 63", or as the meter does
 -- after a name (bare), "Fireball  63"; LXIII in both with the Roman ranks on
@@ -1439,12 +1417,6 @@ function SurvivorUI_SpellButton(name)
 	end
 	local index = SpellIndex(English(name))
 	return index and getglobal("ActionButton"..SurvivorUI_SpellSlot(index))
-end
-
--- A source's share of the meter's damage as shown, 0 to 1, or nil.
-local shares = {}
-function SurvivorUI_MeterShare(name)
-	return shares[name]
 end
 
 -- The numbers' columns, from the bar's right end: the share, then the amount;
@@ -2052,14 +2024,7 @@ local function ShowRoll(window, skip, shown)
 end
 
 local function Draw()
-	-- The build list's shares are always the damage's.
 	local damage, damageTotal, damageRate = DamageLines()
-	for name in pairs(shares) do
-		shares[name] = nil
-	end
-	for index = 1, table.getn(damage) do
-		shares[damage[index].name] = damage[index].share
-	end
 
 	local key = VIEWS[view].key
 	-- Load-time labels are English until the words arrive, and the Retell
@@ -2223,12 +2188,6 @@ SurvivorUI_MeterFold = Folded
 -- and the NOW rate (a page's total climbing over the last seconds).
 function SurvivorUI_MeterMainPage()
 	return VIEWS[view].key
-end
-
--- How many lines the main window shows (its size follows the screen): the
--- other windows take the same.
-function SurvivorUI_MeterLineCount()
-	return shownLines
 end
 
 function SurvivorUI_MeterShowing()
