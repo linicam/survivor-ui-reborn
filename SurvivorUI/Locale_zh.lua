@@ -496,7 +496,6 @@ SurvivorUI_WORDS.zh = {
 	["Stat cap"] = "属性上限",
 	["At cap"] = "已达上限",
 	["Current effect"] = "当前效果",
-	["Partial snapshot"] = "数据不完整",
 	["Use /sui reborn record start, stop or status to manage diagnostics."] = "请用 /sui reborn record start、stop 或 status 管理诊断。",
 	["Reborn diagnostics: /sui reborn probe | record status | record auto on/off | record combat on/off"] = "Reborn 诊断：/sui reborn probe | record status | record auto on/off | record combat on/off",
 	["Manual checks: boss | abilities | jewelry raw | upgrades | curses | tooltip <key-or-slot>"] = "手动查询：boss | abilities | jewelry raw | upgrades | curses | tooltip <技能标识或栏位>",
