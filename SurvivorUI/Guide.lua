@@ -2756,6 +2756,7 @@ end
 function Jewel.Glow(button)
 	local glow = button:CreateTexture(nil, "HIGHLIGHT")
 	glow:SetTexture(FLAT)
+	glow:SetBlendMode("ADD")
 	glow:SetAllPoints(button)
 	glow:SetVertexColor(1, 0.82, 0, 0.10)
 end

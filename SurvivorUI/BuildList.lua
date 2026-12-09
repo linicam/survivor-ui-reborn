@@ -938,7 +938,7 @@ end
 -- The cooldowns, all alike, a point smaller when the language's words make
 -- one wider than its column ("8.6 Sek."), then without the space before the
 -- word ("8.6Sek."), then a point smaller again: each text measured once, on a
--- probe; the rows' font set only when that changes (see Bold). English's fit.
+-- probe; the rows' font set only when that changes. English's fit.
 local CD_STEPS = { { 8 }, { 7 }, { 7, true }, { 6, true } }   -- size, the space out
 local cdProbe = list:CreateFontString(nil, "OVERLAY")
 cdProbe:Hide()

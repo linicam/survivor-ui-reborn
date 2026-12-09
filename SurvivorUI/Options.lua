@@ -3188,7 +3188,7 @@ do
 		if slain >= 4 then
 			m.goal, m.goalColor = SurvivorUI_T("4/4 by 8:00 · done"), { 0.35, 0.90, 0.40 }
 		elseif time < 480 then
-			m.goal, m.goalColor = SurvivorUI_TF("{1}/4 by 8:00 · {2}", slain, TR.Clock(480 - time, true)), { 0.9, 0.9, 0.92 }
+			m.goal, m.goalColor = SurvivorUI_TF("{1}/4 by 8:00 · {2}", slain, TR.Clock(math.ceil(480 - time))), { 0.9, 0.9, 0.92 }
 		else
 			m.goal, m.goalColor = SurvivorUI_TF("{1}/4 by 8:00", slain), TR.DIM
 		end
