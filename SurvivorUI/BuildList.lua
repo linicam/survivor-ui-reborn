@@ -55,12 +55,7 @@ local function Bare(key)
 	return db and db.noBackgrounds and not (db.noBackgroundsOff and db.noBackgroundsOff[key]) or false
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 -- The action button of the spell at this index of the game's list (Meter.lua,
 -- SurvivorUI_SpellSlot: the list's order, unless a spell was dragged
@@ -641,16 +636,6 @@ local function FitSpell(row, name, tag)
 	nameProbe:SetText("")
 end
 
--- The top spell's name and rank a point larger, a touch brighter; set only
--- when it changes, since setting a font costs the engine every time.
-local function Bold(row, bold)
-	if row.bold ~= bold then
-		row.bold = bold
-		row.name:SetFont(SurvivorUI_FONT, 9 + FONT_BUMP + (bold and 1 or 0), "OUTLINE")
-		row.rank:SetFont(SurvivorUI_FONT, 10 + FONT_BUMP + (bold and 1 or 0), "OUTLINE")
-	end
-end
-
 -- A spell's row filled with its color, the text light over it; an empty slot
 -- or the racial only a faint wash, the text in the color.
 local function Paint(row, color, alpha, filled)
@@ -953,7 +938,7 @@ end
 -- The cooldowns, all alike, a point smaller when the language's words make
 -- one wider than its column ("8.6 Sek."), then without the space before the
 -- word ("8.6Sek."), then a point smaller again: each text measured once, on a
--- probe; the rows' font set only when that changes (see Bold). English's fit.
+-- probe; the rows' font set only when that changes. English's fit.
 local CD_STEPS = { { 8 }, { 7 }, { 7, true }, { 6, true } }   -- size, the space out
 local cdProbe = list:CreateFontString(nil, "OVERLAY")
 cdProbe:Hide()
@@ -1594,11 +1579,11 @@ local function SpellSlotFor(key)
 end
 
 -- The build as the Reborn snapshot sees it, or nil to keep the original
--- AZS_SPELLS behaviour: { actives, racial, passives }. In Reborn the
--- racial is always nil: SurvivorUI_RebornAbilities() re-homes genuine
--- kind="racial" entries into the active/passive lists, so there is no
--- racial row, tag, or reserved slot to draw. The original game's
--- last-entry-is-the-racial behaviour is untouched.
+-- AZS_SPELLS behaviour: actives, passives, all. Reborn has no racial row:
+-- SurvivorUI_RebornAbilities() re-homes genuine kind="racial" entries into
+-- the active/passive lists, so there is no racial row, tag, or reserved
+-- slot to draw. The original game's last-entry-is-the-racial behaviour is
+-- untouched.
 local function RebornBuild()
 	if not SurvivorUI_RebornAbilities then
 		return nil
@@ -1607,7 +1592,7 @@ local function RebornBuild()
 	if not data.complete then
 		return nil
 	end
-	return data.actives, nil, data.passives, data.all
+	return data.actives, data.passives, data.all
 end
 
 local function Draw()
@@ -1632,14 +1617,12 @@ local function Draw()
 			PlaceRow(rows[index])
 		end
 	end
-	-- Reborn (snapshot present): actives are the slotted list and
-	-- passives get their own rows under them, tagged "(passive)".
-	-- There is no racial row: RebornBuild() returns no racial, the
-	-- snapshot's kind="racial" entries having been re-homed into the
-	-- active/passive lists. Otherwise the original assumption holds:
-	-- AZS_SPELLS is 6 slotted actives plus the racial last.
-	local spells, count, slotted, racialEntry, passiveEntries
-	local rebornActives, rebornRacial, rebornPassives, rebornAll = RebornBuild()
+	-- Reborn (snapshot present): actives and passives in one list in bar
+	-- order. There is no racial row: the snapshot's kind="racial" entries
+	-- are re-homed into the active/passive lists. Otherwise the original
+	-- assumption holds: AZS_SPELLS is 6 slotted actives plus the racial last.
+	local spells, count, slotted, racialEntry
+	local rebornActives, rebornPassives, rebornAll = RebornBuild()
 	if rebornActives then
 		-- One list in bar order: actives follow the bar, passives sit
 		-- where the snapshot learned them among the actives, and a
@@ -1690,15 +1673,12 @@ local function Draw()
 		spells = combined
 		count = table.getn(spells)
 		slotted = count
-		racialEntry = nil
-		passiveEntries = {}
 	else
 		spells = AZS_SPELLS or {}
 		count = table.getn(spells)
 		-- The racial comes last in the game's list and takes no slot.
 		slotted = math.max(0, count - 1)
 		racialEntry = count >= 1 and spells[count] or nil
-		passiveEntries = {}
 	end
 	-- Reborn: skill-bar order, so the list reads as the bar does.
 	-- Original game: highest rank first. Reborn actives can number
@@ -1739,8 +1719,7 @@ local function Draw()
 		end
 	end
 	-- The row under the actives: the racial in the original game, no
-	-- row at all in Reborn. Passives follow it (original: none) or
-	-- follow the actives directly (Reborn).
+	-- row at all in Reborn.
 	if not rebornActives then
 		local racialRow = Row(SLOTS + 1)
 		racialRow.icon:SetVertexColor(1, 1, 1)
@@ -1751,25 +1730,12 @@ local function Draw()
 			racialRow:Hide()
 		end
 	end
-	-- Passives (Reborn only): one row each, snapshot order with
-	-- racial passives last, directly under the actives.
-	local passiveCount = table.getn(passiveEntries)
-	local passiveBase = rebornActives and activeSlots or SLOTS + 1
-	local passiveOrder = PassiveOrder(passiveEntries)
-	for place = 1, passiveCount do
-		local row = Row(passiveBase + place)
-		row.icon:SetVertexColor(1, 1, 1)
-		Fill(row, passiveEntries[passiveOrder[place]], SpellSlotFor(Field(passiveEntries[passiveOrder[place]], "key", 1)), false)
-		Border(row, row.color, 0.3)
-	end
-	for index = passiveBase + passiveCount + 1, table.getn(rows) do
+	for index = (rebornActives and activeSlots or SLOTS + 1) + 1, table.getn(rows) do
 		if rows[index] then
 			rows[index]:Hide()
 		end
 	end
-	if passiveCount > 0 then
-		list:SetHeight(TITLE_HEIGHT + HEAD_HEIGHT + (passiveBase + passiveCount) * ROW_HEIGHT + 6)
-	elseif rebornActives then
+	if rebornActives then
 		list:SetHeight(TITLE_HEIGHT + HEAD_HEIGHT + activeSlots * ROW_HEIGHT + 6)
 	else
 		list:SetHeight(LIST_HEIGHT)
@@ -2683,15 +2649,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if (settings.buildList and not settings.gameBuildToo) or settings.noGameBuild then
-		if AZS_IsHudShown("build") then
-			AZS_SetHudShown("build", false)
-			settings.hidGameBuild = true
-		end
-	elseif settings.hidGameBuild then
-		AZS_SetHudShown("build", true)
-		settings.hidGameBuild = nil
-	end
+	SurvivorUI_GameHudAway("build", (settings.buildList and not settings.gameBuildToo) or settings.noGameBuild, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").
@@ -2706,29 +2664,12 @@ function SurvivorUI_BuildSnapshot()
 	-- Reborn: the snapshot's actives + passives (no racial: re-homed),
 	-- not "all but the last entry are actives and the last is the
 	-- racial".
-	local rebornActives, rebornRacial, rebornPassives = RebornBuild()
+	local rebornActives, rebornPassives = RebornBuild()
 	local complete
 	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() then complete = rebornActives ~= nil end
-	local spells, count
-	if rebornActives then
-		spells = rebornActives
-		count = table.getn(spells)
-	else
-		spells = AZS_SPELLS or {}
-		count = table.getn(spells)
-	end
-	local order = {}
-	for index = 1, rebornActives and count or math.max(0, count - 1) do
-		table.insert(order, index)
-	end
-	table.sort(order, function(a, b)
-		local ra = tonumber(Field(spells[a], "rank", 3)) or 0
-		local rb = tonumber(Field(spells[b], "rank", 3)) or 0
-		if ra ~= rb then
-			return ra > rb
-		end
-		return a < b
-	end)
+	local spells = rebornActives or AZS_SPELLS or {}
+	local count = table.getn(spells)
+	local order = RankOrder(spells, rebornActives and count or math.max(0, count - 1))
 	local list = {}
 	local showRange, showCooldown = Shows()
 	local function Add(entry, slot, racial)
@@ -2754,9 +2695,6 @@ function SurvivorUI_BuildSnapshot()
 		end
 	end
 	if rebornActives then
-		if rebornRacial then
-			Add(rebornRacial, SpellSlotFor(Field(rebornRacial, "key", 1)), true)
-		end
 		for index = 1, table.getn(rebornPassives) do
 			Add(rebornPassives[index], SpellSlotFor(Field(rebornPassives[index], "key", 1)), false)
 		end
@@ -2892,14 +2830,9 @@ function SurvivorUI_BuildRows()
 		return nil
 	end
 	-- Reborn: snapshot actives + passives when present (no racial).
-	local rebornActives, rebornRacial, rebornPassives = RebornBuild()
-	local spells, count
-	if rebornActives then
-		spells, count = rebornActives, table.getn(rebornActives)
-	else
-		spells = AZS_SPELLS
-		count = table.getn(spells)
-	end
+	local rebornActives, rebornPassives = RebornBuild()
+	local spells = rebornActives or AZS_SPELLS
+	local count = table.getn(spells)
 	local order = rebornActives and BarOrder(spells, count) or RankOrder(spells, math.max(0, count - 1))
 	local showRange, showCooldown = Shows()
 	local shown = {}
@@ -2938,9 +2871,6 @@ function SurvivorUI_BuildRows()
 		end
 	end
 	if rebornActives then
-		if rebornRacial then
-			Add(rebornRacial, SpellSlotFor(Field(rebornRacial, "key", 1)), true)
-		end
 		local passiveOrder = PassiveOrder(rebornPassives)
 		for index = 1, table.getn(rebornPassives) do
 			Add(rebornPassives[passiveOrder[index]], SpellSlotFor(Field(rebornPassives[passiveOrder[index]], "key", 1)), false)

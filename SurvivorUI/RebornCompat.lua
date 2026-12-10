@@ -640,68 +640,7 @@ function SurvivorUI_RebornNextBossText(nextBoss)
 	if nextBoss.mode == "up" then
 		return SurvivorUI_T("Boss up"), false
 	end
-	if nextBoss.mode == "none" then
-		return nil, false
-	end
 	return nil, false
-end
-
--- The schedule's next due row, if any (re-reads AZS_SCHEDULE every call;
--- the game replaces the table on every line).
-function SurvivorUI_RebornScheduleNext()
-	local schedule = AZS_SCHEDULE
-	if type(schedule) ~= "table" then
-		return nil, nil
-	end
-	for index = 1, table.getn(schedule) do
-		local entry = schedule[index]
-		if Field(entry, "state", 5) == "due" then
-			return entry, index
-		end
-	end
-	return nil, nil
-end
-
--- Bosses alive right now, via the documented getters when present, else
--- AZS_UNITS. Returns an array of { name, hp, hpm, final, enraged }.
-function SurvivorUI_RebornLiveBosses()
-	local out = {}
-	if AZS_GetBosses then
-		local ok, bosses = pcall(AZS_GetBosses)
-		if ok and type(bosses) == "table" then
-			for i = 1, table.getn(bosses) do
-				local b = bosses[i]
-				if type(b) == "table" then
-					table.insert(out, {
-						name = Field(b, "name", 2),
-						hp = Num(Field(b, "hp", 3)),
-						hpm = Num(Field(b, "hpm", 4)),
-						final = Field(b, "final", 5) == true or Num(Field(b, "final", 5)) == 1,
-						enraged = Field(b, "enraged", 6) == true or Num(Field(b, "enraged", 6)) == 1,
-					})
-				end
-			end
-			return out
-		end
-	end
-	-- Fallback: AZS_UNITS { kind, id, name, hp, hpm, state }.
-	local units = AZS_UNITS
-	if type(units) == "table" then
-		for i = 1, table.getn(units) do
-			local u = units[i]
-			local kind = Field(u, "kind", 1)
-			if kind == "boss" or kind == "final" or kind == "rift" then
-				table.insert(out, {
-					name = Field(u, "name", 3),
-					hp = Num(Field(u, "hp", 4)),
-					hpm = Num(Field(u, "hpm", 5)),
-					final = kind == "final",
-					enraged = Num(Field(u, "state", 6)) == 1,
-				})
-			end
-		end
-	end
-	return out
 end
 
 ------------------------------------------------------------------------------
@@ -727,18 +666,14 @@ local function NormaliseAbility(entry, fromSpells)
 	if fromSpells then
 		-- Missing stays missing (nil), never zero: a spells row
 		-- without a rank must not overwrite snapshot metadata.
-		local function NumOrNil(v)
-			local n = tonumber(v)
-			return n
-		end
 		return {
 			key = key,
-			spell = NumOrNil(Field(entry, "spell", 2)),
-			rank = NumOrNil(Field(entry, "rank", 3)),
+			spell = tonumber(Field(entry, "spell", 2)),
+			rank = tonumber(Field(entry, "rank", 3)),
 			passive = false,
 			kind = nil,
-			cd = NumOrNil(Field(entry, "cd", 4)),
-			cdmax = NumOrNil(Field(entry, "cdmax", 5)),
+			cd = tonumber(Field(entry, "cd", 4)),
+			cdmax = tonumber(Field(entry, "cdmax", 5)),
 			name = nil, icon = nil, text = nil,
 			fromSpells = true,
 		}
@@ -910,9 +845,7 @@ function SurvivorUI_RebornAbilities()
 	-- The snapshot table is replaced on every line: re-read it when its
 	-- stamp moved, and re-request (throttled) when it is still empty.
 	if AZS_ABILITIES_UPDATED ~= abilitiesStamp or AZS_SPELLS_UPDATED ~= spellsStamp
-		or AZS_ABILITIES ~= observedAbilityTable or AZS_SPELLS ~= observedSpellsTable then
-		RefreshAbilitiesCache()
-	elseif not abilitiesCache then
+		or AZS_ABILITIES ~= observedAbilityTable or AZS_SPELLS ~= observedSpellsTable or not abilitiesCache then
 		RefreshAbilitiesCache()
 	end
 	if (not abilitiesCache or table.getn(abilitiesCache) == 0 or requireAbilityRequest) and AZS_RequestAbilities then
@@ -920,10 +853,7 @@ function SurvivorUI_RebornAbilities()
 	end
 	local all = abilitiesCache or {}
 	local actives, passives, racials = {}, {}, {}
-	local fromAbilities = false
-	if acceptedAbilities then
-		fromAbilities = true
-	end
+	local fromAbilities = acceptedAbilities and true or false
 	for i = 1, table.getn(all) do
 		local a = all[i]
 		if a.passive then
@@ -1124,10 +1054,6 @@ function SurvivorUI_RebornRequestAbilities(force)
 		SurvivorUI_RebornRecord("abilities_request", { signature = signature, forced = force == true, racialDue = racialDue or nil })
 	end
 	return true
-end
-
-function SurvivorUI_RebornAbilitiesRequested()
-	return abilitiesRequested
 end
 
 -- Register the AZSABILITIES handler as soon as the router exists; if it
@@ -1534,66 +1460,51 @@ end
 -- the buff when one is present.
 -- Stable internal effect identifiers: acquisitions and endings are
 -- matched by ID, never by localized display text.
-local function CurseEffectId(text)
-	local pct = string.match(text, "(%d+)%%")
-	if text == "орда накатывает волной" or string.find(text, "орда накатывает волной (", 1, true) then
-		return "horde_surge", nil, false, true
-	end
-	if string.match(text, "^ты получаешь на %d+%% больше урона$") then
-		return "damage_taken", pct, false, true
-	end
-	if string.match(text, "^враги движутся на %d+%% быстрее$") then
-		return "enemy_speed", pct, false, true
-	end
+-- First match wins: { id, patterns, pct, event-based, verified }. A pattern
+-- given as a table matches when all of its parts are found. pct "first" is
+-- the text's first N%, "capture" the matched pattern's own capture.
+local CURSE_EFFECTS = {
+	{ "horde_surge", { "^орда накатывает волной$", "орда накатывает волной %(" }, nil, false, true },
+	{ "damage_taken", { "^ты получаешь на %d+%% больше урона$" }, "first", false, true },
+	{ "enemy_speed", { "^враги движутся на %d+%% быстрее$" }, "first", false, true },
 	-- Session 038 records the server text with the possessive: "твоё исцеление снижено на 60%".
-	if string.match(text, "^исцеление снижено на %d+%%$") or string.match(text, "^твоё исцеление снижено на %d+%%$") then
-		return "healing_reduced", pct, false, true
-	end
-	if string.find(text, "精英正在伏击", 1, true) then
-		return "elite_ambush", nil, true
-	end
+	{ "healing_reduced", { "^исцеление снижено на %d+%%$", "^твоё исцеление снижено на %d+%%$" }, "first", false, true },
+	{ "elite_ambush", { "精英正在伏击" }, nil, true },
 	-- Session 038 seq 558: an instant horde with no duration and no hex row.
-	if string.find(text, "怪潮蜂拥而至", 1, true) then
-		return "horde_rush", nil, true
-	end
+	{ "horde_rush", { "怪潮蜂拥而至" }, nil, true },
 	-- The server's own zhCN curse texts, recorded in earlier sessions.
-	pct = string.match(text, "受到伤害增加(%d+)%%") or string.match(text, "受到的伤害提高(%d+)%%")
-	if pct then return "damage_taken", pct, false end
-	pct = string.match(text, "敌人移动速度提高(%d+)%%")
-	if pct then return "enemy_speed", pct, false end
-	pct = string.match(text, "受到的治疗降低(%d+)%%")
-	if pct then return "healing_reduced", pct, false end
-	if string.find(text, "潮涌动", 1, true) then
-		return "horde_surge", nil, false
-	end
-	pct = string.match(text, "(%d+)%%")
-	if string.find(text, "ты получаешь на", 1, true) and string.find(text, "больше урона", 1, true) then
-		return "damage_taken", pct, false
-	end
-	if string.find(text, "получаемый урон", 1, true) or string.find(text, "урон по вам", 1, true) then
-		return "damage_taken", pct, false
-	end
-	if string.find(text, "исцеление", 1, true) or string.find(text, "лечение", 1, true) then
-		return "healing_reduced", pct, false
-	end
-	if string.find(text, "скорость врагов", 1, true) or string.find(text, "враги быстрее", 1, true)
-		or string.find(text, "враги движутся на %d+%% быстрее") then
-		return "enemy_speed", pct, false
-	end
-	if string.find(text, "орда", 1, true) then
-		return "horde_surge", pct, false
-	end
-	pct = string.match(text, "урон снижен на (%d+)%%")
-	if pct then
-		return "damage_reduced", pct, false
-	end
-	pct = string.match(text, "скорость снижена на (%d+)%%")
-	if pct then
-		return "movement_reduced", pct, false
-	end
-	pct = string.match(text, "перезарядка увеличена на (%d+)%%")
-	if pct then
-		return "cooldown_increased", pct, false
+	{ "damage_taken", { "受到伤害增加(%d+)%%", "受到的伤害提高(%d+)%%" }, "capture", false },
+	{ "enemy_speed", { "敌人移动速度提高(%d+)%%" }, "capture", false },
+	{ "healing_reduced", { "受到的治疗降低(%d+)%%" }, "capture", false },
+	{ "horde_surge", { "潮涌动" }, nil, false },
+	{ "damage_taken", { { "ты получаешь на", "больше урона" }, "получаемый урон", "урон по вам" }, "first", false },
+	{ "healing_reduced", { "исцеление", "лечение" }, "first", false },
+	{ "enemy_speed", { "скорость врагов", "враги быстрее", "враги движутся на %d+%% быстрее" }, "first", false },
+	{ "horde_surge", { "орда" }, "first", false },
+	{ "damage_reduced", { "урон снижен на (%d+)%%" }, "capture", false },
+	{ "movement_reduced", { "скорость снижена на (%d+)%%" }, "capture", false },
+	{ "cooldown_increased", { "перезарядка увеличена на (%d+)%%" }, "capture", false },
+}
+
+local function CurseEffectId(text)
+	for _, effect in ipairs(CURSE_EFFECTS) do
+		for _, pattern in ipairs(effect[2]) do
+			local found
+			if type(pattern) == "table" then
+				found = string.find(text, pattern[1]) and string.find(text, pattern[2])
+			else
+				found = string.find(text, pattern)
+			end
+			if found then
+				local pct
+				if effect[3] == "first" then
+					pct = string.match(text, "(%d+)%%")
+				elseif effect[3] == "capture" then
+					pct = string.match(text, pattern)
+				end
+				return effect[1], pct, effect[4], effect[5]
+			end
+		end
 	end
 	return nil, nil, false
 end
@@ -2683,10 +2594,6 @@ function SurvivorUI_RebornProbe()
 		end
 	end
 	return lines
-end
-
-function SurvivorUI_RebornDumpText()
-	return table.concat(SurvivorUI_RebornProbe(), "\n")
 end
 
 -- Raw jewelry payload dump, for /sui reborn jewelry raw. Prints every

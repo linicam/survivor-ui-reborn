@@ -57,21 +57,7 @@ local function Settings()
 	return SurvivorUIDB
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
-
--- 950, 1.2k, 3.4m
--- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Field = SurvivorUI_Field
 
 local function Playing()
 	if not (AZS_GetPhase and AZS_UNITS) then
@@ -434,12 +420,16 @@ local function Bar(index)
 	bar:RegisterForDrag("LeftButton")
 	bar:SetScript("OnDragStart", function()
 		if SurvivorUI_MoveKeyDown() then
+			holder.moving = true
 			holder:StartMoving()
 		end
 	end)
 	bar:SetScript("OnDragStop", function()
 		holder:StopMovingOrSizing()
-		SavePlace()
+		if holder.moving then
+			holder.moving = nil
+			SavePlace()
+		end
 	end)
 	bar:SetScript("OnEnter", function()
 		Light(this)
@@ -892,15 +882,7 @@ local function ApplyGameHud()
 	end
 	local settings = Settings()
 	-- Away while these bars or the run tracker show the bosses' health.
-	if settings.bossBars or settings.trackerHealth or settings.noGameBosses then
-		if AZS_IsHudShown("bosses") then
-			AZS_SetHudShown("bosses", false)
-			settings.hidGameBosses = true
-		end
-	elseif settings.hidGameBosses then
-		AZS_SetHudShown("bosses", true)
-		settings.hidGameBosses = nil
-	end
+	SurvivorUI_GameHudAway("bosses", settings.bossBars or settings.trackerHealth or settings.noGameBosses, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").

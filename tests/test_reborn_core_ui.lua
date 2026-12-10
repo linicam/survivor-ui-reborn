@@ -88,8 +88,9 @@ end
 local function Noop() end
 do
 	local source = Read("SurvivorUI/BossBars.lua")
+	dofile("SurvivorUI/Format.lua")
 	local wanted = assert(Load(Section(source, "local KINDS =", "local function Settings()")
-		..Section(source, "local function Field(", "-- 950, 1.2k")
+		..Section(source, "local Field = SurvivorUI_Field", "local function Playing()")
 		..Section(source, "local function Wanted(", "-- The kinds in their order")
 		.."return Wanted"))()
 	local shape = { kinds = { Boss = { on = true } } }
@@ -298,6 +299,18 @@ assert(SurvivorUI_ClassicCardsOn())
 reborn = false
 assert(not SurvivorUI_ClassicCardsAvailable(), "original clients do not opt into the style")
 reborn = true
+do
+	-- A part that follows another (Jewelry worn follows the build list) reads
+	-- the size it is drawn at, so the edit card's slider shows it.
+	local saved = SurvivorUIDB
+	SurvivorUIDB = { partScale = { build = 1.25 } }
+	assert(Load(Section(Read("SurvivorUI/Mover.lua"), "local PARTS = {", "-- A part's size on screen, the whole interface's times its own.")))()
+	assert(SurvivorUI_GetScale("worn") == 1.25, "a following part reads its leader's size")
+	SurvivorUIDB.partScale.worn = 0.8
+	assert(SurvivorUI_GetScale("worn") == 0.8, "a part's own size wins once set")
+	assert(SurvivorUI_GetScale("unknown") == 1, "an unknown part reads 1")
+	SurvivorUIDB = saved
+end
 print("PASS: spell and jewelry card geometry, native restoration, controls, multiple affixes and overflow fallback")
 
 do
@@ -689,6 +702,7 @@ do
 		assert(part == "clock")
 		nativeShown, clockUpdates = shown, clockUpdates + 1
 	end
+	assert(Load(Section(Read("SurvivorUI/SurvivorUI.lua"), "\tlocal MARKS = {", "\tif gameSetHud then")))()
 	local apply, update = assert(Load([[
 local head, Settings, Game, DrawLook = ...
 ]] .. Section(source, "-- Claim the Reborn clock", "local elapsed = 0") .. "return ApplyGameHud, UpdateTracker"))(

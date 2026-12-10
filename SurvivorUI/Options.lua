@@ -54,10 +54,7 @@ local TEXT = { 0.9, 0.9, 0.92 }
 local ACCENT = SurvivorUI_ACCENT or { 1, 0.82, 0 }
 local accented = {}
 
-local function DB()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local DB = SurvivorUI_DB
 
 local function Call(name, argument)
 	return function()
@@ -905,32 +902,6 @@ local function Note(page, text)
 	return hint
 end
 
--- A suggestion boxed in an alert's amber, apart from the page's own color
--- (the Nameplates tab's): its title, then its words, room left on its right
--- for a button the caller puts there.
-local ALERT = { 1.00, 0.70, 0.20 }
-local function Callout(page, title, text, room)
-	room = room or 0
-	local box = CreateFrame("Frame", nil, page)
-	box:SetPoint("TOPLEFT", page, "TOPLEFT", 0, page.y)
-	box:SetWidth(PAGE_WIDTH)
-	box:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-	box:SetBackdropColor(ALERT[1], ALERT[2], ALERT[3], 0.10)
-	box:SetBackdropBorderColor(ALERT[1], ALERT[2], ALERT[3], 0.75)
-	local head = Text(box, 10, ALERT)
-	head:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -7)
-	head:SetText(title)
-	local body = Text(box, 9, TEXT)
-	body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
-	body:SetWidth(PAGE_WIDTH - 16 - room)
-	body:SetJustifyH("LEFT")
-	body:SetText(text)
-	local height = 7 + 14 + 4 + 13 * Lines(body, PAGE_WIDTH - 16 - room) + 8
-	box:SetHeight(height)
-	page.y = page.y - height - 6
-	return box
-end
-
 -- A check: a square with a mark in the page's color when on (it reads in any
 -- color, a priest's white too), and its label; a note in grey beside it, or
 -- under it when it does not fit.
@@ -1133,80 +1104,6 @@ local function Inline(page, label, options, get, set, labelWidth)
 	names = table.concat(names, " / ")
 	side.Index(page, (label and label ~= "") and label or names, names, page.y, ROW)
 	page.y = page.y - ROW - 2
-end
-
--- Checks in one row, side by side: { label, isOn, toggle } each.
-local function InlineChecks(page, items, label)
-	local color = page.color
-	local x, gap = 0, 22
-	if label then
-		local text = Text(page, 10, TEXT)
-		text:SetPoint("TOPLEFT", page, "TOPLEFT", 2, page.y - 3)
-		text:SetText(label)
-		x, gap = 140, 12
-	end
-	local checks, start, top = {}, x, page.y
-	for index = 1, table.getn(items) do
-		local item = items[index]
-		local isOn, toggle = item[2], item[3]
-		local check = CreateFrame("Button", nil, page)
-		table.insert(checks, check)
-		check:SetHeight(ROW)
-		check:SetPoint("TOPLEFT", page, "TOPLEFT", x, page.y)
-		check.edge = Fill(check, "BORDER", 0.3, 0.3, 0.35, 1)
-		check.edge:SetWidth(13)
-		check.edge:SetHeight(13)
-		check.edge:SetPoint("TOPLEFT", check, "TOPLEFT", 2, -3)
-		check.box = Fill(check, "ARTWORK", 0.06, 0.06, 0.08, 1)
-		check.box:SetPoint("TOPLEFT", check.edge, "TOPLEFT", 1, -1)
-		check.box:SetPoint("BOTTOMRIGHT", check.edge, "BOTTOMRIGHT", -1, 1)
-		check.mark = Fill(check, "OVERLAY", 1, 1, 1, 0)
-		check.mark:SetPoint("TOPLEFT", check.edge, "TOPLEFT", 3, -3)
-		check.mark:SetPoint("BOTTOMRIGHT", check.edge, "BOTTOMRIGHT", -3, 3)
-		check.label = Text(check, 11, TEXT)
-		check.label:SetPoint("LEFT", check.edge, "RIGHT", 9, 0)
-		check.label:SetText(item[1])
-		local width = 2 + 13 + 9 + check.label:GetStringWidth() + gap
-		check:SetWidth(width)
-		x = x + width
-		check:SetScript("OnClick", function()
-			toggle()
-			RefreshAll()
-		end)
-		check:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
-		check:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
-		function check:Refresh()
-			local on = isOn()
-			if on then
-				self.edge:SetVertexColor(color[1], color[2], color[3], 1)
-				self.mark:SetVertexColor(color[1], color[2], color[3], 1)
-			else
-				self.edge:SetVertexColor(0.3, 0.3, 0.35, 1)
-				self.mark:SetVertexColor(1, 1, 1, 0)
-			end
-			if self.hot then
-				self.label:SetTextColor(1, 1, 1)
-			elseif on then
-				self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-			else
-				self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-			end
-		end
-		table.insert(widgets, check)
-		side.Index(page, item[1], label, page.y, ROW)
-	end
-	-- Their words in another language: side by side again, each as wide as them.
-	table.insert(side.fits, function()
-		local at = start
-		for index = 1, table.getn(checks) do
-			local check = checks[index]
-			check:SetWidth(2 + 13 + 9 + check.label:GetStringWidth() + gap)
-			check:ClearAllPoints()
-			check:SetPoint("TOPLEFT", page, "TOPLEFT", at, top)
-			at = at + check:GetWidth()
-		end
-	end)
-	page.y = page.y - ROW
 end
 
 -- A row of color swatches after a label: {{key, name, {r, g, b} or nil for
@@ -1431,77 +1328,6 @@ keyCapture:SetScript("OnKeyDown", function()
 	RefreshAll()
 end)
 
-local function KeyButton(page, label, command, note)
-	local text = Text(page, 10, TEXT)
-	text:SetPoint("TOPLEFT", page, "TOPLEFT", 2, page.y - 5)
-	text:SetText(label)
-	local button = CreateFrame("Button", nil, page)
-	button:SetWidth(150)
-	button:SetHeight(ROW)
-	button:SetPoint("TOPLEFT", page, "TOPLEFT", 140, page.y)
-	button.edge = Fill(button, "BORDER", 0.3, 0.3, 0.35, 1)
-	button.edge:SetAllPoints(button)
-	button.fill = Fill(button, "ARTWORK", 0.06, 0.06, 0.08, 1)
-	button.fill:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-	button.fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
-	button.label = Text(button, 10, TEXT)
-	button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
-	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	button:SetScript("OnClick", function()
-		if arg1 == "RightButton" then
-			local old = GetBindingKey and GetBindingKey(command)
-			if old then
-				SetBinding(old)
-				SaveBindings(GetCurrentBindingSet())
-			end
-			keyCapture:Hide()
-		else
-			keyCapture.command = command
-			keyCapture:Show()
-		end
-		RefreshAll()
-	end)
-	button:SetScript("OnEnter", function()
-		this.hot = true
-		this:Refresh()
-		GameTooltip:SetOwner(this, "ANCHOR_TOP")
-		GameTooltip:SetText(SurvivorUI_OT(label), 1, 1, 1)
-		if note then
-			GameTooltip:AddLine(SurvivorUI_OT(note), 0.8, 0.8, 0.8, 1)
-		end
-		GameTooltip:AddLine(SurvivorUI_OT("Click, then press the key (Alt, Ctrl or Shift with it if you like). Escape leaves it as it was; a right click clears it."), 0.8, 0.8, 0.8, 1)
-		GameTooltip:Show()
-	end)
-	button:SetScript("OnLeave", function()
-		this.hot = nil
-		this:Refresh()
-		GameTooltip:Hide()
-	end)
-	function button:Refresh()
-		local color = page.color
-		local waiting = keyCapture:IsShown() and keyCapture.command == command
-		local key = GetBindingKey and GetBindingKey(command)
-		if waiting then
-			self.label:SetText("Press a key...")
-			self.label:SetTextColor(color[1], color[2], color[3])
-		elseif key then
-			self.label:SetText(key)
-			self.label:SetTextColor(1, 1, 1)
-		else
-			self.label:SetText("Not set")
-			self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-		end
-		if waiting or self.hot then
-			self.edge:SetVertexColor(color[1], color[2], color[3], 1)
-		else
-			self.edge:SetVertexColor(0.3, 0.3, 0.35, 1)
-		end
-	end
-	table.insert(widgets, button)
-	side.Index(page, label, note, page.y, ROW)
-	page.y = page.y - ROW - 2
-end
-
 -- A choice from a list that drops down: Items() gives the list, each
 -- { value, name, and as wanted font (the item written in it), color, note (a
 -- muted word on its right) }; get() the value chosen, set(value) on a pick.
@@ -1654,7 +1480,7 @@ Check(page, "One font everywhere", FeatureOn("fonts"), FeatureToggle("fonts"), "
 page.y = page.y - 6
 Button(page, "Every font back to default", 200, 0, Asked("Every font back to default?",
 	"The global font the game's again, and every piece's own font and text size gone.", "Back to default",
-	function() if SurvivorUI_ResetFonts then SurvivorUI_ResetFonts() end end))
+	Call("SurvivorUI_ResetFonts")))
 page.y = page.y - 28
 
 Subheader(page, "Color")
@@ -1692,7 +1518,7 @@ end, function() return SurvivorUI_CursorShape and SurvivorUI_CursorShape() or "g
 	if SurvivorUI_SetCursorShape then
 		SurvivorUI_SetCursorShape(key)
 	end
-end, 220)
+end)
 Dropdown(page, "Color", function()
 	local list, colors = {}, SurvivorUI_CURSOR_COLORS or {}
 	for index = 1, table.getn(colors) do
@@ -1709,7 +1535,7 @@ end, function() return SurvivorUI_CursorColor and SurvivorUI_CursorColor() or "W
 	if SurvivorUI_SetCursorColor then
 		SurvivorUI_SetCursorColor(key)
 	end
-end, 220)
+end)
 Dropdown(page, "Size", function()
 	local list, sizes = {}, SurvivorUI_CURSOR_SIZES or {}
 	for index = 1, table.getn(sizes) do
@@ -1720,7 +1546,7 @@ end, function() return SurvivorUI_CursorSize and SurvivorUI_CursorSize() or "Med
 	if SurvivorUI_SetCursorSize then
 		SurvivorUI_SetCursorSize(key)
 	end
-end, 220)
+end)
 Check(page, "Its touches", function() return SurvivorUI_CursorFx and SurvivorUI_CursorFx() end,
 	function() if SurvivorUI_SetCursorFx then SurvivorUI_SetCursorFx(not SurvivorUI_CursorFx()) end end,
 	"in its color: a glow round it, motes as it moves, sparks where it clicks the world")
@@ -2071,58 +1897,6 @@ local HEALTH_LOOKS = {
 	{ "both", "1.2M / 3.4M", 104 },
 	{ "absolutePercent", "1.2M | 73%", 104 },
 }
-local function HealthRow(label, key, default)
-	local color = page.color
-	local name = Text(page, 10, TEXT)
-	name:SetPoint("TOPLEFT", page, "TOPLEFT", 2, page.y - 3)
-	name:SetText(label)
-	local x = 96
-	for index = 1, table.getn(HEALTH_LOOKS) do
-		local look = HEALTH_LOOKS[index]
-		local value = look[1]
-		local option = CreateFrame("Button", nil, page)
-		option:SetWidth(look[3])
-		option:SetHeight(ROW)
-		option:SetPoint("TOPLEFT", page, "TOPLEFT", x, page.y)
-		x = x + look[3]
-
-		option.ring = Fill(option, "BORDER", 0.3, 0.3, 0.35, 1)
-		option.ring:SetWidth(13)
-		option.ring:SetHeight(13)
-		option.ring:SetPoint("TOPLEFT", option, "TOPLEFT", 2, -4)
-		option.inner = Fill(option, "ARTWORK", 0.05, 0.05, 0.07, 1)
-		option.inner:SetPoint("TOPLEFT", option.ring, "TOPLEFT", 1, -1)
-		option.inner:SetPoint("BOTTOMRIGHT", option.ring, "BOTTOMRIGHT", -1, 1)
-		option.dot = Fill(option, "OVERLAY", 0, 0, 0, 1)
-		option.dot:SetPoint("TOPLEFT", option.ring, "TOPLEFT", 4, -4)
-		option.dot:SetPoint("BOTTOMRIGHT", option.ring, "BOTTOMRIGHT", -4, 4)
-		option.label = Text(option, 10, TEXT)
-		option.label:SetPoint("TOPLEFT", option.ring, "TOPRIGHT", 6, 0)
-		option.label:SetText(look[2])
-
-		option:SetScript("OnClick", function()
-			DB()[key] = value
-			RefreshAll()
-		end)
-		option:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
-		option:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
-		function option:Refresh()
-			local chosen = (DB()[key] or default) == value
-			self.ring:SetVertexColor(chosen and color[1] or 0.3, chosen and color[2] or 0.3, chosen and color[3] or 0.35, 1)
-			self.dot:SetVertexColor(color[1], color[2], color[3], chosen and 1 or 0)
-			if self.hot then
-				self.label:SetTextColor(1, 1, 1)
-			elseif chosen then
-				self.label:SetTextColor(color[1], color[2], color[3])
-			else
-				self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-			end
-		end
-		table.insert(widgets, option)
-	end
-	side.Index(page, label.." health", "health numbers percent", page.y, ROW)
-	page.y = page.y - ROW - 2
-end
 
 ------------------------------------------------------------------------------
 -- A part's size, compact for two columns (the Size and Character tabs): its
@@ -2188,21 +1962,7 @@ local function SizeSlider(page, x, y, width, label, low, high, step, get, set, f
 	return holder
 end
 
--- Two columns of them.
-local SIZE_COLUMN = (PAGE_WIDTH - 18) / 2
-
-local function SizeGrid(page, items)
-	for index = 1, table.getn(items) do
-		local item = items[index]
-		local column = math.mod(index - 1, 2)
-		SizeSlider(page, column * (SIZE_COLUMN + 18), page.y, SIZE_COLUMN, item[1], item[2], item[3], item[4], item[5], item[6], item[7])
-		if column == 1 or index == table.getn(items) then
-			page.y = page.y - 34
-		end
-	end
-end
-
--- A part's size (Mover.lua), as a SizeGrid item.
+-- A part's size (Mover.lua), as a Kit.Fine item.
 local function PartSize(key, label)
 	return { label, 0.5, 2, 0.05,
 		function() return SurvivorUI_GetScale and SurvivorUI_GetScale(key) or 1 end,
@@ -2251,15 +2011,13 @@ local function PanelHead(page, isOn, toggle, partKey, pieceName, reloads, game, 
 	switch.note:SetPoint("LEFT", switch.label, "RIGHT", 8, 0)
 	switch.note:SetText(reloads and "after a reload" or "")
 	switch:SetScript("OnClick", function()
-		if toggle then
-			toggle()
-		end
+		toggle()
 		RefreshAll()
 	end)
 	switch:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
 	switch:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
 	function switch:Refresh()
-		local on = not isOn or isOn()
+		local on = isOn()
 		self.label:SetText(on and "On" or "Off")
 		if on then
 			self.edge:SetVertexColor(color[1], color[2], color[3], 1)
@@ -2278,15 +2036,11 @@ local function PanelHead(page, isOn, toggle, partKey, pieceName, reloads, game, 
 	end
 	table.insert(widgets, switch)
 	if pieceName or extra.back then
-		Button(page, "Back to its place", 150, PAGE_WIDTH - 150, extra.back or function()
-			if SurvivorUI_ResetPiece then
-				SurvivorUI_ResetPiece(pieceName)
-			end
-		end)
+		Button(page, "Back to its place", 150, PAGE_WIDTH - 150, extra.back or Call("SurvivorUI_ResetPiece", pieceName))
 	end
 	-- A part the game has its own of: The game's tick, beside the switch.
 	if game then
-		GameTick(page, 92, page.y - 2, 210, "The game's", game, isOn or function() return true end, toggle)
+		GameTick(page, 92, page.y - 2, 210, "The game's", game, isOn, toggle)
 	end
 	page.y = page.y - 30
 	if partKey then
@@ -2349,8 +2103,8 @@ function Kit.Join(page)
 end
 
 -- A "?" in a ring after a piece's words: what it is, on hover.
-function Kit.Help(parent, anchor, title, text, color)
-	color = color or parent.color or MUTED
+function Kit.Help(parent, anchor, title, text)
+	local color = parent.color or MUTED
 	local help = CreateFrame("Button", nil, parent)
 	help:SetWidth(14)
 	help:SetHeight(14)
@@ -2583,10 +2337,11 @@ end
 -- a tick; off, an outline with a +. Hover one for its help.
 -- items: { { name, isOn, toggle, help, usable = f, why = "..." }, ... }:
 -- usable (optional), whether it can be changed now, as a setting it depends
--- on stands; faded and still while not, why said on hover.
-function Kit.Chips(page, items)
+-- on stands; faded and still while not, why said on hover. item[5]
+-- (optional), a color of its own in place of the page's; lit, the hover's
+-- title in a lighter shade of it.
+function Kit.Chips(page, items, lit)
 	local left, width = Span(page)
-	local color = page.color
 	local x, row = 0, 0
 	local chips, top = {}, page.y
 	for index = 1, table.getn(items) do
@@ -2616,6 +2371,7 @@ function Kit.Chips(page, items)
 		x = x + chipWidth + 6
 		chip.name, chip.isOn, chip.toggle, chip.help = item[1], item[2], item[3], item[4]
 		chip.usable, chip.why = item.usable, item.why
+		chip.color = item[5] or page.color
 		chip:SetScript("OnClick", function()
 			if this.usable and not this.usable() then
 				return
@@ -2629,7 +2385,11 @@ function Kit.Chips(page, items)
 			local still = this.usable and not this.usable()
 			if this.help or still then
 				GameTooltip:SetOwner(this, "ANCHOR_TOP")
-				GameTooltip:SetText(SurvivorUI_OT(this.name), color[1], color[2], color[3])
+				if lit then
+					GameTooltip:SetText(SurvivorUI_OT(this.name), Kit.Light(this.color, 0.3))
+				else
+					GameTooltip:SetText(SurvivorUI_OT(this.name), this.color[1], this.color[2], this.color[3])
+				end
 				if this.help then
 					GameTooltip:AddLine(SurvivorUI_OT(this.help), 1, 1, 1, 1)
 				end
@@ -2646,7 +2406,7 @@ function Kit.Chips(page, items)
 		end)
 		function chip:Refresh()
 			self:SetAlpha((self.usable and not self.usable()) and 0.4 or 1)
-			local on = self.isOn()
+			local color, on = self.color, self.isOn()
 			if on then
 				self:SetBackdropColor(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 1)
 				self:SetBackdropBorderColor(color[1], color[2], color[3], self.hot and 1 or 0.8)
@@ -2677,7 +2437,7 @@ function Kit.Chips(page, items)
 	page.y = page.y - (row + 1) * 27 - 5
 end
 
--- Chips (Kit.Chips, Kit.PlateChips) fit again to their words: each as wide as
+-- Chips (Kit.Chips) fit again to their words: each as wide as
 -- them, side by side again in the row it had; one its page moved since it was
 -- put (chip.placed) only takes its new width, out of the row.
 function Kit.Refit(chips, page, left, top)
@@ -2818,6 +2578,14 @@ function Kit.Size(page, label, low, high, step, get, set, presets, format)
 	return bar
 end
 
+-- A part's size (Mover.lua), as a Kit.Size.
+function Kit.PartSize(page, key, label)
+	Kit.Size(page, label, 0.5, 2, 0.05,
+		function() return SurvivorUI_GetScale and SurvivorUI_GetScale(key) or 1 end,
+		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale(key, value) end end,
+		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+end
+
 -- Fine settings, two to a row: each its name and value over its bar.
 -- items: { { label, low, high, step, get, set, format }, ... }.
 function Kit.Fine(page, items)
@@ -2918,15 +2686,13 @@ function Kit.Switch(page, x, y, isOn, toggle)
 	switch.label = Text(switch, 11, TEXT)
 	switch.label:SetPoint("LEFT", switch.track, "RIGHT", 8, 0)
 	switch:SetScript("OnClick", function()
-		if toggle then
-			toggle()
-		end
+		toggle()
 		RefreshAll()
 	end)
 	switch:SetScript("OnEnter", function() this.hot = true this:Refresh() end)
 	switch:SetScript("OnLeave", function() this.hot = nil this:Refresh() end)
 	function switch:Refresh()
-		local on = not isOn or isOn()
+		local on = isOn()
 		self.knob:ClearAllPoints()
 		if on then
 			self.track:SetVertexColor(color[1], color[2], color[3], 0.9)
@@ -2996,14 +2762,14 @@ end
 -- A page's head: its name in its color (Simple and Advanced at the top right
 -- when it has fine settings), a line on what it is, then the part's switch,
 -- The game's beside it where the game has its own, and Back to its place.
--- spec: { title, line, isOn, toggle, reloads, game, piece, back, advanced }.
+-- spec: { line, isOn, toggle, reloads, game, piece, advanced }.
 function Kit.Head(page, spec)
 	-- Made with the kit: its dot in the sidebar (/sui kitmarks).
 	page.kit = true
 	local color = page.color
 	local title = Text(page, 15, color)
 	title:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-	title:SetText(spec.title or page.label)
+	title:SetText(page.label)
 	if spec.advanced then
 		Kit.Mode(page)
 	end
@@ -3029,12 +2795,8 @@ function Kit.Head(page, spec)
 		if spec.game then
 			GameTick(page, x, y, 120, "The game's", spec.game, spec.isOn, spec.toggle)
 		end
-		if spec.piece or spec.back then
-			local back = Kit.Quiet(page, "Back to its place", 140, spec.back or function()
-				if SurvivorUI_ResetPiece then
-					SurvivorUI_ResetPiece(spec.piece)
-				end
-			end)
+		if spec.piece then
+			local back = Kit.Quiet(page, "Back to its place", 140, Call("SurvivorUI_ResetPiece", spec.piece))
 			back:SetPoint("TOPLEFT", page, "TOPLEFT", PAGE_WIDTH - 140, y + 2)
 			side.Index(page, "Back to its place", "reset place position", y, 22)
 		end
@@ -3426,7 +3188,7 @@ do
 		if slain >= 4 then
 			m.goal, m.goalColor = SurvivorUI_T("4/4 by 8:00 · done"), { 0.35, 0.90, 0.40 }
 		elseif time < 480 then
-			m.goal, m.goalColor = SurvivorUI_TF("{1}/4 by 8:00 · {2}", slain, TR.Clock(480 - time, true)), { 0.9, 0.9, 0.92 }
+			m.goal, m.goalColor = SurvivorUI_TF("{1}/4 by 8:00 · {2}", slain, TR.Clock(math.ceil(480 - time))), { 0.9, 0.9, 0.92 }
 		else
 			m.goal, m.goalColor = SurvivorUI_TF("{1}/4 by 8:00", slain), TR.DIM
 		end
@@ -4218,10 +3980,7 @@ do
 
 	Kit.Split(tab)
 	local left, width = Span(tab)
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("tracker") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("tracker", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "tracker", "Size")
 	Kit.Section(tab, "Text size", "The tracker's words, a step at a time. The guardians' list has its own, under Advanced.")
 	Kit.Stepper(tab, nil, -4, 8, 1, TR.StepGet("Run tracker"), TR.StepSet("Run tracker"), TR.StepText)
 	-- The run's difficulty and the week's affixes, the tags under the zone's
@@ -4596,11 +4355,7 @@ Check(page, "A banner as each boss comes", OnUnlessOff("paceBanner"),
 Slider(page, "Banner stays", 3, 15, 1, function() return DB().paceBannerHold or 6 end,
 	function(value) DB().paceBannerHold = math.floor(value + 0.5) end, "%d s")
 page.y = page.y - 6
-Button(page, "Forget this zone's runs", 200, 0, function()
-	if SurvivorUI_TogglePace then
-		SurvivorUI_TogglePace("ask")
-	end
-end)
+Button(page, "Forget this zone's runs", 200, 0, Call("SurvivorUI_TogglePace", "ask"))
 page.y = page.y - 28
 
 ------------------------------------------------------------------------------
@@ -4994,10 +4749,7 @@ do
 	tab.y = tab.y - 4
 
 	Kit.Split(tab)
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("bosses") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("bosses", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "bosses", "Size")
 	Kit.Right(tab)
 	Kit.Section(tab, "Text size")
 	Kit.Stepper(tab, nil, -4, 8, 1,
@@ -5524,12 +5276,8 @@ end
 Kit.Foot(page, {
 	reset = Asked("Combat text back to default?",
 		"Every setting of this tab as it first was, and the columns and the new best crit back in their first places.", "Back to default",
-		function() if SurvivorUI_CTDefaults then SurvivorUI_CTDefaults() end end),
-	strong = { "Show a sample", function()
-		if SurvivorUI_CTSample then
-			SurvivorUI_CTSample()
-		end
-	end },
+		Call("SurvivorUI_CTDefaults")),
+	strong = { "Show a sample", Call("SurvivorUI_CTSample") },
 })
 
 ------------------------------------------------------------------------------
@@ -5689,17 +5437,9 @@ page.y = page.y - 34
 
 page = pages.history
 Header(page, "Run History", "Every run as it ended: its run tracker, numbers, build and jewelry, damage, crits and loot, with their tooltips. Open it with the hourglass by the minimap, or /sui history.")
-Button(page, "Open Run History", 170, 0, function()
-	if SurvivorUI_ShowRunHistory then
-		SurvivorUI_ShowRunHistory()
-	end
-end)
+Button(page, "Open Run History", 170, 0, Call("SurvivorUI_ShowRunHistory"))
 -- The window and Career's: back under the screen's top, one size, one text size.
-Button(page, "Back to its place", 150, PAGE_WIDTH - 150, function()
-	if SurvivorUI_ResetHistoryPlace then
-		SurvivorUI_ResetHistoryPlace()
-	end
-end)
+Button(page, "Back to its place", 150, PAGE_WIDTH - 150, Call("SurvivorUI_ResetHistoryPlace"))
 page.y = page.y - 32
 Slider(page, "Size", 0.5, 2, 0.05,
 	function() return SurvivorUI_GetScale and SurvivorUI_GetScale("history") or 1 end,
@@ -5798,11 +5538,7 @@ function statsHolder:Refresh()
 end
 table.insert(widgets, statsHolder)
 page.y = page.y - 24
-local clearAll = Button(page, "Clear all runs", 170, 0, function()
-	if SurvivorUI_AskClearHistory then
-		SurvivorUI_AskClearHistory(RefreshAll)
-	end
-end, { 0.95, 0.40, 0.35 })
+local clearAll = Button(page, "Clear all runs", 170, 0, Call("SurvivorUI_AskClearHistory", RefreshAll), { 0.95, 0.40, 0.35 })
 local clearNote = Text(page, 9, MUTED)
 clearNote:SetPoint("LEFT", clearAll, "RIGHT", 12, 0)
 clearNote:SetText("Every run, the pinned ones too: the word clear typed first.")
@@ -6513,10 +6249,7 @@ do
 	})
 
 	Kit.Split(tab)
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("build") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("build", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "build", "Size")
 	Kit.Right(tab)
 	Kit.BuildTextSize(tab, "Build list")
 	Kit.Join(tab)
@@ -7050,10 +6783,7 @@ do
 		{ "Hide the numbers at 0 or below", OnUnlessOff("statsHideZero"), Flip("statsHideZero"),
 			"In the character pane and on the panel alike, for every class: each one back once it grows past 0." },
 	})
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("stats") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("stats", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "stats", "Size")
 	do
 		-- Its text size (its card's A- and A+), the name at the left as Size's.
 		local left, width = Span(tab)
@@ -7351,7 +7081,7 @@ do
 	end
 	local back = Kit.Quiet(tab, "Stats back to default", 170, Asked("Stats back to default?",
 		"This class's numbers all shown again, in their first order.", "Back to default",
-		function() if SurvivorUI_ResetStatOrder then SurvivorUI_ResetStatOrder() end end))
+		Call("SurvivorUI_ResetStatOrder")))
 	back:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, tab.y)
 	side.Index(tab, "Stats back to default", "stats order shown reset class", tab.y, 24)
 	tab.y = tab.y - 30
@@ -7376,7 +7106,7 @@ end
 page = pages.jewelry
 Header(page, "Jewelry collection", "The Jewelry Collection: every amulet, ring and trinket of the game's codex, found or still to find, and what each gives by rarity; your class's own amulets by spell.")
 PanelHead(page, OnUnlessOff("jewelry"), Flip("jewelry"), "jewelry", nil, nil, nil, { font = "Jewelry",
-	back = function() if SurvivorUI_ResetJewelryPlace then SurvivorUI_ResetJewelryPlace() end end })
+	back = Call("SurvivorUI_ResetJewelryPlace") })
 Check(page, "Beside the character pane", function() return SurvivorUI_JewelryWithPane and SurvivorUI_JewelryWithPane() end,
 	function()
 		if SurvivorUI_SetJewelryWithPane and SurvivorUI_JewelryWithPane then
@@ -7384,11 +7114,7 @@ Check(page, "Beside the character pane", function() return SurvivorUI_JewelryWit
 		end
 	end, "each time the pane opens; off: /sui collection opens it")
 page.y = page.y - 4
-local forget = Button(page, "Forget the collection", 170, 0, function()
-	if SurvivorUI_ResetCollection then
-		SurvivorUI_ResetCollection()
-	end
-end, { 0.95, 0.40, 0.35 })
+local forget = Button(page, "Forget the collection", 170, 0, Call("SurvivorUI_ResetCollection"), { 0.95, 0.40, 0.35 })
 local forgetNote = Text(page, 9, MUTED)
 forgetNote:SetPoint("LEFT", forget, "RIGHT", 12, 0)
 forgetNote:SetText("Every piece, for every class and account on this game: the word forget typed first.")
@@ -8833,10 +8559,7 @@ do
 	Kit.Join(tab)
 
 	Kit.Split(tab)
-	Kit.Size(tab, "Minimap size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("minimap") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("minimap", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "minimap", "Minimap size")
 	Kit.Right(tab)
 	Kit.Link(tab, "Its buttons, in", "mapbuttons")
 	Kit.Link(tab, "Your range ring on it, in", "range")
@@ -9336,11 +9059,7 @@ do
 	local y = tab.y
 	Kit.Stepper(tab, "Gap", 0, 12, 1, function() return DB().mapButtonGap or 5 end,
 		Follow(function(value) DB().mapButtonGap = value ~= 5 and value or nil end), "%d px")
-	local back = Kit.Quiet(tab, "Back to its place", 140, function()
-		if SurvivorUI_ResetPiece then
-			SurvivorUI_ResetPiece("Minimap buttons")
-		end
-	end)
+	local back = Kit.Quiet(tab, "Back to its place", 140, Call("SurvivorUI_ResetPiece", "Minimap buttons"))
 	back:SetPoint("TOPLEFT", tab, "TOPLEFT", PAGE_WIDTH - 140, y)
 	side.Index(tab, "Back to its place", "reset place position", y, 24)
 
@@ -9971,10 +9690,7 @@ do
 			"The arrows point north up, as the minimap does. Off: they turn with the camera, straight up the way it looks.",
 			usable = DL.CompassOn, why = "The compass is off." },
 	})
-	Kit.Size(tab, "Size", 0.5, 2, 0.05,
-		function() return SurvivorUI_GetScale and SurvivorUI_GetScale("tracker") or 1 end,
-		function(value) if SurvivorUI_SetPartScale then SurvivorUI_SetPartScale("tracker", value) end end,
-		{ { "S", 0.8 }, { "M", 1 }, { "L", 1.25 } })
+	Kit.PartSize(tab, "tracker", "Size")
 	Kit.Section(tab, "Text size", "The dial's words, a step at a time: the run tracker's, as in its tab.")
 	Kit.Stepper(tab, nil, -4, 8, 1, TR.StepGet("Run tracker"), TR.StepSet("Run tracker"), TR.StepText)
 	Kit.Join(tab)
@@ -10693,89 +10409,6 @@ do
 		end
 		Kit.Preview(tab, 240, Paint.Plates)
 
-		-- The kit's chips (Kit.Chips), each in a color of its own, item[5]
-		-- (the page's without one): the kinds in their plates' colors.
-		function Kit.PlateChips(page, items)
-			local left, width = Span(page)
-			local x, row = 0, 0
-			local chips, top = {}, page.y
-			for index = 1, table.getn(items) do
-				local item = items[index]
-				local chip = CreateFrame("Button", nil, page)
-				table.insert(chips, chip)
-				chip:SetHeight(22)
-				Boxed(chip, WELL, EDGE)
-				chip.tick = chip:CreateTexture(nil, "OVERLAY")
-				chip.tick:SetTexture(ART.."Tick")
-				chip.tick:SetWidth(10)
-				chip.tick:SetHeight(10)
-				chip.tick:SetPoint("LEFT", chip, "LEFT", 9, 0)
-				chip.plus = Text(chip, 10, MUTED, "")
-				chip.plus:SetPoint("CENTER", chip.tick, "CENTER", 0, 0)
-				chip.plus:SetText("+")
-				chip.label = Text(chip, 10, TEXT)
-				chip.label:SetPoint("LEFT", chip, "LEFT", 24, 0)
-				chip.label:SetText(item[1])
-				local chipWidth = 24 + math.ceil(chip.label:GetStringWidth()) + 11
-				chip:SetWidth(chipWidth)
-				if x > 0 and x + chipWidth > width then
-					x, row = 0, row + 1
-				end
-				chip:SetPoint("TOPLEFT", page, "TOPLEFT", left + x, page.y - row * 27)
-				chip.row, chip.placed = row, left + x
-				x = x + chipWidth + 6
-				chip.name, chip.isOn, chip.toggle, chip.help = item[1], item[2], item[3], item[4]
-				chip.color = item[5] or page.color
-				chip:SetScript("OnClick", function()
-					this.toggle()
-					RefreshAll()
-				end)
-				chip:SetScript("OnEnter", function()
-					this.hot = true
-					this:Refresh()
-					if this.help then
-						GameTooltip:SetOwner(this, "ANCHOR_TOP")
-						GameTooltip:SetText(SurvivorUI_OT(this.name), Kit.Light(this.color, 0.3))
-						GameTooltip:AddLine(SurvivorUI_OT(this.help), 1, 1, 1, 1)
-						GameTooltip:Show()
-					end
-				end)
-				chip:SetScript("OnLeave", function()
-					this.hot = nil
-					this:Refresh()
-					GameTooltip:Hide()
-				end)
-				function chip:Refresh()
-					local color, on = self.color, self.isOn()
-					if on then
-						self:SetBackdropColor(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 1)
-						self:SetBackdropBorderColor(color[1], color[2], color[3], self.hot and 1 or 0.8)
-						self.tick:SetVertexColor(Kit.Light(color))
-						self.tick:Show()
-						self.plus:Hide()
-					else
-						self:SetBackdropColor(WELL[1], WELL[2], WELL[3], 1)
-						local edge = self.hot and 0.45 or EDGE[1]
-						self:SetBackdropBorderColor(edge, edge, edge + 0.05, 1)
-						self.tick:Hide()
-						self.plus:Show()
-					end
-					if self.hot then
-						self.label:SetTextColor(1, 1, 1)
-					elseif on then
-						self.label:SetTextColor(Kit.Light(color, 0.6))
-					else
-						self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-					end
-				end
-				table.insert(widgets, chip)
-				side.Index(page, item[1], item[4], page.y - row * 27, 22)
-			end
-			-- In another language, as Kit.Chips: each as wide as its new words.
-			table.insert(side.fits, function() Kit.Refit(chips, page, left, top) end)
-			page.y = page.y - (row + 1) * 27 - 5
-		end
-
 		-- A kind's chip: its plates on or off (Survivor Plates' show), in its
 		-- plates' color.
 		local function Kind(label, kind, command, help)
@@ -10786,7 +10419,7 @@ do
 
 		local gold = Look("elite")
 		Kit.Section(tab, "Enemies", "Within 20 yards of your hero, each kind in its color, the bosses' plates in front, then the guardians', then the elites'. A kind left out has no plate.")
-		Kit.PlateChips(tab, {
+		Kit.Chips(tab, {
 			Kind("Rank and file", "normal", "normal", "The horde's rank and file, in red, a little faded behind the rest."),
 			Kind("Elites", "elite", "elites", "In green, a bone skull over the name."),
 			Kind("Guardians", "guardian", "guardians", "In blue, the lair's skull over the name; told from an elite of the same name by the game."),
@@ -10794,13 +10427,13 @@ do
 			Kind("Rift bosses", "rift", "rifts", "The bosses a Rift Portal summons: a boss's plate, on a switch of their own."),
 			{ "Your target, whatever its kind", function() return SurvivorPlates_TargetPlate and SurvivorPlates_TargetPlate() end,
 				function() Plates("target") end, "Your target's plate, its line in gold, even when its kind is off.", gold and gold.target },
-		})
+		}, true)
 		Kit.Section(tab, "Friends", "Thin plates in a gold rim, apart from the enemies'.")
-		Kit.PlateChips(tab, {
+		Kit.Chips(tab, {
 			Kind("Co-op members", "party", "party", "Your friends in a co-op run, in their class's color. A friend down has none (the game gives a fallen hero no plate): the party frames show them."),
 			Kind("Pets and summons", "pet", "pets", "A warlock's demons, the Water Elemental, spirit wolves, treants, a hunter's pets: in mint."),
 			Kind("Totems", "totem", "totems", "A shaman's, in mint."),
-		})
+		}, true)
 
 		Kit.Section(tab, "Look", "Every plate's: its name, its debuffs, where it stands in a crowd and whether it takes a click.")
 		local looks = {
@@ -10823,7 +10456,7 @@ do
 		end
 		table.insert(looks, { "Click through", function() return SurvivorPlates_ClickThrough and SurvivorPlates_ClickThrough() end,
 			function() Plates("click") end, "The camera turns from over a plate; only the plate under the mouse, in its glow, takes a click." })
-		Kit.PlateChips(tab, looks)
+		Kit.Chips(tab, looks, true)
 
 		Kit.Split(tab)
 		Kit.Size(tab, "Size", 0.5, 2, 0.05,
@@ -10838,10 +10471,10 @@ do
 		local key = Kit.Key(tab, tab.color, function() return "SURVIVORPLATES_TOGGLE" end)
 		key:SetPoint("TOPLEFT", tab, "TOPLEFT", left + width - 84, tab.y + 22)
 		side.Index(tab, "Plates on or off key", "key binding", tab.y + 22, 20)
-		Kit.PlateChips(tab, {
+		Kit.Chips(tab, {
 			{ "Ignore V and Shift+V", function() return not (SurvivorPlates_KeysAllowed and SurvivorPlates_KeysAllowed()) end,
 				function() Plates("keys") end, "The game's keys for its plates: what they turn on or off goes back to the choices here." },
-		})
+		}, true)
 		Kit.Join(tab)
 
 		Kit.Foot(tab, { reset = Asked("Nameplates back to default?",
@@ -10940,7 +10573,7 @@ end
 local function MarkRow(kind, label)
 	local y = page.y
 	local check = Check(page, label, function() return SurvivorUI_AutoMarkOn and SurvivorUI_AutoMarkOn(kind) end,
-		function() if SurvivorUI_ToggleAutoMark then SurvivorUI_ToggleAutoMark(kind) end end)
+		Call("SurvivorUI_ToggleAutoMark", kind))
 	check:SetWidth(140)
 	page.y = y
 	MarkPicker(page, 150, function() return SurvivorUI_AutoMarkIcon and SurvivorUI_AutoMarkIcon(kind) end,
@@ -10964,7 +10597,7 @@ end
 
 Subheader(page, "Co-op party")
 Check(page, "Each hero a mark", function() return SurvivorUI_AutoMarkOn and SurvivorUI_AutoMarkOn("party") end,
-	function() if SurvivorUI_ToggleAutoMark then SurvivorUI_ToggleAutoMark("party") end end,
+	Call("SurvivorUI_ToggleAutoMark", "party"),
 	"every hero of the party, you too: easier to find a friend in the horde")
 for slot = 1, 5 do
 	HeroRow(slot)
@@ -10972,7 +10605,7 @@ end
 Note(page, "The heroes take the marks by their names in alphabetical order, Hero 1 the first, so every Survivor UI in the party gives the same; a hero already marked keeps that mark. Every mark belongs to one row: picked here, it leaves the other rows; the last box, a dash, leaves a row with no mark.")
 Subheader(page, "Enemies")
 Check(page, "Draw the enemies' marks", function() return SurvivorUI_MarksDrawn and SurvivorUI_MarksDrawn() end,
-	function() if SurvivorUI_ToggleWorld then SurvivorUI_ToggleWorld("markDrawn") end end,
+	Call("SurvivorUI_ToggleWorld", "markDrawn"),
 	"From the game's 0.139.2: every boss, guardian and elite of a kind ticked below wears its mark at once, drawn over it, and no target is taken; only you see them. Off: the game's raid marks, one enemy a mark at a time, seen by the whole party.")
 MarkRow("boss", "Bosses")
 MarkRow("guardian", "Lair guardians")
@@ -10995,7 +10628,7 @@ Header(page, "World markers", "From the game's 0.139.2: marks drawn on the world
 do
 	local function WorldCheck(label, key, note)
 		Check(page, label, function() return SurvivorUI_WorldOn and SurvivorUI_WorldOn(key) end,
-			function() if SurvivorUI_ToggleWorld then SurvivorUI_ToggleWorld(key) end end, note)
+			Call("SurvivorUI_ToggleWorld", key), note)
 	end
 	Subheader(page, "Co-op")
 	WorldCheck("Friends down", "worldDowned", "a gold cross over a friend who is down, their name and how far; their party frame says how far too")
@@ -11412,7 +11045,7 @@ do
 	end
 
 	function RG.Chip(name, key, help, usable, why)
-		return { name, RG.While(key), function() if SurvivorUI_ToggleWorld then SurvivorUI_ToggleWorld(key) end end,
+		return { name, RG.While(key), Call("SurvivorUI_ToggleWorld", key),
 			help, usable = usable, why = why }
 	end
 	RG.MINIMAP = RG.Chip("On the minimap", "leashMinimap", "Both guardians' rings on the minimap too, always as dots in their color and opacity: the reset area round the awake guardian's lair, red in your last 10 yards, and the aggro ring once the zoom is close enough to read it round the lair's pin.",
@@ -11586,11 +11219,7 @@ do
 
 	Kit.Foot(tab, { reset = Asked("Range indicator back to default?",
 		"Every ring shown, in its first look: yours light blue, dots round your character and a line on the minimap, no yards or shade; the guardians' orange, dots for the aggro ring and dashes for the reset area, with the warning and on the minimap. The key stays.", "Back to default",
-		function()
-			if SurvivorUI_ResetRangeRings then
-				SurvivorUI_ResetRangeRings()
-			end
-		end) })
+		Call("SurvivorUI_ResetRangeRings")) })
 end
 
 ------------------------------------------------------------------------------
@@ -12092,11 +11721,11 @@ Note(page, "A piece ticked stays lit over the game's dark veil and takes its cli
 Subheader(page, "Reset")
 Button(page, "Every piece back in place", 220, 0, Asked("Every piece back in place?",
 	"Every piece you moved goes back where it first stood.", "Back in place",
-	function() if SurvivorUI_ResetLayout then SurvivorUI_ResetLayout() end end))
+	Call("SurvivorUI_ResetLayout")))
 page.y = page.y - 32
 Button(page, "Every size back to default", 220, 0, Asked("Every size back to default?",
 	"Every part's own size back to its first; the whole interface's stays.", "Back to default",
-	function() if SurvivorUI_ResetPartScales then SurvivorUI_ResetPartScales() end end))
+	Call("SurvivorUI_ResetPartScales")))
 page.y = page.y - 28
 
 ------------------------------------------------------------------------------

@@ -45,7 +45,7 @@ a new segment. Segments share a `captureId` and carry their `segment` number,
 segment's ID) and `captureStartedAt`. A capture has at most ten segments.
 In the tenth segment, bulk observations (`guardian_lairs`,
 `abilities_request`, `racial_cooldown`, `buff_observation`, `extra_button`,
-`gear_analyzer`, `reset_watchers`, `native_gear_damage`, `native_hex`) stop at
+`reset_watchers`, `native_gear_damage`, `native_hex`) stop at
 80% of the budget, ordinary events (including the research events below) at
 90%, critical events (card offers and actions, choices, descriptions, tooltips,
 sheets and caps, level-ups, boss and phase observations and the other native
@@ -370,8 +370,9 @@ long session; the ten-segment cap is deliberate and unchanged.
 
 ### Historical Gear & Difficulty recordings
 
-The legacy analyzer is suspended. The following fields describe existing
-recordings from the pre-0.8.0 planner. General diagnostics still records
+The legacy analyzer was removed. The following fields describe existing
+recordings from the pre-0.8.0 planner; current builds no longer record
+`gear_analyzer` events. General diagnostics still records
 `native_gear` when it receives `AZSGEAR`.
 
 `gear_analyzer` events distinguish the wire fields of `AZSZONE` from

@@ -101,25 +101,15 @@ local C = {
 	slainBack = { 0.055, 0.055, 0.06 }, slainEdge = { 0.22, 0.22, 0.24 }, slainText = { 1.00, 0.38, 0.32 },
 	bossName = { 0.85, 0.76, 1.00 }, finalName = { 1.00, 0.75, 0.50 },
 	ahead = { 1.00, 0.85, 0.25 },
-	-- The tags, as the tracker's own (Tracker.lua's TAG_COLORS).
-	tag = { normal = { 0.62, 0.62, 0.66 }, heroic = { 1.00, 0.48, 0.18 }, mythic = { 1.00, 0.80, 0.22 }, endless = { 0.82, 0.50, 1.00 }, affix = { 1.00, 0.35, 0.29 },
-		hyper = { 0.36, 0.84, 1.00 } },
 }
 
 -- The dial's pieces and what it saw. Its compass's tiles, and the Classic
 -- lines' own (the guardians' Tiles, Guardians.lua), each set on its parent.
 local S = { marks = {}, compass = { tiles = {} }, lines = { tiles = {} }, full = {}, nbMost = 0 }
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds))
@@ -323,20 +313,13 @@ local function Words(size, flags, justify)
 	return text
 end
 
--- A set of the same words at sizes going down, the first that fits shown.
-local function Sizes(flags, ...)
-	local set = {}
-	for index = 1, table.getn(arg) do
-		set[index] = Words(arg[index], flags)
-	end
-	return set
-end
-
 -- The middle: the clock big, "of 16:00", under them the next boss, or a boss
 -- alive's name (on one line, or two when long).
 S.clock = Words(28, "THICKOUTLINE")
 S.of = Words(10)
-S.next1 = Sizes(nil, 10, 9)
+S.next1 = {}
+S.next1[1] = Words(10)
+S.next1[2] = Words(9)
 S.next2 = Words(10)
 -- The next boss's second, by its mark.
 S.label = Words(9)
@@ -346,12 +329,14 @@ S.price = Words(11)
 S.lives = Words(9, nil, "LEFT")
 S.lives:SetTextColor(C.lives[1], C.lives[2], C.lives[3])
 
--- The run's tags (made by Tracker.lua's SurvivorUI_NewTag, drawn here in the
--- Dial's own way), in a row of their own over the clock.
+-- The run's tags (made and painted by Tracker.lua's SurvivorUI_NewTag and
+-- SurvivorUI_PaintTag, laid out here in the Dial's own way), in a row of their
+-- own over the clock.
 S.tagRow = CreateFrame("Frame", nil, words)
 S.tagRow:SetWidth(160)
 S.tagRow:SetHeight(13)
 S.tagRow:SetPoint("CENTER", hub, "CENTER", 0, 34)
+local PaintTag = SurvivorUI_PaintTag
 if SurvivorUI_NewTag then
 	S.tags = { difficulty = SurvivorUI_NewTag(S.tagRow), hyper = SurvivorUI_NewTag(S.tagRow), endless = SurvivorUI_NewTag(S.tagRow),
 		affixes = {} }
@@ -1117,32 +1102,6 @@ local function Middle()
 	FitIn(S.next1, name, -30, D.THIN_INNER, color2)
 	S.next2:SetText(line)
 	Put(S.next2, -43, color2)
-end
-
--- A tag in its words or its symbol, in its kind's colors (as Tracker.lua
--- paints its own); its width comes back.
-local function PaintTag(tag, text, kind, symbol)
-	local color = C.tag[kind] or C.tag.normal
-	tag.tipColor = color
-	tag:SetBackdropColor(color[1] * 0.16, color[2] * 0.16, color[3] * 0.16, 0.9)
-	tag:SetBackdropBorderColor(color[1] * 0.85, color[2] * 0.85, color[3] * 0.85, 1)
-	local width = 13
-	if symbol then
-		tag.text:Hide()
-		tag.icon:SetTexture(symbol)
-		tag.icon:SetVertexColor(color[1], color[2], color[3], 1)
-		tag.icon:Show()
-	else
-		tag.icon:Hide()
-		tag.text:SetText(text)
-		tag.text:SetTextColor(color[1], color[2], color[3])
-		tag.text:Show()
-		width = math.max(13, math.floor(tag.text:GetStringWidth() + 8.5))
-	end
-	tag:SetWidth(width)
-	tag:ClearAllPoints()
-	tag:Show()
-	return width
 end
 
 -- The run's tags over the clock, together in the middle and always short

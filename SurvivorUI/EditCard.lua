@@ -826,18 +826,22 @@ local visible = Button(SurvivorUI_T("Shown"), WIDTH - 24, function()
 end)
 visible:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -174)
 
+local function ToDefault(handle)
+	SurvivorUI_EditBefore(handle)
+	local piece = PIECES[handle.name]
+	SurvivorUIDB = SurvivorUIDB or {}
+	for _, key in pairs(piece and piece.places or {}) do
+		SurvivorUIDB[key] = nil
+	end
+	handle.default()
+end
+
 -- Back to its first place, and undo.
 local reset = Button(SurvivorUI_T("Reset (Default)"), 88, function()
 	if not (selected and selected.default) then
 		return
 	end
-	SurvivorUI_EditBefore(selected)
-	local piece = PIECES[selected.name]
-	SurvivorUIDB = SurvivorUIDB or {}
-	for _, key in pairs(piece and piece.places or {}) do
-		SurvivorUIDB[key] = nil
-	end
-	selected.default()
+	ToDefault(selected)
 	Fill()
 end)
 reset:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -198)
@@ -1072,13 +1076,7 @@ SurvivorUI_EditSelect = Select
 function SurvivorUI_ResetPiece(name)
 	for _, handle in pairs(SurvivorUI_MoverHandles and SurvivorUI_MoverHandles() or {}) do
 		if handle.name == name and handle.default then
-			SurvivorUI_EditBefore(handle)
-			local piece = PIECES[name]
-			SurvivorUIDB = SurvivorUIDB or {}
-			for _, key in pairs(piece and piece.places or {}) do
-				SurvivorUIDB[key] = nil
-			end
-			handle.default()
+			ToDefault(handle)
 			if selected == handle then
 				Fill()
 			end
@@ -1153,19 +1151,6 @@ end
 
 -- The options' Text size, in each tab: the card's step (A- and A+, -4 to +8)
 -- by the piece's name, its face kept; for the windows with no card, theirs.
-function SurvivorUI_PieceHasFont(name)
-	local piece = PIECES[FontName(name)]
-	if piece then
-		return not piece.gameFont and not piece.noFont
-	end
-	for _, each in pairs(FONT_WINDOWS) do
-		if each[2] == name then
-			return true
-		end
-	end
-	return false
-end
-
 function SurvivorUI_PieceTextStep(name)
 	local chosen = PieceFonts()[FontName(name)]
 	return chosen and chosen.step or 0

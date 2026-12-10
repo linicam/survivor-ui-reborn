@@ -52,8 +52,7 @@ local function Line(fields)
 	AZS_RUN, AZS_RUN_UPDATED = fields, GetTime()
 end
 
--- Dial.lua's Sizes reads Lua 5.0's implicit `arg`; Lua 5.4 has only the script's.
-if _VERSION ~= "Lua 5.1" then arg = { 10, 9 } end
+dofile("SurvivorUI/Format.lua")
 dofile("SurvivorUI/RebornCompat.lua")
 dofile("SurvivorUI/Tracker.lua")
 dofile("SurvivorUI/Dial.lua")
@@ -203,6 +202,19 @@ check("minibosses: Endless starts from the Campaign's guardian kills", Has(head,
 Endless(4010, { nbin = 50, nbat = 4060, bk = 7, gk = 11 })
 Draw()
 check("minibosses: Endless guardian kills count beside the bosses", Has(head, "首领 1 · 小首领 2"), Shown(head))
+
+-- Only a move the move key started saves the tracker's place; a plain drag
+-- would otherwise pin it away from its place under the minimap.
+local moveKey = false
+SurvivorUI_MoveKeyDown = function() return moveKey end
+SurvivorUIDB.trackerRight, SurvivorUIDB.trackerTop = nil, nil
+head:GetScript("OnDragStart")()
+head:GetScript("OnDragStop")()
+eq("drag without the move key: no place saved", SurvivorUIDB.trackerRight, nil)
+moveKey = true
+head:GetScript("OnDragStart")()
+head:GetScript("OnDragStop")()
+check("drag with the move key: place saved", SurvivorUIDB.trackerRight ~= nil)
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

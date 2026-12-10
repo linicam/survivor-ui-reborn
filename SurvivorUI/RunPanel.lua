@@ -179,17 +179,10 @@ local function Game()
 	end
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- A list entry's field, by name or by place.
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds))
@@ -237,12 +230,7 @@ end
 
 -- 950, 1k, 1.2k, 3.4m
 -- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 ------------------------------------------------------------------------------
 -- The panel.
@@ -324,8 +312,19 @@ local function Title(text, tip)
 	handle:SetHeight(TITLE_HEIGHT - 6)
 	handle:EnableMouse(true)
 	handle:RegisterForDrag("LeftButton")
-	handle:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then panel:StartMoving() end end)
-	handle:SetScript("OnDragStop", function() panel:StopMovingOrSizing() SavePanel() end)
+	handle:SetScript("OnDragStart", function()
+		if SurvivorUI_MoveKeyDown() then
+			panel.moving = true
+			panel:StartMoving()
+		end
+	end)
+	handle:SetScript("OnDragStop", function()
+		panel:StopMovingOrSizing()
+		if panel.moving then
+			panel.moving = nil
+			SavePanel()
+		end
+	end)
 	handle:SetScript("OnEnter", function()
 		Beside(this, panel)
 		GameTooltip:SetText(SurvivorUI_T(text), 1, 0.82, 0)
@@ -569,9 +568,6 @@ local tipWidth = TIP_WIDTH      -- the card's width now (its title's)
 
 local critTip = CreateFrame("Frame", "SurvivorUICritTip", UIParent)
 critTip:SetFrameStrata("TOOLTIP")
-if critTip.SetClampedToScreen then
-	critTip:SetClampedToScreen(true)
-end
 if critTip.SetClampedToScreen then
 	critTip:SetClampedToScreen(true)
 end
@@ -951,10 +947,6 @@ end
 function SurvivorUI_CritCardHide()
 	critHovered = nil
 	critTip:Hide()
-end
-
-function SurvivorUI_CritBest(ability)
-	return critBest[ability]
 end
 
 -- For the last runs (RunHistory.lua): the run's biggest crits, the biggest

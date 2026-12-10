@@ -78,18 +78,11 @@ local function Settings()
 	return SurvivorUIDB
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- 950, 1.2k, 3.4m
 -- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 local function Running()
 	if not (AZS_GetPhase and AZS_GetMeter) then
@@ -97,12 +90,6 @@ local function Running()
 	end
 	local phase = AZS_GetPhase()
 	return phase and phase ~= "ready"
-end
-
--- On, and the game sharing its meter: the run panel asks, to leave its crit
--- list out.
-function SurvivorUI_MeterActive()
-	return Settings().meter and AZS_GetMeter ~= nil
 end
 
 ------------------------------------------------------------------------------
@@ -259,13 +246,17 @@ end
 
 local function StartMove()
 	if SurvivorUI_MoveKeyDown() then
+		meter.moving = true
 		meter:StartMoving()
 	end
 end
 
 local function StopMove()
 	meter:StopMovingOrSizing()
-	SavePlace()
+	if meter.moving then
+		meter.moving = nil
+		SavePlace()
+	end
 end
 
 meter:SetScript("OnDragStart", StartMove)
@@ -342,18 +333,6 @@ local function SetView(index, passing)
 	end
 	meter.title:SetText(SurvivorUI_T(VIEWS[index].title))
 	FitTitle()
-end
-
--- A page by its key ("damage", "healing", "boss", "party"...), as its button:
--- true if the game shares it now.
-function SurvivorUI_SetMeterView(key)
-	for index = 1, table.getn(VIEWS) do
-		if VIEWS[index].key == key and VIEWS[index].get() then
-			SetView(index)
-			return true
-		end
-	end
-	return false
 end
 
 titleButton:RegisterForDrag("LeftButton")
@@ -1373,15 +1352,9 @@ local function Roman(number)
 	return text
 end
 
--- A source's rank as the meter shows it after the name, and a number in Roman
--- numerals (the last runs, RunHistory.lua).
-function SurvivorUI_MeterRank(name)
-	return RankOf(name)
-end
-
-function SurvivorUI_Roman(number)
-	return Roman(tonumber(number) or 0)
-end
+-- A source's rank as the meter shows it after the name (the last runs,
+-- RunHistory.lua).
+SurvivorUI_MeterRank = RankOf
 
 -- A spell's rank as the tooltips show it, "Rank 63", or as the meter does
 -- after a name (bare), "Fireball  63"; LXIII in both with the Roman ranks on
@@ -1395,9 +1368,7 @@ function SurvivorUI_RankText(number, bare)
 end
 
 -- The same icon for a source anywhere in the interface (the Biggest Crits box).
-function SurvivorUI_MeterIcon(name)
-	return IconOf(name)
-end
+SurvivorUI_MeterIcon = IconOf
 
 -- The tag after a proc's name (the game marks its procs): an amulet's own
 -- damage "(neck)" (a codex amulet by its name, JewelryData.lua, or a class
@@ -1423,9 +1394,7 @@ function SurvivorUI_ProcTag(name)
 end
 
 -- The same color for the same source anywhere in the interface (the build list).
-function SurvivorUI_MeterColor(name)
-	return ColorOf(name)
-end
+SurvivorUI_MeterColor = ColorOf
 
 -- The action button a spell sits on (the build list, the DoT counters, the
 -- totems, the soul shards): the game lays its spells on the bar in its list's
@@ -1452,12 +1421,6 @@ function SurvivorUI_SpellButton(name)
 	end
 	local index = SpellIndex(English(name))
 	return index and getglobal("ActionButton"..SurvivorUI_SpellSlot(index))
-end
-
--- A source's share of the meter's damage as shown, 0 to 1, or nil.
-local shares = {}
-function SurvivorUI_MeterShare(name)
-	return shares[name]
 end
 
 -- The numbers' columns, from the bar's right end: the share, then the amount;
@@ -2065,14 +2028,7 @@ local function ShowRoll(window, skip, shown)
 end
 
 local function Draw()
-	-- The build list's shares are always the damage's.
 	local damage, damageTotal, damageRate = DamageLines()
-	for name in pairs(shares) do
-		shares[name] = nil
-	end
-	for index = 1, table.getn(damage) do
-		shares[damage[index].name] = damage[index].share
-	end
 
 	local key = VIEWS[view].key
 	-- Load-time labels are English until the words arrive, and the Retell
@@ -2196,21 +2152,10 @@ function SurvivorUI_SetMeterMainSize(width, lines)
 	end
 end
 
-function SurvivorUI_MeterNewBar(parent)
-	return MakeBar(parent)
-end
-
-function SurvivorUI_MeterNewRoll(window)
-	MakeRoll(window)
-end
-
-function SurvivorUI_MeterShowRoll(window, skip, shown)
-	ShowRoll(window, skip, shown)
-end
-
-function SurvivorUI_MeterPaintBar(bar, line, top, key)
-	PaintBar(bar, line, top, key)
-end
+SurvivorUI_MeterNewBar = MakeBar
+SurvivorUI_MeterNewRoll = MakeRoll
+SurvivorUI_MeterShowRoll = ShowRoll
+SurvivorUI_MeterPaintBar = PaintBar
 
 -- The pages: { key, title, shared (the game shares it now) } each.
 function SurvivorUI_MeterPages()
@@ -2241,20 +2186,12 @@ function SurvivorUI_MeterLines(key)
 end
 
 -- A page's lines as the fold button has them (Others at the bottom, or not).
-function SurvivorUI_MeterFold(lines, key)
-	return Folded(lines, key)
-end
+SurvivorUI_MeterFold = Folded
 
 -- The page the main window shows, whether it shows (a run on, the meter on),
 -- and the NOW rate (a page's total climbing over the last seconds).
 function SurvivorUI_MeterMainPage()
 	return VIEWS[view].key
-end
-
--- How many lines the main window shows (its size follows the screen): the
--- other windows take the same.
-function SurvivorUI_MeterLineCount()
-	return shownLines
 end
 
 function SurvivorUI_MeterShowing()
@@ -2339,15 +2276,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if settings.meter or settings.noGameMeter then
-		if AZS_IsHudShown("meter") then
-			AZS_SetHudShown("meter", false)
-			settings.hidGameMeter = true
-		end
-	elseif settings.hidGameMeter then
-		AZS_SetHudShown("meter", true)
-		settings.hidGameMeter = nil
-	end
+	SurvivorUI_GameHudAway("meter", settings.meter or settings.noGameMeter, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").

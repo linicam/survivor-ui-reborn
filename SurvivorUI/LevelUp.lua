@@ -22,10 +22,7 @@ local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 local GOLD = { 1, 0.82, 0 }
 local NAME = "Level Up!"
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 local function On()
 	return Settings().levelUp == true
@@ -293,15 +290,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if On() or settings.noGameLevels then
-		if AZS_IsHudShown("levels") then
-			AZS_SetHudShown("levels", false)
-			settings.hidGameLevels = true
-		end
-	elseif settings.hidGameLevels then
-		AZS_SetHudShown("levels", true)
-		settings.hidGameLevels = nil
-	end
+	SurvivorUI_GameHudAway("levels", On() or settings.noGameLevels, settings)
 end
 
 -- For the options: the Default tick in Modules, as the other parts the game
@@ -315,21 +304,6 @@ function SurvivorUI_ToggleLevelUp()
 	ApplyGameHud()
 	DEFAULT_CHAT_FRAME:AddMessage("Survivor UI: the Level Up! button "..(On() and "is Survivor UI's."
 		or (settings.noGameLevels and "is off, the game's too." or "is the game's again.")))
-end
-
--- Which button: "ours", "game" or "off" (none at all).
-function SurvivorUI_LevelUpButton()
-	if On() then
-		return "ours"
-	end
-	return Settings().noGameLevels and "off" or "game"
-end
-
-function SurvivorUI_SetLevelUpButton(choice)
-	local settings = Settings()
-	settings.levelUp = choice == "ours"
-	settings.noGameLevels = choice == "off" or nil
-	ApplyGameHud()
 end
 
 ------------------------------------------------------------------------------

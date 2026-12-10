@@ -1,7 +1,6 @@
 -- Model and native-event contract tests. No gameplay command is required.
 table.getn = table.getn or function(t) return #t end
 dofile("SurvivorUI/RebornAnalysisModel.lua")
-dofile("SurvivorUI/RebornMapReference.lua")
 local model = SurvivorUI_RebornAnalysisModel
 local function near(a, b) assert(math.abs(a - b) < 0.000001, tostring(a) .. " ~= " .. tostring(b)) end
 do
@@ -84,38 +83,6 @@ jewel.detail = "Damage reduction=5%=10=+"
 assert(not model.Jewelry(jewel, label, cap).changes[1].delta)
 jewel.detail = "broken"
 assert(not model.Jewelry(jewel, label, cap))
-local reference = SurvivorUI_RebornMapReference
-local maps = 0
-for key in pairs(reference) do
-	for tier = 0, 5 do assert(model.Map(reference, key, tier)) end
-	maps = maps + 1
-end
-assert(maps == 61 and not model.Map(reference, "community", 0))
--- Rift bosses have health factor × final boss health × the tier's 1, 2.2, 2.7, 3.3, 4.0 × 15.6 maximum
--- health (Sessions 033-067): Heroic II's 10405138 in Blackwing Descent, 15015000 in Dragon Soul and
--- 12870000 in Icecrown Citadel, and Normal's 588432 in Deepholm. Content 21071e86fee66ca7's factors
--- (92.4 and 99.79) put Dragon Soul only 8% above Blackwing Descent.
-local function Rift(key, observed)
-	local ratio = reference[key][1] * reference[key][3] / (reference.blackwing_descent[1] * reference.blackwing_descent[3])
-	assert(math.abs(ratio / (observed / 10405138) - 1) < 1e-4, key .. " " .. ratio)
-end
-Rift("dragon_soul", 15015000)
-Rift("icc", 12870000)
-Rift("grim_batol", 12574505)
-Rift("uldum", 2582237)
-near(reference.deepholm[1] * reference.deepholm[3] * 15.6, 588432)
-assert(not model.Map(reference, "naxx", 7), "no tier past Mythic")
-local map = model.Map(reference, "naxx", 0)
-assert(map.health == 100 and map.bossHealth == 100 and map.bossHit == 100 and map.firstBossHealth == 100)
-local heroic = model.Map(reference, "naxx", 5)
-near(heroic.bossHit, 280)
-near(heroic.health, 400 / 0.9)
-near(heroic.bossHealth, 400 / 0.72)
-local mythic = model.Map(reference, "naxx", 6)
-near(mythic.health, 640 / 0.85)
-near(mythic.bossHealth, 640 / 0.58)
-near(mythic.bossHit, 420)
-near(model.GearDemand(reference.naxx, 5).output, reference.naxx[1] * 4 / 0.9)
 
 local samples = {}
 for time = 0, 50, 5 do

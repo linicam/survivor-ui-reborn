@@ -518,15 +518,7 @@ local function ApplyGameHud()
 		return
 	end
 	local settings = Settings()
-	if settings.tally or settings.noGameTally then
-		if AZS_IsHudShown("tally") then
-			AZS_SetHudShown("tally", false)
-			settings.hidGameTally = true
-		end
-	elseif settings.hidGameTally then
-		AZS_SetHudShown("tally", true)
-		settings.hidGameTally = nil
-	end
+	SurvivorUI_GameHudAway("tally", settings.tally or settings.noGameTally, settings)
 end
 
 -- For the options: off, the Default one, or nothing ("When off").
@@ -573,16 +565,8 @@ local function SavePlace()
 	RestorePlace()
 end
 
--- Its place for the options (Kills & gold tab): "minimap", "bar" or "off". A place
--- chosen there wins over one it was dragged to.
-function SurvivorUI_TallyPlace()
-	local settings = Settings()
-	if not settings.tally then
-		return "off"
-	end
-	return settings.tallyPlace == "bar" and "bar" or "minimap"
-end
-
+-- Its place from the options (Kills & gold tab): "minimap", "bar" or "off". A
+-- place chosen there wins over one it was dragged to.
 function SurvivorUI_SetTallyPlace(place)
 	local settings = Settings()
 	if place == "off" then

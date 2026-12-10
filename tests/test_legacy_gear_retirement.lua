@@ -14,10 +14,11 @@ for name in Read("SurvivorUI.toc"):gmatch("[^\r\n]+") do
 end
 for _, name in ipairs({ "RebornGear.lua", "RebornGearModel.lua", "RebornGearPlanner.lua" }) do
 	assert(not manifest[name], name .. " must stay offline")
+	assert(not io.open("SurvivorUI/" .. name, "rb"), name .. " must not ship")
 end
 for _, name in ipairs({
 	"RebornCompat.lua", "RebornDiagnostics.lua", "BuildList.lua", "CharacterPane.lua",
-	"RunHistory.lua", "RebornAnalysis.lua", "RebornAnalysisModel.lua", "RebornMapReference.lua",
+	"RunHistory.lua", "RebornAnalysis.lua", "RebornAnalysisModel.lua",
 	"Tracker.lua", "BossBars.lua", "Guardians.lua", "Jewelry.lua",
 }) do
 	assert(manifest[name], name .. " must still load")
@@ -93,4 +94,17 @@ assert(observed == "Test jewelry")
 assert(SurvivorUIDB.rebornGear == settings and settings.enabled == true)
 assert(settings.baselines == baselines and baselines.warlock == baseline)
 assert(baseline.schema == 2 and baseline.output == 1.5)
+
+-- The toggles dispatch on the exact message: a missing global does nothing
+-- (no help text), and the commands that take a word pass it on.
+getglobal = getglobal or function(name) return _G[name] end
+local toggled, paced = 0, nil
+SurvivorUI_ToggleTracker = function(word) toggled = toggled + 1; assert(word == nil) end
+SurvivorUI_TogglePace = function(word) paced = word end
+SurvivorUI_ToggleMeter = nil
+SlashCmdList.SURVIVORUI("tracker")
+SlashCmdList.SURVIVORUI("pace class")
+local said = messages
+SlashCmdList.SURVIVORUI("meter")
+assert(toggled == 1 and paced == "class" and messages == said)
 print("PASS: legacy gear load exclusion, slash, settings, and independent diagnostics")

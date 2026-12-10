@@ -17,6 +17,7 @@ local function LoadHistoryWatcher()
 	assert((loadstring or load)(historySource:sub(1, uiStart - 1), "@SurvivorUI/RunHistory.lua"))()
 	return lastUpdate
 end
+dofile("SurvivorUI/Format.lua")
 LoadHistoryWatcher()
 
 local function WatcherFunction(name)

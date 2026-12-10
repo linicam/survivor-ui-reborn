@@ -291,39 +291,45 @@ local function CarryByHand(handle, piece)
 	end)
 end
 
+local function DragStart()
+	local mover = this.mover
+	if SurvivorUI_EditBefore then
+		SurvivorUI_EditBefore(this)
+	end
+	this.wasDragged = true
+	dragging = this
+	if this.sideRoom then
+		CarryByHand(this, mover)
+	else
+		mover:StartMoving()
+	end
+end
+
+local function DragStop()
+	local mover, save = this.mover, this.save
+	dragging = nil
+	if this.sideRoom then
+		this:SetScript("OnUpdate", nil)
+	else
+		mover:StopMovingOrSizing()
+	end
+	Snap(mover, this)
+	if save then
+		save()
+	end
+	if editing and SurvivorUI_EditSelect then
+		SurvivorUI_EditSelect(this)
+	end
+end
+
 function SurvivorUI_RegisterMover(frame, label, save, mover, default)
 	mover = mover or frame
 	local handle = MakeHandle(label)
 	handle.default = default
 	handle.frame, handle.mover, handle.save = frame, mover, save
 	handle:SetAllPoints(frame)
-	handle:SetScript("OnDragStart", function()
-		if SurvivorUI_EditBefore then
-			SurvivorUI_EditBefore(this)
-		end
-		this.wasDragged = true
-		dragging = this
-		if this.sideRoom then
-			CarryByHand(this, mover)
-		else
-			mover:StartMoving()
-		end
-	end)
-	handle:SetScript("OnDragStop", function()
-		dragging = nil
-		if this.sideRoom then
-			this:SetScript("OnUpdate", nil)
-		else
-			mover:StopMovingOrSizing()
-		end
-		Snap(mover, this)
-		if save then
-			save()
-		end
-		if editing and SurvivorUI_EditSelect then
-			SurvivorUI_EditSelect(this)
-		end
-	end)
+	handle:SetScript("OnDragStart", DragStart)
+	handle:SetScript("OnDragStop", DragStop)
 	return handle
 end
 
@@ -358,23 +364,8 @@ middle:SetPoint("TOPLEFT", row, "TOPLEFT", -4, 4)
 middle:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 4, -12)
 middle.label:ClearAllPoints()
 middle.label:SetPoint("BOTTOM", middle, "TOP", 0, 3)
-middle:SetScript("OnDragStart", function()
-	if SurvivorUI_EditBefore then
-		SurvivorUI_EditBefore(this)
-	end
-	this.wasDragged = true
-	dragging = this
-	row:StartMoving()
-end)
-middle:SetScript("OnDragStop", function()
-	dragging = nil
-	row:StopMovingOrSizing()
-	Snap(row, this)
-	Save()
-	if editing and SurvivorUI_EditSelect then
-		SurvivorUI_EditSelect(this)
-	end
-end)
+middle:SetScript("OnDragStart", DragStart)
+middle:SetScript("OnDragStop", DragStop)
 
 -- The frames and the buffs: their own handles. Left where they are, they
 -- follow the middle block; once moved, they stay put.
@@ -388,7 +379,7 @@ local function KeepPiece(frame, label, xKey, yKey, point, default)
 	end
 	local function SavePiece()
 		SurvivorUIDB = SurvivorUIDB or {}
-		local x = point == "BOTTOMLEFT" and frame:GetLeft() or frame:GetLeft()
+		local x = frame:GetLeft()
 		local y = point == "BOTTOMLEFT" and frame:GetBottom() or frame:GetTop()
 		SurvivorUIDB[xKey] = math.floor(x + 0.5)
 		SurvivorUIDB[yKey] = math.floor(y + 0.5)
@@ -695,6 +686,14 @@ local function PartScales()
 	return SurvivorUIDB.partScale
 end
 
+local function FindPart(key)
+	for _, part in pairs(PARTS) do
+		if part.key == key then
+			return part
+		end
+	end
+end
+
 -- A part's size on screen: the whole interface's times its group's (the
 -- whole center bar) times its own.
 local Own
@@ -703,15 +702,14 @@ function Own(key)
 	if set then
 		return set
 	end
-	for index = 1, table.getn(PARTS) do
-		if PARTS[index].key == key then
-			if PARTS[index].follows then
-				return Own(PARTS[index].follows)
-			end
-			return PARTS[index].default or 1
-		end
+	local part = FindPart(key)
+	if not part then
+		return 1
 	end
-	return 1
+	if part.follows then
+		return Own(part.follows)
+	end
+	return part.default or 1
 end
 
 local function Effective(part)
@@ -754,12 +752,9 @@ local function ApplyPart(part, from)
 	-- tracker): that one's size, and placed by its own file; its own saved
 	-- place left for when it stands free.
 	local hung = part.under and part.hangs and part.hangs()
-	if hung then
-		for _, each in pairs(PARTS) do
-			if each.key == part.under then
-				scale = Effective(each)
-			end
-		end
+	local host = hung and FindPart(part.under)
+	if host then
+		scale = Effective(host)
 	end
 	-- Kept on the screen: the part's own frames, the ones it moves by. Not the
 	-- action buttons: the ones put away wait below the screen's edge.
@@ -807,29 +802,11 @@ local function ApplyScale()
 	end
 end
 
-local function FindPart(key)
-	for _, part in pairs(PARTS) do
-		if part.key == key then
-			return part
-		end
-	end
-end
-
--- The parts, for the options: { key, label } each.
-function SurvivorUI_ScaleParts()
-	local list = {}
-	for index = 1, table.getn(PARTS) do
-		table.insert(list, { key = PARTS[index].key, label = PARTS[index].label, section = PARTS[index].section })
-	end
-	return list
-end
-
 -- A part's own size (key), or the whole interface's (key nil).
 function SurvivorUI_GetScale(key)
 	SurvivorUIDB = SurvivorUIDB or {}
 	if key then
-		local part = FindPart(key)
-		return PartScales()[key] or (part and part.default) or 1
+		return Own(key)
 	end
 	return SurvivorUIDB.panelScale or DEFAULT_SCALE
 end

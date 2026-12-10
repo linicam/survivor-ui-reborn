@@ -49,17 +49,10 @@ local function Game()
 	end
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- A list entry's field, by name or by place.
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds))
@@ -68,12 +61,7 @@ end
 
 -- 950, 1.2k, 3.4m
 -- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 local function Pair(label, value)
 	GameTooltip:AddDoubleLine(label, value, 0.7, 0.7, 0.7, 1, 1, 1)
@@ -126,8 +114,19 @@ local function RestorePlace()
 end
 SurvivorUI_PlaceTracker = RestorePlace
 
-head:SetScript("OnDragStart", function() if SurvivorUI_MoveKeyDown() then head:StartMoving() end end)
-head:SetScript("OnDragStop", function() head:StopMovingOrSizing() SavePlace() end)
+head:SetScript("OnDragStart", function()
+	if SurvivorUI_MoveKeyDown() then
+		head.moving = true
+		head:StartMoving()
+	end
+end)
+head:SetScript("OnDragStop", function()
+	head:StopMovingOrSizing()
+	if head.moving then
+		head.moving = nil
+		SavePlace()
+	end
+end)
 
 local function HeadText(size, flags, justify)
 	local text = head:CreateFontString(nil, "OVERLAY")
@@ -438,6 +437,7 @@ local function PaintTag(tag, words, kind, symbol)
 	tag:Show()
 	return width
 end
+SurvivorUI_PaintTag = PaintTag
 
 -- The row of tags, at y from frame's top, between left (from its left edge)
 -- and right (from its right edge, 0 or less): the difficulty (heroic, nil
@@ -556,10 +556,6 @@ function SurvivorUI_TagRow(tags, frame, heroic, endless, affixes, left, right, y
 end
 
 local WAITING = STATE_COLORS.due
-
-local function Hex(color)
-	return string.format("|cff%02x%02x%02x", math.floor(color[1] * 255), math.floor(color[2] * 255), math.floor(color[3] * 255))
-end
 
 ------------------------------------------------------------------------------
 -- The bosses.
@@ -1744,15 +1740,7 @@ local function ApplyGameHud()
 	if settings.tracker and SurvivorUI_RebornActive and SurvivorUI_RebornActive() then
 		hide = head:IsShown() and Game() ~= nil
 	end
-	if hide then
-		if AZS_IsHudShown("clock") then
-			AZS_SetHudShown("clock", false)
-			settings.hidGameClock = true
-		end
-	elseif settings.hidGameClock then
-		AZS_SetHudShown("clock", true)
-		settings.hidGameClock = nil
-	end
+	SurvivorUI_GameHudAway("clock", hide, settings)
 end
 
 local function UpdateTracker()

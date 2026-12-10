@@ -334,6 +334,19 @@ do
 		flag = "hidGameFlag", meter = "hidGameMeter", tally = "hidGameTally", clock = "hidGameClock",
 		revive = "hidGameRevive", localClock = "hidGameLocalClock",
 	}
+	-- For each module: its part of the game's screen away while away is true,
+	-- or back if the addon was the one to put it away (its mark in settings).
+	function SurvivorUI_GameHudAway(part, away, settings)
+		if away then
+			if AZS_IsHudShown(part) then
+				AZS_SetHudShown(part, false)
+				settings[MARKS[part]] = true
+			end
+		elseif settings[MARKS[part]] then
+			AZS_SetHudShown(part, true)
+			settings[MARKS[part]] = nil
+		end
+	end
 	if gameSetHud then
 		AZS_SetHudShown = function(part, shown)
 			if not part or part == "all" then
@@ -2014,15 +2027,7 @@ do
 			return
 		end
 		SurvivorUIDB = SurvivorUIDB or {}
-		if SurvivorUIDB.minimapClock ~= false then
-			if AZS_IsHudShown("localClock") then
-				AZS_SetHudShown("localClock", false)
-				SurvivorUIDB.hidGameLocalClock = true
-			end
-		elseif SurvivorUIDB.hidGameLocalClock then
-			AZS_SetHudShown("localClock", true)
-			SurvivorUIDB.hidGameLocalClock = nil
-		end
+		SurvivorUI_GameHudAway("localClock", SurvivorUIDB.minimapClock ~= false, SurvivorUIDB)
 	end
 	SurvivorUI_GameHud = SurvivorUI_GameHud or {}
 	SurvivorUI_GameHud.localClock = ApplyGameClock
@@ -3148,37 +3153,24 @@ local function CT()
 		db.ctIcons = db.damageModern and true or false
 		db.ctMeterColors = db.damageModern and true or false
 	end
-	-- 2: short numbers, on.
-	if db.ctVersion < 2 then
-		db.ctVersion = 2
-		if db.ctShort == nil then
-			db.ctShort = true
-		end
-	end
-	-- 3: the new best crit's settings.
-	if db.ctVersion < 3 then
-		db.ctVersion = 3
-		for _, key in pairs({ "ctRecord", "ctRecordKind", "ctRecordHold", "ctRecordSize", "ctRecordGlow" }) do
-			if db[key] == nil then
-				db[key] = CT_DEFAULTS[key]
-			end
-		end
-	end
-	-- 4: the crits' size, the hits taken adding up, the smallest heal.
-	if db.ctVersion < 4 then
-		db.ctVersion = 4
-		for _, key in pairs({ "ctCritSize", "ctMergeTaken", "ctHealMin" }) do
-			if db[key] == nil then
-				db[key] = CT_DEFAULTS[key]
-			end
-		end
-	end
-	-- 5: every kind adding up, and how close together.
+	-- 2: short numbers, on. 3: the new best crit's settings. 4: the crits'
+	-- size, the hits taken adding up, the smallest heal. 5: every kind adding
+	-- up, and how close together.
 	if db.ctVersion < 5 then
-		db.ctVersion = 5
-		for _, key in pairs({ "ctAddDealt", "ctAddCrits", "ctAddHeals", "ctAddWindow" }) do
-			if db[key] == nil then
-				db[key] = CT_DEFAULTS[key]
+		local added = {
+			[2] = { "ctShort" },
+			[3] = { "ctRecord", "ctRecordKind", "ctRecordHold", "ctRecordSize", "ctRecordGlow" },
+			[4] = { "ctCritSize", "ctMergeTaken", "ctHealMin" },
+			[5] = { "ctAddDealt", "ctAddCrits", "ctAddHeals", "ctAddWindow" },
+		}
+		for version = 2, 5 do
+			if db.ctVersion < version then
+				db.ctVersion = version
+				for _, key in pairs(added[version]) do
+					if db[key] == nil then
+						db[key] = CT_DEFAULTS[key]
+					end
+				end
 			end
 		end
 	end
@@ -3333,6 +3325,23 @@ local function SourceIcon(source)
 	return OWN_ICON, true
 end
 
+function storm.Icon(texture, icon, whole, edge)
+	if icon then
+		texture:SetTexture(icon)
+		if whole then
+			texture:SetTexCoord(0, 1, 0, 1)
+		else
+			texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+		texture:SetWidth(edge)
+		texture:SetHeight(edge)
+		texture:SetAlpha(1)
+		texture:Show()
+	else
+		texture:Hide()
+	end
+end
+
 -- A hit dealt in the meter's color and with its source's icon, as chosen;
 -- false when neither.
 local function Dress(text, dealt, crit, source, healed)
@@ -3350,22 +3359,8 @@ local function Dress(text, dealt, crit, source, healed)
 			icon = nil
 		end
 	end
-	if icon then
-		text.icon:SetTexture(icon)
-		if whole then
-			text.icon:SetTexCoord(0, 1, 0, 1)
-		else
-			text.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		end
-		-- The icon sized with the type.
-		local edge = math.floor((crit and 22 * CritScale() or 16) * (ct.ctSize or 0.85) + 0.5)
-		text.icon:SetWidth(edge)
-		text.icon:SetHeight(edge)
-		text.icon:SetAlpha(1)
-		text.icon:Show()
-	else
-		text.icon:Hide()
-	end
+	-- The icon sized with the type.
+	storm.Icon(text.icon, icon, whole, icon and math.floor((crit and 22 * CritScale() or 16) * (ct.ctSize or 0.85) + 0.5))
 	return colored
 end
 
@@ -4025,20 +4020,7 @@ function recordList.Add()
 	if recordShown.source and ct.ctIcons then
 		icon, whole = SourceIcon(recordShown.source)
 	end
-	if icon then
-		text.icon:SetTexture(icon)
-		if whole then
-			text.icon:SetTexCoord(0, 1, 0, 1)
-		else
-			text.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		end
-		text.icon:SetWidth(16 * scale)
-		text.icon:SetHeight(16 * scale)
-		text.icon:SetAlpha(1)
-		text.icon:Show()
-	else
-		text.icon:Hide()
-	end
+	storm.Icon(text.icon, icon, whole, 16 * scale)
 	text.live = true
 	text.place = 1
 	text.scale = scale
@@ -4114,19 +4096,7 @@ function ShowRecord(amount, source, fx)
 	if source and ct.ctIcons then
 		icon, whole = SourceIcon(source)
 	end
-	if icon then
-		recordShown.icon:SetTexture(icon)
-		if whole then
-			recordShown.icon:SetTexCoord(0, 1, 0, 1)
-		else
-			recordShown.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		end
-		recordShown.icon:SetWidth(26 * scale)
-		recordShown.icon:SetHeight(26 * scale)
-		recordShown.icon:Show()
-	else
-		recordShown.icon:Hide()
-	end
+	storm.Icon(recordShown.icon, icon, whole, 26 * scale)
 	recordShown.age = 0
 	recordShown.popped = nil
 	recordShown:SetAlpha(1)
@@ -4456,20 +4426,15 @@ local function ApplyTakenText()
 			info.show = nil
 		end
 	end
+	-- The hits taken and the heals are the addon's in its own mode, shown or
+	-- not as chosen.
 	local on = Settings().damageText
-	for kind in pairs(TAKEN_TYPES) do
-		local info = COMBAT_TEXT_TYPE_INFO[kind]
-		if info then
-			info.show = not on and 1 or nil
-		end
-	end
-	-- Beside the hero, the heals are the addon's too.
-	-- The heals are the addon's in its own mode, shown or not as chosen.
-	local heals = on
-	for kind in pairs(HEAL_TYPES) do
-		local info = COMBAT_TEXT_TYPE_INFO[kind]
-		if info then
-			info.show = not heals and 1 or nil
+	for _, types in ipairs({ TAKEN_TYPES, HEAL_TYPES }) do
+		for kind in pairs(types) do
+			local info = COMBAT_TEXT_TYPE_INFO[kind]
+			if info then
+				info.show = not on and 1 or nil
+			end
 		end
 	end
 end
@@ -4654,89 +4619,48 @@ end)
 SLASH_SURVIVORUI1 = "/sui"
 SlashCmdList["SURVIVORUI"] = function(msg)
 	local _, _, command, argument = string.find(msg or "", "^(%S*)%s*(.*)$")
+	local toggles = {
+		run = "SurvivorUI_ToggleRun", ["run reset"] = "SurvivorUI_ResetRun",
+		tracker = "SurvivorUI_ToggleTracker", tally = "SurvivorUI_Tally",
+		meter = "SurvivorUI_ToggleMeter", ["meter now"] = "SurvivorUI_ToggleMeterNow",
+		layout = "SurvivorUI_ResetLayout", hover = "SurvivorUI_ToggleHover", loot = "SurvivorUI_ToggleLoot",
+		opt = "SurvivorUI_ToggleOptions", options = "SurvivorUI_ToggleOptions", config = "SurvivorUI_ToggleOptions",
+		build = "SurvivorUI_ToggleBuild", crits = "SurvivorUI_ToggleCrits",
+		collection = "SurvivorUI_ToggleJewelry", jewelry = "SurvivorUI_ToggleJewelry",
+		guide = "SurvivorUI_ToggleGuide",
+		history = "SurvivorUI_ShowLastRuns", last = "SurvivorUI_ShowLastRuns", runs = "SurvivorUI_ShowLastRuns",
+		["collection reset"] = "SurvivorUI_ResetCollection", dots = "SurvivorUI_ToggleDots",
+		-- Lucas's: a dot after each options tab made with the kit (Options.lua).
+		kitmarks = "SurvivorUI_ToggleKitMarks",
+		pins = "SurvivorUI_PinsReport", center = "SurvivorUI_CenterRow",
+	}
+	local withArgument = {
+		bosses = "SurvivorUI_BossBars", ["bosses elites"] = "SurvivorUI_BossBars",
+		pace = "SurvivorUI_TogglePace", ["pace reset"] = "SurvivorUI_TogglePace", ["pace class"] = "SurvivorUI_TogglePace",
+		guardians = "SurvivorUI_ToggleGuardians", ["guardians north"] = "SurvivorUI_ToggleGuardians",
+		["guardians bar"] = "SurvivorUI_ToggleGuardians",
+	}
 	if command == "chat" and tonumber(argument) then
 		local settings = Settings()
 		settings.chatSize = math.max(8, math.min(18, tonumber(argument)))
 		StyleChat()
 		DEFAULT_CHAT_FRAME:AddMessage("Survivor UI: chat text size "..settings.chatSize..".")
-	elseif msg == "run" then
-		if SurvivorUI_ToggleRun then
-			SurvivorUI_ToggleRun()
+	elseif toggles[msg] then
+		local toggle = getglobal(toggles[msg])
+		if toggle then
+			toggle()
 		end
-	elseif msg == "run reset" then
-		if SurvivorUI_ResetRun then
-			SurvivorUI_ResetRun()
-		end
-	elseif msg == "bosses" or msg == "bosses elites" then
-		if SurvivorUI_BossBars then
-			SurvivorUI_BossBars(argument)
-		end
-	elseif msg == "tracker" then
-		if SurvivorUI_ToggleTracker then
-			SurvivorUI_ToggleTracker()
-		end
-	elseif msg == "tally" then
-		if SurvivorUI_Tally then
-			SurvivorUI_Tally()
-		end
-	elseif msg == "pace" or msg == "pace reset" or msg == "pace class" then
-		if SurvivorUI_TogglePace then
-			SurvivorUI_TogglePace(argument)
-		end
-	elseif msg == "meter" then
-		if SurvivorUI_ToggleMeter then
-			SurvivorUI_ToggleMeter()
-		end
-	elseif msg == "meter now" then
-		if SurvivorUI_ToggleMeterNow then
-			SurvivorUI_ToggleMeterNow()
+	elseif withArgument[msg] then
+		local handler = getglobal(withArgument[msg])
+		if handler then
+			handler(argument)
 		end
 	elseif command == "scale" then
 		if SurvivorUI_SetScale then
 			SurvivorUI_SetScale(argument)
 		end
-	elseif msg == "layout" then
-		if SurvivorUI_ResetLayout then
-			SurvivorUI_ResetLayout()
-		end
-	elseif msg == "hover" then
-		if SurvivorUI_ToggleHover then
-			SurvivorUI_ToggleHover()
-		end
-	elseif msg == "loot" then
-		if SurvivorUI_ToggleLoot then
-			SurvivorUI_ToggleLoot()
-		end
-	elseif msg == "opt" or msg == "options" or msg == "config" then
-		if SurvivorUI_ToggleOptions then
-			SurvivorUI_ToggleOptions()
-		end
-	elseif msg == "build" then
-		if SurvivorUI_ToggleBuild then
-			SurvivorUI_ToggleBuild()
-		end
 	elseif msg == "upgrades" and SurvivorUI_RebornProgression and SurvivorUI_RebornProgression.Show then
 		SurvivorUI_RebornProgression.Show()
-	elseif msg == "crits" then
-		if SurvivorUI_ToggleCrits then
-			SurvivorUI_ToggleCrits()
-		end
-	elseif msg == "collection" or msg == "jewelry" then
-		if SurvivorUI_ToggleJewelry then
-			SurvivorUI_ToggleJewelry()
-		end
-	elseif msg == "guide" then
-		if SurvivorUI_ToggleGuide then
-			SurvivorUI_ToggleGuide()
-		end
-	elseif msg == "history" or msg == "last" or msg == "runs" then
-		if SurvivorUI_ShowLastRuns then
-			SurvivorUI_ShowLastRuns()
-		end
-	elseif msg == "collection reset" then
-		if SurvivorUI_ResetCollection then
-			SurvivorUI_ResetCollection()
-		end
 	elseif msg == "record" then
 		-- The look of a new best crit, at once, and of a new jump record under it.
 		SurvivorUI_ShowCritRecord()
@@ -4745,27 +4669,6 @@ SlashCmdList["SURVIVORUI"] = function(msg)
 		end
 	elseif msg == "sample" then
 		SurvivorUI_CTSample()
-	elseif msg == "dots" then
-		if SurvivorUI_ToggleDots then
-			SurvivorUI_ToggleDots()
-		end
-	elseif msg == "kitmarks" then
-		-- Lucas's: a dot after each options tab made with the kit (Options.lua).
-		if SurvivorUI_ToggleKitMarks then
-			SurvivorUI_ToggleKitMarks()
-		end
-	elseif msg == "guardians" or msg == "guardians north" or msg == "guardians bar" then
-		if SurvivorUI_ToggleGuardians then
-			SurvivorUI_ToggleGuardians(argument)
-		end
-	elseif msg == "pins" then
-		if SurvivorUI_PinsReport then
-			SurvivorUI_PinsReport()
-		end
-	elseif msg == "center" then
-		if SurvivorUI_CenterRow then
-			SurvivorUI_CenterRow()
-		end
 	elseif command == "perf" then
 		if SurvivorUI_TogglePerf then
 			SurvivorUI_TogglePerf(argument)

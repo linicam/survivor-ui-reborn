@@ -68,6 +68,7 @@ local lairs = { { index = 1, state = "asleep", name = "Guardian", id = 7, x = 10
 function AZS_GetLairs() return lairs end
 
 local regionsBefore = #Frames.regions
+dofile("SurvivorUI/Format.lua")
 dofile("SurvivorUI/Guardians.lua")
 local updaters = {}
 for index = regionsBefore + 1, #Frames.regions do

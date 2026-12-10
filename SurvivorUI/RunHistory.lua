@@ -32,10 +32,7 @@ local GOLD = { 1, 0.82, 0 }
 local MUTED = { 0.6, 0.6, 0.65 }
 local WHITE = { 1, 1, 1 }
 
-local function Settings()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local Settings = SurvivorUI_DB
 
 local function History()
 	local db = Settings()
@@ -59,9 +56,7 @@ local function History()
 	return db.runHistory
 end
 
-local function Num(value)
-	return tonumber(value) or 0
-end
+local Num = SurvivorUI_Num
 
 -- The damage a run dealt as the meter counts it, what reached the enemies,
 -- as This Run shows it while the run lasts. The game's end screen counts it
@@ -73,22 +68,11 @@ local function Dealt(run)
 end
 SurvivorUI_RunDealt = Dealt
 
-local function Short(value)
-	return SurvivorUI_Abbrev and SurvivorUI_Abbrev(value) or tostring(math.floor(Num(value) + 0.5))
-end
+local Short = SurvivorUI_ShortOrRound
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(Num(seconds)))
 	return string.format("%d:%02d", math.floor(seconds / 60), math.mod(seconds, 60))
-end
-
--- The player's own clock. The game's date() is UTC (23:44 for 20:44 in Brazil),
--- so the zone is the one set in the options (Run History, "Your time zone",
--- SurvivorUIDB.timeZone in hours), else the computer's (SurvivorUI_TimeZone);
--- with neither, the times say UTC. A run keeps its moment (time(), the same the
--- world over) and is shown in it.
-local function Zone()
-	return SurvivorUI_TimeZone()
 end
 
 -- How long ago: "just now", "18 min ago", "3 h ago", "2 days ago".
@@ -108,8 +92,13 @@ end
 -- A moment (seconds since 1970, UTC) as the computer's date and time,
 -- "2026-10-18 20:44" (with "UTC" after it while the zone is not known): the
 -- days counted into a year, month and day.
+-- The player's own clock. The game's date() is UTC (23:44 for 20:44 in Brazil),
+-- so the zone is the one set in the options (Run History, "Your time zone",
+-- SurvivorUIDB.timeZone in hours), else the computer's (SurvivorUI_TimeZone);
+-- with neither, the times say UTC. A run keeps its moment (time(), the same the
+-- world over) and is shown in it.
 local function When(at)
-	local zone = Zone()
+	local zone = SurvivorUI_TimeZone()
 	local seconds = Num(at) + (zone or 0)
 	local days = math.floor(seconds / 86400)
 	local rest = seconds - days * 86400
@@ -956,7 +945,6 @@ end
 -- the panels' edges and titles, the tab shown. A dark class a little lighter
 -- for its words.
 local THEMED = {}               -- { kind, region }
-local theme = { 1, 0.82, 0 }
 
 local function Light(color)
 	return { color[1] + (1 - color[1]) * 0.3, color[2] + (1 - color[2]) * 0.3, color[3] + (1 - color[3]) * 0.3 }
@@ -968,7 +956,6 @@ local function Themed(kind, region)
 end
 
 local function Theme(color)
-	theme = color
 	local light = Light(color)
 	window:SetBackdropBorderColor(color[1], color[2], color[3], 0.8)
 	for _, entry in pairs(THEMED) do
@@ -1052,9 +1039,7 @@ local Disarm                      -- the Delete asked for, put back (set with it
 -- the first.
 local function Go(number)
 	local total = table.getn(History())
-	if Disarm then
-		Disarm()
-	end
+	Disarm()
 	if total == 0 then
 		shown = 1
 		Draw()
@@ -2098,6 +2083,33 @@ local function Animate()
 	Twinkle(badge, look, elapsed, width)
 end
 
+-- A box's or an overlay's shine (two halves of a band, fading out to each side), sparks and stars.
+-- Made after the frame's other ARTWORK and OVERLAY regions: within a layer, the order regions are
+-- made in is the order they are drawn in.
+local function Twinkles(frame, shineHeight)
+	frame.shineLeft = frame:CreateTexture(nil, "ARTWORK")
+	frame.shineLeft:SetTexture(FLAT)
+	frame.shineLeft:SetBlendMode("ADD")
+	frame.shineLeft:SetWidth(7)
+	frame.shineLeft:SetHeight(shineHeight)
+	frame.shineLeft:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.55)
+	frame.shineLeft:Hide()
+	frame.shineRight = frame:CreateTexture(nil, "ARTWORK")
+	frame.shineRight:SetTexture(FLAT)
+	frame.shineRight:SetBlendMode("ADD")
+	frame.shineRight:SetWidth(7)
+	frame.shineRight:SetHeight(shineHeight)
+	frame.shineRight:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.55, 1, 1, 1, 0)
+	frame.shineRight:Hide()
+	frame.sparks, frame.stars = {}, {}
+	for index = 1, SPARKS do
+		frame.sparks[index] = Glowing(frame, "PaceDot", "OVERLAY")
+	end
+	for index = 1, STARS do
+		frame.stars[index] = Glowing(frame, "PaceSpark", "OVERLAY")
+	end
+end
+
 local function Badge(parent)
 	local badge = CreateFrame("Frame", nil, parent or window)
 	badge:SetHeight(24)
@@ -2105,21 +2117,6 @@ local function Badge(parent)
 	badge.glow = Glowing(badge, "PaceGlow", "BACKGROUND")
 	badge.glow:SetPoint("CENTER", badge, "CENTER", 0, 0)
 	badge.glow:Show()
-	-- The shine: two halves of a band, fading out to each side.
-	badge.shineLeft = badge:CreateTexture(nil, "ARTWORK")
-	badge.shineLeft:SetTexture(FLAT)
-	badge.shineLeft:SetBlendMode("ADD")
-	badge.shineLeft:SetWidth(7)
-	badge.shineLeft:SetHeight(20)
-	badge.shineLeft:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.55)
-	badge.shineLeft:Hide()
-	badge.shineRight = badge:CreateTexture(nil, "ARTWORK")
-	badge.shineRight:SetTexture(FLAT)
-	badge.shineRight:SetBlendMode("ADD")
-	badge.shineRight:SetWidth(7)
-	badge.shineRight:SetHeight(20)
-	badge.shineRight:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.55, 1, 1, 1, 0)
-	badge.shineRight:Hide()
 	-- The word and the time beside it, smaller and lighter, as one in the middle.
 	badge.text = Font(badge, 13, WHITE)
 	badge.text:SetPoint("LEFT", badge, "LEFT", 15, 0)
@@ -2131,13 +2128,7 @@ local function Badge(parent)
 	badge.mark:SetPoint("TOPLEFT", badge, "BOTTOMLEFT", 8, -3)
 	badge.mark:SetPoint("TOPRIGHT", badge, "BOTTOMRIGHT", -8, -3)
 	badge.mark:Hide()
-	badge.sparks, badge.stars = {}, {}
-	for index = 1, SPARKS do
-		badge.sparks[index] = Glowing(badge, "PaceDot", "OVERLAY")
-	end
-	for index = 1, STARS do
-		badge.stars[index] = Glowing(badge, "PaceSpark", "OVERLAY")
-	end
+	Twinkles(badge, 20)
 	badge.clock, badge.sparkWait, badge.starWait, badge.shineWait = 0, 0, 0.3, 0.8
 	badge:SetScript("OnUpdate", Animate)
 	badge:EnableMouse(true)
@@ -2245,28 +2236,7 @@ function SurvivorUI_Sparkle(frame, key)
 	over:SetAllPoints(frame)
 	over:SetFrameLevel(frame:GetFrameLevel() + 2)
 	over:EnableMouse(false)
-	local band = math.max(8, (frame:GetHeight() or 24) - 10)
-	over.shineLeft = over:CreateTexture(nil, "ARTWORK")
-	over.shineLeft:SetTexture(FLAT)
-	over.shineLeft:SetBlendMode("ADD")
-	over.shineLeft:SetWidth(7)
-	over.shineLeft:SetHeight(band)
-	over.shineLeft:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.55)
-	over.shineLeft:Hide()
-	over.shineRight = over:CreateTexture(nil, "ARTWORK")
-	over.shineRight:SetTexture(FLAT)
-	over.shineRight:SetBlendMode("ADD")
-	over.shineRight:SetWidth(7)
-	over.shineRight:SetHeight(band)
-	over.shineRight:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.55, 1, 1, 1, 0)
-	over.shineRight:Hide()
-	over.sparks, over.stars = {}, {}
-	for index = 1, SPARKS do
-		over.sparks[index] = Glowing(over, "PaceDot", "OVERLAY")
-	end
-	for index = 1, STARS do
-		over.stars[index] = Glowing(over, "PaceSpark", "OVERLAY")
-	end
+	Twinkles(over, math.max(8, (frame:GetHeight() or 24) - 10))
 	over.look, over.base = look, look
 	over.sparkWait, over.starWait, over.shineWait = 0, 0.3, 0.8
 	over:SetScript("OnUpdate", function()
@@ -3161,28 +3131,35 @@ local function PlaceColumn(text, column)
 	end
 end
 
+-- A row in a color of its own (the build list's and the biggest crits'): its wash, rule,
+-- edges and icon.
+local function ColorRow(box)
+	local row = CreateFrame("Frame", nil, box)
+	row:SetWidth(INNER)
+	row:SetHeight(ROW)
+	-- A dark base under the color, drawn by the panel under the row.
+	row.base = Flat(box, "ARTWORK", { 0.05, 0.05, 0.07 }, 0.92)
+	row.base:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
+	row.base:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
+	row.wash = Flat(row, "BACKGROUND")
+	row.wash:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
+	row.wash:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
+	row.rule = Flat(row, "BORDER")
+	row.rule:SetHeight(1)
+	row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+	row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+	row.edges = Edges(row)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetWidth(ROW - 4)
+	row.icon:SetHeight(ROW - 4)
+	row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
+	return row
+end
+
 local function SpellRow(index)
 	local row = buildBox.rows[index]
 	if not row then
-		row = CreateFrame("Frame", nil, buildBox)
-		row:SetWidth(INNER)
-		row:SetHeight(ROW)
-		-- A dark base under the color, drawn by the panel under the row.
-		row.base = Flat(buildBox, "ARTWORK", { 0.05, 0.05, 0.07 }, 0.92)
-		row.base:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-		row.base:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-		row.wash = Flat(row, "BACKGROUND")
-		row.wash:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-		row.wash:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-		row.rule = Flat(row, "BORDER")
-		row.rule:SetHeight(1)
-		row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-		row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
-		row.edges = Edges(row)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetWidth(ROW - 4)
-		row.icon:SetHeight(ROW - 4)
-		row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
+		row = ColorRow(buildBox)
 		row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		row.name = Font(row, 9, WHITE)
 		row.name:SetPoint("LEFT", row, "LEFT", ROW + 2, 0)
@@ -3745,28 +3722,11 @@ local critBox = Box(SurvivorUI_T("Biggest Crits"))
 local function CritRow(index)
 	local row = critBox.rows[index]
 	if not row then
-		row = CreateFrame("Frame", nil, critBox)
-		row:SetWidth(INNER)
-		row:SetHeight(ROW)
-		row.base = Flat(critBox, "ARTWORK", { 0.05, 0.05, 0.07 }, 0.92)
-		row.base:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-		row.base:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-		row.wash = Flat(row, "BACKGROUND")
-		row.wash:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-		row.wash:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-		row.rule = Flat(row, "BORDER")
-		row.rule:SetHeight(1)
-		row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-		row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
-		row.edges = Edges(row)
+		row = ColorRow(critBox)
 		row.divider = Flat(row, "OVERLAY", WHITE, 0.14)
 		row.divider:SetWidth(1)
 		row.divider:SetPoint("TOP", row, "TOPRIGHT", -46, 0)
 		row.divider:SetPoint("BOTTOM", row, "BOTTOMRIGHT", -46, 0)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetWidth(ROW - 4)
-		row.icon:SetHeight(ROW - 4)
-		row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
 		row.label = Font(row, 9, WHITE)
 		row.label:SetPoint("LEFT", row, "LEFT", ROW + 2, 0)
 		row.label:SetWidth(INNER - ROW - 54)
@@ -4305,6 +4265,7 @@ local function DrawTalents(run)
 		end
 		label:SetPoint("TOPLEFT", talentBox, "TOPLEFT", left, -TOP)
 		label:SetText(SurvivorUI_Native(tree.name))
+		label:Show()
 		spent[index] = 0
 		for each = 1, table.getn(tree) do
 			local talent = tree[each]
@@ -4317,6 +4278,9 @@ local function DrawTalents(run)
 			points[talent[1]] = nil
 			tiers = math.max(tiers, talent[2] + 1)
 		end
+	end
+	for index = table.getn(trees) + 1, table.getn(talentBox.labels) do
+		talentBox.labels[index]:Hide()
 	end
 	talentBox.note:SetText(table.concat(spent, " / "))
 	local y, across = -TREE_TOP - tiers * PICK_STEP, 0

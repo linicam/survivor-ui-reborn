@@ -20,7 +20,6 @@ local FLAT = "Interface\\ChatFrame\\ChatFrameBackground"
 local FONT_BUMP = SurvivorUI_FONT_BUMP or 0
 
 local SLOTS = { [2] = "Neck", [11] = "Ring", [12] = "Ring", [13] = "Trinket", [14] = "Trinket" }
-local SLOT_ORDER = { Neck = 1, Ring = 2, Trinket = 3 }
 
 -- The quality a link's color names, for sorting: grey up to orange.
 local QUALITY = { ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5 }
@@ -678,7 +677,6 @@ end)
 local COLUMN = 150
 local ROW = 13
 local SLOT_COLORS = { Neck = { 1, 0.6, 0.2 }, Ring = { 0.4, 0.68, 1 }, Trinket = { 0.78, 0.52, 1 } }
-local LEGENDARY_COLOR = { 1, 0.5, 0 }
 local MUTED = { 0.6, 0.6, 0.65 }
 local RARITY_NAMES = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local RARITY_COLORS = { { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }

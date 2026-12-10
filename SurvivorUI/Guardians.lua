@@ -87,12 +87,7 @@ local function Settings()
 	return SurvivorUIDB
 end
 
-local function Field(entry, name, index)
-	if entry[name] ~= nil then
-		return entry[name]
-	end
-	return entry[index]
-end
+local Field = SurvivorUI_Field
 
 local function Clock(seconds)
 	seconds = math.max(0, math.floor(seconds + 0.5))
@@ -411,7 +406,7 @@ local function DrawGoal(time)
 		goal:SetText(SurvivorUI_T("4/4 by 8:00 · done"))
 		goal:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
 	elseif time < GOAL_TIME then
-		goal:SetText(SurvivorUI_TF("{1}/4 by 8:00 · {2}", before, Clock(GOAL_TIME - time)))
+		goal:SetText(SurvivorUI_TF("{1}/4 by 8:00 · {2}", before, Clock(math.ceil(GOAL_TIME - time))))
 		goal:SetTextColor(0.9, 0.9, 0.92)
 	else
 		goal:SetText(SurvivorUI_TF("{1}/4 by 8:00", before))
@@ -841,9 +836,7 @@ function SurvivorUI_GuardianCompass()
 end
 
 -- The way a lair's arrow points now, turning smoothly (each frame, Turn).
-function SurvivorUI_GuardianAngle(place)
-	return Shown(place)
-end
+SurvivorUI_GuardianAngle = Shown
 
 -- The way the arrows take as straight ahead (radians, clockwise from north),
 -- for the options' preview; nil before any.
@@ -1037,9 +1030,7 @@ local function Hangs()
 end
 
 -- For Mover.lua (hung, its size the tracker's) and the options.
-function SurvivorUI_GuardianListHangs()
-	return Hangs()
-end
+SurvivorUI_GuardianListHangs = Hangs
 
 -- Its width; the names fitted again to it.
 local function Widen(width)

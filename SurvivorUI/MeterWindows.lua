@@ -39,12 +39,7 @@ local function Saved()
 	return SurvivorUIDB.meterWindows
 end
 
-local function Short(value)
-	if SurvivorUI_Abbrev then
-		return SurvivorUI_Abbrev(value)
-	end
-	return tostring(math.floor((tonumber(value) or 0) + 0.5))
-end
+local Short = SurvivorUI_Short
 
 local function Pages()
 	return SurvivorUI_MeterPages and SurvivorUI_MeterPages() or {}
@@ -288,12 +283,16 @@ local function Window(index)
 	-- Moved with Alt held, as every piece; the bars lend their drag too.
 	window.StartMove = function()
 		if SurvivorUI_MoveKeyDown() then
+			window.moving = true
 			window:StartMoving()
 		end
 	end
 	window.StopMove = function()
 		window:StopMovingOrSizing()
-		SavePlace(window)
+		if window.moving then
+			window.moving = nil
+			SavePlace(window)
+		end
 	end
 	window:SetScript("OnDragStart", window.StartMove)
 	window:SetScript("OnDragStop", window.StopMove)
@@ -628,9 +627,7 @@ end)
 
 -- An extra window's width and lines, for its card in move mode (index 1 to
 -- 3: "Damage meter 2" to 4); set, each kept until its Reset.
-function SurvivorUI_MeterWindowSize(index)
-	return SizeOf(index)
-end
+SurvivorUI_MeterWindowSize = SizeOf
 
 function SurvivorUI_SetMeterWindowSize(index, width, lines)
 	local entry = Saved()[index]

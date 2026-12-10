@@ -10,6 +10,7 @@
 ## SavedVariablesPerCharacter: SurvivorUIJewelry
 Perf.lua
 SurvivorUI.lua
+Format.lua
 RebornCompat.lua
 Popups.lua
 BuildInfo.lua
@@ -41,7 +42,6 @@ Effects.lua
 Jumps.lua
 Marks.lua
 Affixes.lua
-RebornMapReference.lua
 RebornSpellReference.lua
 RebornAnalysisModel.lua
 RebornProgression.lua

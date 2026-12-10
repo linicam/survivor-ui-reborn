@@ -67,6 +67,7 @@ function SurvivorUI_RebornActive() return true end
 function SurvivorUI_RebornGuardianLeft(lair) return lair.left end
 
 if _VERSION ~= "Lua 5.1" then arg = { 10, 9 } end
+dofile("SurvivorUI/Format.lua")
 dofile("SurvivorUI/RebornCompat.lua")
 dofile("SurvivorUI/Tracker.lua")
 dofile("SurvivorUI/Guardians.lua")

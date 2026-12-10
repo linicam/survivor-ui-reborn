@@ -400,10 +400,7 @@ end
 -- other panels. Both can be on at once. Which numbers show, and their order,
 -- are the same in both.
 
-local function DB()
-	SurvivorUIDB = SurvivorUIDB or {}
-	return SurvivorUIDB
-end
+local DB = SurvivorUI_DB
 
 -- Up to v3.0.4 the numbers had one place, statsMode: "attached" (in the pane),
 -- "detached" (a window of their own, with the pane) or "always" (a panel).
@@ -1133,12 +1130,11 @@ local function MakeView(alone)
 			rowHeight, fontSize = SizedLook(counts, titles or arranging)
 		else
 			local room = scroll:GetHeight() - counts.headers * headerHeight
-			local most = sized and 26 or ROW_MAX
-			rowHeight = most
+			rowHeight = ROW_MAX
 			if counts.rows > 0 and room > 0 then
-				rowHeight = math.max(ROW_MIN, math.min(most, math.floor(room / counts.rows)))
+				rowHeight = math.max(ROW_MIN, math.min(ROW_MAX, math.floor(room / counts.rows)))
 			end
-			fontSize = math.max(8, math.min(sized and 15 or 11, rowHeight - 3))
+			fontSize = math.max(8, math.min(11, rowHeight - 3))
 		end
 		-- In the pane, the text size set in the options' Character pane tab, on top.
 		if not alone then
