@@ -2,8 +2,9 @@
 -- Survivor UI: the Shift button, Reborn's Divine Steed (or the dash, in a
 -- mode whose Shift dashes), square in the action bar's look: the icon in a
 -- thin black edge, the time to the next charge darkening it from the top, the
--- charges as small bars under it and the key under them. Moved on its own
--- (move mode, Shift button); off, the game's round button comes back.
+-- charges as small bars under it and the key under them, where the game's
+-- own stands. Moved on its own (move mode, Shift button); off, the game's
+-- round button comes back.
 --
 -- The game's own (AZSDashButton, its Dash.lua 0.8.15) keeps working under it,
 -- made clear and deaf to the mouse: it still shows and hides as the server
@@ -263,16 +264,14 @@ watcher:SetScript("OnUpdate", function()
 end)
 
 ------------------------------------------------------------------------------
--- Its place: over the action bar's right end, until moved; once moved, kept
--- by its top left.
+-- Its place: about the game's own button's (Dash.lua's BOTTOMLEFT 440, 48),
+-- low on the left, until moved; once moved, kept by its top left. Over the
+-- action bar's end it stood by the hero, in the middle of the fight
+-- (2026-12-10). 456: clear of the chat, 430 wide from 8 (Mover.lua's
+-- ChatDefault and the stock ChatFrame1).
 
 local function DefaultPlace()
-	local row = getglobal("SurvivorUIRow")
-	if row then
-		button:SetPoint("BOTTOMRIGHT", row, "TOPRIGHT", 0, 28)
-	else
-		button:SetPoint("BOTTOM", UIParent, "BOTTOM", 160, 120)
-	end
+	button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 456, 48)
 end
 
 local function RestorePlace()

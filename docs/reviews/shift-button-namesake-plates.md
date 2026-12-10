@@ -5,7 +5,8 @@ Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the
 | Round | Commit | CI |
 | --- | --- | --- |
 | 1: Shift button, namesake plates, capped marks | `07a00d4` | [48448000015](https://github.com/linicam/survivor-ui-reborn/actions/runs/48448000015), success |
-| 2: the `GetConfig` error's cause and fix | the commit carrying this revision | its own run |
+| 2: the `GetConfig` error's cause and fix | `a734d65` | [48449797859](https://github.com/linicam/survivor-ui-reborn/actions/runs/48449797859), success |
+| 3: the Shift button's default place, bottom left | the commit carrying this revision | its own run |
 
 ## Reported (shared test document and session 2026-12-10-005432-105, ICC, Mage, zhCN, addon `2b2e01a`, game 0.8.15)
 
@@ -44,7 +45,7 @@ Implementation:
 - Visibility follows `AZSDashButton:IsShown()`. While on, the native button is set to alpha 0 and `EnableMouse(false)`; it keeps running, so visibility, the server lines and Shift are unchanged. Off restores alpha 1 and the mouse.
 - Click calls `AZS_Dash()`. Hover calls the native `OnEnter` with this button as owner, so the tooltip is the game's own localized text.
 - The hold is mirrored from the moment the `AZSRUN` or `AZSCARDS` line says so.
-- Place: right end of the action row, 28 px over it, until moved; Alt or move mode drags it (`Shift button`), with a sample of two charges while placing. Saved as `dashLeft`/`dashTop`.
+- Place: bottom left at (456, 48), near the native button's own (440, 48) and clear of the default chat (430 wide from x 8), until moved. Round 1 put it over the action row's right end, by the hero; the tester found that too central (round 3); Alt or move mode drags it (`Shift button`), with a sample of two charges while placing. Saved as `dashLeft`/`dashTop`.
 - Modules, Run: `Shift button` (key `dashButton`, on by default) with a paired "The game's" tick. Chat confirmation and Options text in enUS and zhCN.
 
 ## 3. Namesake plates (`SurvivorPlates/SurvivorPlates.lua`)
