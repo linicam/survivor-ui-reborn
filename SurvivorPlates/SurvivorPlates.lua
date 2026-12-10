@@ -261,7 +261,7 @@ end
 -- plates to look again.
 local liveKind = {}
 local bossHealth = {}             -- [unit id or name] = { hp, hpm } of each the game lists; a shared name false
-local guardians = {}              -- [name] = the max health of each one alive
+local guardians = {}              -- [name] = { { id, hpm }, ... } of each one alive
 local guardiansSeen = ""
 local liveUpdated
 local kindsVersion = 0
@@ -279,7 +279,6 @@ local function RefreshLiveKinds()
 	end
 	liveUpdated = AZS_UNITS_UPDATED
 	local changed = false
-	local found, seen = {}, ""
 	bossHealth = {}
 	for index = 1, table.getn(AZS_UNITS) do
 		local unit = AZS_UNITS[index]
@@ -289,12 +288,7 @@ local function RefreshLiveKinds()
 		local id = Field(unit, "id", 2)
 		if id then bossHealth[tostring(id)] = health end
 		if name then bossHealth[name] = bossHealth[name] == nil and health or false end
-		if name and kind == "guardian" then
-			local most = tonumber(Field(unit, "hpm", 5)) or 0
-			found[name] = found[name] or {}
-			table.insert(found[name], most)
-			seen = seen..name..most..";"
-		elseif name and not kindByName[name] then
+		if name and kind ~= "guardian" and not kindByName[name] then
 			kind = (kind == "final" or kind == "boss" or kind == "rift") and kind or "elite"
 			if liveKind[name] ~= kind then
 				liveKind[name] = kind
@@ -302,13 +296,56 @@ local function RefreshLiveKinds()
 			end
 		end
 	end
-	if seen ~= guardiansSeen then
-		guardians, guardiansSeen = found, seen
-		changed = true
-	end
 	if changed then
 		kindsVersion = kindsVersion + 1
 	end
+end
+
+-- The guardians alive by name, with their max health: the lairs' (AZSLAIRS
+-- hp and hpm, the game's 0.8.15), and any the game's list of units holds.
+-- A guardian's plate shows its real max health, the lair's hpm to the point
+-- (Icecrown's 疫生憎恶: the guardian 191377, its two elite namesakes 79107;
+-- 189692 against 106586 in the next run; sessions 108 and 109, 2026-12-10).
+local function RefreshGuardians()
+	local found, seen = {}, ""
+	local function Add(name, id, most)
+		if name and name ~= "" and most and most > 0 then
+			found[name] = found[name] or {}
+			table.insert(found[name], { id = id and tostring(id), hpm = most })
+			seen = seen..name..most..";"
+		end
+	end
+	for index = 1, table.getn(AZS_LAIRS or {}) do
+		local lair = AZS_LAIRS[index]
+		if lair.state ~= "empty" and (tonumber(lair.id) or 0) > 0 then
+			Add(lair.name, lair.id, tonumber(lair.hpm))
+		end
+	end
+	for index = 1, table.getn(AZS_UNITS or {}) do
+		local unit = AZS_UNITS[index]
+		if Field(unit, "kind", 1) == "guardian" then
+			Add(Field(unit, "name", 3), Field(unit, "id", 2), tonumber(Field(unit, "hpm", 5)))
+		end
+	end
+	if seen ~= guardiansSeen then
+		guardians, guardiansSeen = found, seen
+		kindsVersion = kindsVersion + 1
+	end
+end
+
+-- The guardian of `name` whose max health a plate's `high` is, and that
+-- name's guardians; a share of 100 tells nothing.
+local function GuardianOf(name, high)
+	local lairs = name and guardians[name]
+	if not (lairs and high and high > 1 and high ~= 100) then
+		return nil, lairs
+	end
+	for index = 1, table.getn(lairs) do
+		if math.abs(lairs[index].hpm - high) <= 1 then
+			return lairs[index], lairs
+		end
+	end
+	return nil, lairs
 end
 
 -- An enemy's kind by its name, and its max health when the client knows it
@@ -319,16 +356,9 @@ local function Classify(name, most)
 		return "normal"
 	end
 	local named = kindByName[name] or liveKind[name]
-	local lair = guardians[name]
-	if lair then
-		for index = 1, table.getn(lair) do
-			if most and math.abs(most - lair[index]) <= 1 then
-				return "guardian"
-			end
-		end
-		if not named then
-			return "guardian"
-		end
+	local guardian, lairs = GuardianOf(name, most)
+	if guardian or (lairs and not named) then
+		return "guardian"
 	end
 	return named or "normal"
 end
@@ -487,6 +517,22 @@ local function RealHealth(low, high)
 end
 
 local function EnemyKind(overlay, name, isTarget, now)
+	-- A guardian's name: its plate by its max health, whatever the spots
+	-- said. Its namesakes' plates stood over each other and took each
+	-- other's kinds (2026-12-10); a guardian's claim on a plate of other
+	-- health was an elite's.
+	local guardian, lairs = GuardianOf(name, overlay.lastHigh)
+	if guardian then
+		overlay.claim, overlay.claimName, overlay.claimAt, overlay.unit = "guardian", name, now, guardian.id
+		return "guardian", true
+	elseif lairs and overlay.lastHigh and overlay.lastHigh > 1 and overlay.lastHigh ~= 100 then
+		if overlay.claim == "guardian" then
+			overlay.claim = nil
+		end
+		if overlay.keptKind == "guardian" then
+			overlay.keptKind, overlay.keptName = nil, nil
+		end
+	end
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
 	-- The game names the target's kind itself: a claim that says otherwise
 	-- took a namesake's plate (a guardian's, by an elite of its name).
@@ -1491,6 +1537,7 @@ local readWait, claimWait = READ_EVERY, CLAIM_EVERY
 local scanner = CreateFrame("Frame")
 scanner:SetScript("OnUpdate", function()
 	RefreshLiveKinds()
+	RefreshGuardians()
 
 	-- The party changed (a friend joined or left): every plate looks again, a
 	-- friend's plate read before the party knew them was a pet's.

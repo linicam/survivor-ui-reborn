@@ -9,7 +9,8 @@ Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the
 | 3: the Shift button's default place, bottom left | `3a6f1db` | [48454464793](https://github.com/linicam/survivor-ui-reborn/actions/runs/48454464793), success |
 | 4: namesake plates shown, and sampled for research | `722b6dd` | [48455298737](https://github.com/linicam/survivor-ui-reborn/actions/runs/48455298737), success |
 | 5: plates through cards and treasury, rift marks on the ring | `ee50b00` | [48456416115](https://github.com/linicam/survivor-ui-reborn/actions/runs/48456416115), success |
-| 6: pinned plates, untranslated run sentences, the 10875-yard portal explained | the commit carrying this revision | its own run |
+| 6: pinned plates, untranslated run sentences, the 10875-yard portal explained | `65426c1` | [48457736922](https://github.com/linicam/survivor-ui-reborn/actions/runs/48457736922), success |
+| 7: namesake guardians by max health; the research samples read | the commit carrying this revision | its own run |
 
 ## Reported (shared test document and session 2026-12-10-005432-105, ICC, Mage, zhCN, addon `2b2e01a`, game 0.8.15)
 
@@ -111,6 +112,35 @@ Tests:
 - `tests/test_plate_pins.lua` (new), which loads the whole plates module on the frame stand-in: a boss pinned at the top over it with the game's 75%; a guardian fitting under the top not pinned, then pinned at its lair's 50% once its overhead spot leaves the screen; an elite never; two close ones side by side; a kind switched off not pinned; none once the enemies go.
 - `tests/test_reborn_compat.lua`: a pull-back warning in Chinese; a named bomb warning keeps the name; the bare sentence is left alone.
 
+### Round 7: the research samples read
+
+Sessions 2026-12-10-041617-108 (with `-s02`) and -043024-109 (with `-s02`), addon `65426c1`, Icecrown: 109 `plate_namesakes`, 465 `plate_snapshot`, 14 `rift_places`. A screenshot showed the boss bars' guardian 疫生憎恶 at 47.8k (25%) and the three plates of its name all green.
+
+**Namesakes.**
+- Samples cover 疫生憎恶 with two elites (55), with two elites and its guardian (44), with one elite and its guardian (7), and two 堕落的瓦格里 guardians (3).
+- The spots do not tell them apart. A plate stands about straight above its unit's projected feet, not on the feet-to-overhead line: at 106.5 s the plates stood 57 and 86 WorldFrame units off the lines of their likely units, and two of the same name stood over each other.
+- The plates' max health does tell them apart. The plates carry real health (`high` 66616, 126571, 306204...), and every sample with a guardian holds two max-health values:
+  - 79107 (six plates) and 191377 in run 108;
+  - 106586 (64) and 189692 (32) in run 109, with 126571 against 306204 in another of its runs.
+- The screenshot's guardian at 47.8k for 25% has an `hpm` near 191k, which is its plate's 191377. One of the "elite" bars, 38.2k at 20%, was that plate: the boss bars list elites from Survivor Plates' kinds.
+
+**Change.**
+- `RefreshGuardians` builds the guardians by name from `AZS_LAIRS`, whose rows have been read but unused, giving each guardian's id and `hpm` (plus any guardian in `AZS_UNITS`). `AZS_UNITS` holds only bosses, so the old guardian list was always empty.
+- `EnemyKind` checks a guardian's name first. A plate whose real max health equals a live guardian's `hpm` (within 1) is that guardian's, and wears its unit id for marks and the boss bars. A guardian's claim or kept kind on a plate of other real health is dropped, so it reads as its name's elite.
+- A plate of 100 (no real health) keeps the old rules.
+
+**Plates at cards and the treasury.**
+- In all 465 snapshots, the plates drawn of elite, guardian, boss and rift kinds follow the anchors listed. When they drop between a card hand and 2 s later, the anchors drop with them and so do the rank and file's plates (for example 27 to 16 plates at 487.8 s): the enemies were gone, killed or removed by the game.
+- At 709.5 s two elite plates stayed drawn with no anchor listed, from the 30 s name memory.
+- At the treasury (`vault:enter`, `vault:open`) the plates left are the rank and file's, the horde swapped for goblins.
+- No change.
+
+**Rift marks.**
+- All 14 reckonings are from the hero's map place, with 6270.8 by 4181.3 map yards.
+- Each mark lies 1 to 116 yards from the hero: an open portal stepped on reads 1, a sealed portal before it 69 to 116.
+
+Tests: in `tests/test_reborn_core_ui.lua`, a plate at the lair's 191377 is the guardian's whatever an elite's spot claimed, and wears unit 1752. A plate at 79107 with a guardian's claim and kept kind reads elite. A plate of 100 keeps the claim.
+
 ## 4. Capped world marks (`SurvivorUI/WorldMarks.lua`)
 
 A unit mark asked for the `overhead` attachment plus 0.4 yards. For a large model that spot stands far over the body. Each `overhead` spot now also asks for `position` plus 5 yards (`OVERHEAD_MOST`), and the mark takes whichever is lower on the screen. A man's overhead spot (about 2 yards) stays as before.
@@ -138,7 +168,7 @@ Whole HUD: [hud-zhCN-normal-campaign.png](assets/shift-button/hud-zhCN-normal-ca
 - Shift button: shows with the steed's icon, charges and countdown. Hover shows the game's tooltip, a click rides, and Shift still rides. Alt drags it. Off in Modules brings the round button back.
 - Festergut or another large boss, camera close: its plate pinned at the top edge over it while it stands on the screen, with its health. No pin while its own plate shows.
 - The pull-back and other run warnings in Chinese.
-- Spire Frostwyrm in ICC (two elites and a guardian): each has a plate from the start. Their colors are not yet expected to be right. Record that stretch with the guardian and an elite each targeted for a few seconds, and upload it.
+- A guardian with elites of its name (疫生憎恶, 尖塔冰霜巨龙): the guardian's plate blue, the elites' green, the boss bars' guardian at the same percent as its plate.
 - A boss or guardian out of plate reach: its mark low over the body, not high over the model.
 - No `GetConfig` error at login or during a run. Where the game's own run tracker or goblin treasury bar shows, it is the game's plain bar, not the purple boss-style one.
 

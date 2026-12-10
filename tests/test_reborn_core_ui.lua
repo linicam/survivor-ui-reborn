@@ -505,10 +505,13 @@ do
 			{ anchorId = "a5", unitId = 8, kind = "riftBoss", name = "Rift Lord" } } }
 	end
 	local frameCount = #frames
-	local resolve, refresh, switches, aim = assert(Load(
-		Section(source, "local SWITCH =", "local HOVER_RISE")
+	local resolve, refresh, switches, aim, lairsRead = assert(Load(
+		"local guardians, guardiansSeen, kindsVersion = {}, \"\", 0\n"
+		.. "local function Field(entry, name, index) if entry[name] ~= nil then return entry[name] end return entry[index] end\n"
+		.. Section(source, "local function RefreshGuardians()", "-- An enemy's kind by its name")
+		.. Section(source, "local SWITCH =", "local HOVER_RISE")
 		.. Section(source, "local overlays =", "-- Each anchor")
-		.. "return EnemyKind, ReadAnchors, SWITCH, function(kind) targetKind = kind end"))()
+		.. "return EnemyKind, ReadAnchors, SWITCH, function(kind) targetKind = kind end, RefreshGuardians"))()
 	assert(#frames == frameCount, "Reborn's 3.3.5a plates name no unit: no plate unit listener")
 	local savedTime, savedAnchors, clock = GetTime, AZS_GetWorldAnchors, 100
 	GetTime = function() return clock end
@@ -544,6 +547,23 @@ do
 	local kind, sure = resolve(agreed, "Shared name", true, 100)
 	assert(kind == "guardian" and sure, "a claim the target's kind agrees with stands")
 	aim(nil)
+	-- Icecrown's 疫生憎恶 (sessions 108 and 109): the guardian's plate 191377, the lair's hpm the same;
+	-- its elite namesakes' 79107.
+	AZS_LAIRS = { { index = 1, state = "awake", name = "Shared name", id = 1752, hp = 47800, hpm = 191377 },
+		{ index = 2, state = "empty", name = "", id = 0 } }
+	lairsRead()
+	local wyrm = { baseKind = "normal", lastHigh = 191377, claim = "elite", claimName = "Shared name", claimAt = 99.9, unit = "4" }
+	local kind, sure = resolve(wyrm, "Shared name", false, 100)
+	assert(kind == "guardian" and sure and wyrm.unit == "1752",
+		"a plate with the guardian's max health is the guardian's, whatever an elite's spot claimed, and wears its unit")
+	local elite = { baseKind = "normal", lastHigh = 79107, claim = "guardian", claimName = "Shared name", claimAt = 99.9,
+		keptKind = "guardian", keptName = "Shared name", keptHigh = 79107 }
+	assert(resolve(elite, "Shared name", false, 100) == "elite" and not elite.claim,
+		"a guardian's claim, or kept kind, on a plate of other health was an elite's")
+	local share = { baseKind = "normal", lastHigh = 100, claim = "guardian", claimName = "Shared name", claimAt = 99.9 }
+	assert(resolve(share, "Shared name", false, 100) == "guardian", "a plate of 100 tells nothing: the claim stands")
+	AZS_LAIRS = nil
+	lairsRead()
 	clock = 200
 	refresh()
 	AZS_GetWorldAnchors = function() return { entries = {} } end
