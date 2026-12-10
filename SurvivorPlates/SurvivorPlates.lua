@@ -1304,6 +1304,8 @@ local function Blank(object)
 	end
 end
 
+local BuildOverlay
+
 local function SkinPlate(plate)
 	local stock = {}
 	stock.health = plate:GetChildren()
@@ -1335,13 +1337,19 @@ local function SkinPlate(plate)
 		return
 	end
 	stock.health:SetStatusBarTexture("")
+	local overlay = BuildOverlay(plate, stock)
+	plate.survivorOverlay = overlay
+	table.insert(overlays, overlay)
+end
 
+-- A plate's look on `plate`, a client plate or a frame of ours (a pinned
+-- plate): its bar, name, share, skull and marks, dressed as the rank and file.
+BuildOverlay = function(plate, stock)
 	local overlay = CreateFrame("Frame", nil, plate)
 	overlay:SetAllPoints(plate)
 	overlay.plate = plate
 	overlay.stock = stock
 	overlay.level = plate:GetFrameLevel()
-	plate.survivorOverlay = overlay
 
 	overlay.bar = CreateFrame("Frame", nil, overlay)
 	overlay.bar:SetPoint("CENTER", overlay, "CENTER", 0, -4)
@@ -1378,7 +1386,7 @@ local function SkinPlate(plate)
 
 	overlay.shown, overlay.edge, overlay.fade, overlay.claimAt = true, "none", 1, 0
 	Dress(overlay, "normal")
-	table.insert(overlays, overlay)
+	return overlay
 end
 
 -- The plate to line: the one its unit's anchor claimed, else the first of
@@ -1608,6 +1616,109 @@ local function ApplyShown()
 		HideFriendNameplates()
 		FRIENDNAMEPLATES_ON = nil
 	end
+end
+
+-- A large enemy's plate stood over the top of the screen (Festergut's: the
+-- camera had to go far up to see it, 2026-12-10). While such an enemy's feet
+-- are on the screen, its overhead spot over the top and no plate of its name
+-- shows, its plate is pinned to the top edge over it, in its kind's look,
+-- with the game's health (the bosses' list, a guardian's lair). Every frame,
+-- after the camera (the anchor API's frame handler), so it does not trail.
+local PIN_KINDS = { boss = true, final = true, rift = true, guardian = true }
+local PIN_TOP, PIN_MOST = 70, 4  -- the pins' middle under the top edge, in UIParent units; how many
+local pins = {}
+
+local function PinShare(anchor)
+	local game = bossHealth[anchor.unit or ""] or bossHealth[anchor.name]
+	if game and game[2] > 0 then
+		return game[1] / game[2]
+	end
+	for index = 1, table.getn(AZS_LAIRS or {}) do
+		local lair = AZS_LAIRS[index]
+		local most = tonumber(lair.hpm) or 0
+		if tostring(lair.id) == anchor.unit and most > 0 then
+			return (tonumber(lair.hp) or 0) / most
+		end
+	end
+end
+
+local function PlacePins()
+	local settings, wanted, requests = Settings(), {}, {}
+	if not settings.hidden then
+		local onPlates = {}
+		for index = 1, shownCount do
+			if visible[index].shown then
+				onPlates[visible[index].lastName or ""] = true
+			end
+		end
+		for index = 1, table.getn(anchors) do
+			local anchor = anchors[index]
+			if PIN_KINDS[anchor.kind] and not onPlates[anchor.name] and settings.show[SWITCH[anchor.kind]]
+					and table.getn(wanted) < PIN_MOST then
+				table.insert(wanted, anchor)
+				table.insert(requests, { anchorId = anchor.id, attachment = "position", offset = { x = 0, y = 0, z = 0 } })
+				table.insert(requests, { anchorId = anchor.id, attachment = "overhead", offset = { x = 0, y = 0, z = 0 } })
+			end
+		end
+	end
+	local placed = {}
+	if table.getn(requests) > 0 then
+		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
+		local entries = ok and result and result.entries or {}
+		local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local top = UIParent:GetHeight()
+		for index = 1, table.getn(wanted) do
+			local feet, head = entries[2 * index - 1], entries[2 * index]
+			local over = head and (head.state ~= "onScreen" or not head.x or head.y * ratio > top)
+			if feet and feet.state == "onScreen" and feet.x and over then
+				table.insert(placed, { anchor = wanted[index], x = (head.x or feet.x) * ratio })
+			end
+		end
+	end
+	table.sort(placed, function(a, b) return a.x < b.x end)
+	local right, width = nil, UIParent:GetWidth()
+	for index = 1, table.getn(placed) do
+		local anchor, pin = placed[index].anchor, pins[index]
+		if not pin then
+			local holder = CreateFrame("Frame", nil, UIParent)
+			holder:SetWidth(1)
+			holder:SetHeight(1)
+			holder:SetFrameStrata("LOW")
+			pin = BuildOverlay(holder, {})
+			pins[index] = pin
+		end
+		if pin.kind ~= anchor.kind then
+			Dress(pin, anchor.kind)
+		end
+		-- Side by side when two stand close, inside the screen.
+		local half = pin.width / 2 + 4
+		local x = math.max(half, math.min(width - half, placed[index].x))
+		if right and x - half < right then
+			x = right + half
+		end
+		right = x + half
+		pin.plate:ClearAllPoints()
+		pin.plate:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, UIParent:GetHeight() - PIN_TOP)
+		pin.name:SetText(anchor.name)
+		local share = PinShare(anchor)
+		local across = math.floor((share or 1) * pin.width * 2 + 0.5) / 2
+		if across ~= pin.across then
+			pin.across = across
+			Lay(pin.fill, pin.bar, 0, pin.width, pin.height, across)
+		end
+		pin.share:SetText(share and (math.max(share > 0 and 1 or 0, math.floor(share * 100 + 0.5)) .. "%") or "")
+		if not pin.painted then
+			Paint(pin)
+		end
+		pin.plate:Show()
+	end
+	for index = table.getn(placed) + 1, table.getn(pins) do
+		pins[index].plate:Hide()
+	end
+end
+
+if AZS_RegisterWorldAnchorFrameHandler and AZS_ProjectWorldAnchors then
+	AZS_RegisterWorldAnchorFrameHandler(PlacePins)
 end
 
 -- Plates went out as level-up cards or the goblin treasury came (2026-12-10):

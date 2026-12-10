@@ -1035,6 +1035,16 @@ do
 	warningText = "Rift boss appeared"
 	RaidNotice_AddMessage(RaidWarningFrame, warningText)
 	eq("cue: other warnings pass through", warningText, "Rift boss appeared")
+	warningText = "Enemies cannot walk to where you are standing. Move back, or you will be pulled back!"
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("cue: a run sentence the game's phrases leave in English (seen 2026-12-10)", warningText,
+		"敌人无法走到你所在的位置。退回去，否则你会被拉回！")
+	warningText = "Caicoco has the bomb! Run to a glowing pillar."
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("cue: one after a hero's name keeps the name", warningText, "Caicoco拿到了炸弹！跑向一根发光的柱子。")
+	warningText = "has the bomb! Run to a glowing pillar."
+	RaidNotice_AddMessage(RaidWarningFrame, warningText)
+	eq("cue: the sentence alone is no name and a sentence", warningText, "has the bomb! Run to a glowing pillar.")
 	local shown, size = lava, nil
 	local line = { GetObjectType = function() return "FontString" end, GetText = function() return shown end,
 		SetText = function(_, value) shown = value end, SetWidth = function() end,

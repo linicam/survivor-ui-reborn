@@ -1610,12 +1610,52 @@ local GAME_CUES = {
 	["Spring ward collected."] = true,
 	["The spring seal is open."] = true,
 	["The lantern faded. Return to the spring."] = true,
+	-- The run's own sentences the game's phrases (content/base/phrases/zh.toml,
+	-- 0.8.15) leave in English: the sim's, in English and German only.
+	["Enemies cannot walk to where you are standing. Move back, or you will be pulled back!"] = true,
+	["Enemies cannot walk up to you. Come down, or you will be pulled down!"] = true,
+	["The run ended after too many falls off the battlefield."] = true,
+	["The miniboss fell. Your party moves faster!"] = true,
+	["Defeat the optional miniboss to grant the party a speed boost."] = true,
+	["Defeat the guardian to open the exit."] = true,
+	["Ritual interrupted! Finish the boss!"] = true,
+	["Reach the marked circle before the ritual completes!"] = true,
+	["The bomb missed. Wait for the next bomb beside a pillar."] = true,
+	["The encounter has reset. Your build is still intact."] = true,
+	["The pillars blocked the blast. Attack!"] = true,
+	["Guardian defeated. Attack the boss!"] = true,
+	["Defeat the guardian to claim this rift crystal."] = true,
+	["You have the bomb! Run to a glowing pillar."] = true,
+	["Aim the beam through the glowing socket, then dodge."] = true,
+	["The seals are broken! Attack and leave the frost at the edge."] = true,
+	["The pillars are shattered! Attack and leave the frost at the edge."] = true,
+	["Items that did not fit were sent to your mailbox."] = true,
+	["Open the hero menu to reforge legendary effects."] = true,
+	["Only the host can remove players."] = true,
+}
+-- Those that follow a name ("<hero> has the bomb! ..."), as the phrases
+-- write them: the name, then the sentence.
+local NAMED_CUES = {
+	"has the bomb! Run to a glowing pillar.",
 }
 
 local function GameCue(text)
-	if type(text) == "string" and GAME_CUES[text] and SurvivorUI_RebornActive() then
+	if type(text) ~= "string" or not SurvivorUI_RebornActive() then
+		return
+	end
+	if GAME_CUES[text] then
 		local translated = T(text)
 		if translated ~= text then return translated end
+		return
+	end
+	for index = 1, table.getn(NAMED_CUES) do
+		local cue = NAMED_CUES[index]
+		local name = string.len(text) > string.len(cue) + 1 and string.sub(text, -string.len(cue) - 1) == " " .. cue
+			and string.sub(text, 1, -string.len(cue) - 2)
+		local translated = name and T(cue)
+		if translated and translated ~= cue then
+			return name .. translated
+		end
 	end
 end
 

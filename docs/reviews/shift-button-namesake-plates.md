@@ -8,7 +8,8 @@ Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the
 | 2: the `GetConfig` error's cause and fix | `a734d65` | [48449797859](https://github.com/linicam/survivor-ui-reborn/actions/runs/48449797859), success |
 | 3: the Shift button's default place, bottom left | `3a6f1db` | [48454464793](https://github.com/linicam/survivor-ui-reborn/actions/runs/48454464793), success |
 | 4: namesake plates shown, and sampled for research | `722b6dd` | [48455298737](https://github.com/linicam/survivor-ui-reborn/actions/runs/48455298737), success |
-| 5: plates through cards and treasury, rift marks on the ring | the commit carrying this revision | its own run |
+| 5: plates through cards and treasury, rift marks on the ring | `ee50b00` | [48456416115](https://github.com/linicam/survivor-ui-reborn/actions/runs/48456416115), success |
+| 6: pinned plates, untranslated run sentences, the 10875-yard portal explained | the commit carrying this revision | its own run |
 
 ## Reported (shared test document and session 2026-12-10-005432-105, ICC, Mage, zhCN, addon `2b2e01a`, game 0.8.15)
 
@@ -85,6 +86,31 @@ Reported on `a734d65` or earlier, all from the tester's play (no session uploade
 
 Tests: names keep their kind for 30 s, then lose it. Snapshot moments, once per hand and per treasury stage, with the 2 s follow-up. The portal still on the ring behind 14 nearer chests (fails with the old priority). An empty lair skipped. Outdoors reckoned from the hero. Each set of marks recorded once.
 
+### Round 6: pinned plates, run sentences, the 10875-yard portal
+
+Reported with sessions 2026-12-10-020528-106 and -107 (addon `a734d65`, ICC) and two screenshots.
+
+- **The portal at 10875 yards** (screenshot, on `a734d65`): the cause is now confirmed from native data.
+  - `AZS_LAIRS` (native `Lairs.lua`) lists an empty lair with x, y, mx and my all 0. With no chest in `AZS_CHESTS`, the old `RiftPlaces` took it as the reference.
+  - For the hero at (6326, 2287) and a portal near the hero's map place (0.503, 0.742), that places the portal at about (-3100, -3154): 10 880 yards off, as shown.
+  - Round 5 (`ee50b00`) already reckons from the hero outdoors and skips 0, 0 lairs. No new change.
+- **English raid warnings** ("Enemies cannot walk to where you are standing. Move back, or you will be pulled back!").
+  - The server translates the run's sentences through `content/base/phrases/<lang>.toml`. The sim's English-German string pairs in the 0.8.15 exe were extracted (sim region, an English sentence followed directly by its German one) and checked against the 419 keys of `zh.toml`.
+  - 20 gameplay and system sentences have no Chinese. They are added to `GAME_CUES` with translations.
+  - One (`has the bomb! Run to a glowing pillar.`) follows a hero's name. `NAMED_CUES` keeps the name and appends the translation, as `zh.toml` does for `fixes its gaze on you!`.
+  - The extraction is heuristic. A sentence it missed stays English until seen.
+- **Large plates over the top of the screen** (Festergut; the tester chose option B, pin to the top edge).
+  - The plate's look is now built by `BuildOverlay`, shared by client plates and pins.
+  - Every frame (the anchor API's frame handler), each boss, final boss, rift boss or guardian anchor qualifies when no plate of its name shows, its kind is switched on, its feet are on the screen, and its overhead spot is off the screen or over its top.
+  - Such an anchor gets a pin 70 UI units under the top edge over it, at most 4, side by side when close.
+  - Health comes from `AZS_UNITS` (bosses) or `AZS_LAIRS` `hp`/`hpm` (guardians).
+  - Pins take no mouse. Click the boss bars to target.
+- Session 107 (`a734d65`) carries no `plate_namesakes`, `plate_snapshot` or `rift_places` events: those came with `722b6dd` and `ee50b00`.
+
+Tests:
+- `tests/test_plate_pins.lua` (new), which loads the whole plates module on the frame stand-in: a boss pinned at the top over it with the game's 75%; a guardian fitting under the top not pinned, then pinned at its lair's 50% once its overhead spot leaves the screen; an elite never; two close ones side by side; a kind switched off not pinned; none once the enemies go.
+- `tests/test_reborn_compat.lua`: a pull-back warning in Chinese; a named bomb warning keeps the name; the bare sentence is left alone.
+
 ## 4. Capped world marks (`SurvivorUI/WorldMarks.lua`)
 
 A unit mark asked for the `overhead` attachment plus 0.4 yards. For a large model that spot stands far over the body. Each `overhead` spot now also asks for `position` plus 5 yards (`OVERHEAD_MOST`), and the mark takes whichever is lower on the screen. A man's overhead spot (about 2 yards) stays as before.
@@ -110,6 +136,8 @@ Whole HUD: [hud-zhCN-normal-campaign.png](assets/shift-button/hud-zhCN-normal-ca
 ## In-game checks pending
 
 - Shift button: shows with the steed's icon, charges and countdown. Hover shows the game's tooltip, a click rides, and Shift still rides. Alt drags it. Off in Modules brings the round button back.
+- Festergut or another large boss, camera close: its plate pinned at the top edge over it while it stands on the screen, with its health. No pin while its own plate shows.
+- The pull-back and other run warnings in Chinese.
 - Spire Frostwyrm in ICC (two elites and a guardian): each has a plate from the start. Their colors are not yet expected to be right. Record that stretch with the guardian and an elite each targeted for a few seconds, and upload it.
 - A boss or guardian out of plate reach: its mark low over the body, not high over the model.
 - No `GetConfig` error at login or during a run. Where the game's own run tracker or goblin treasury bar shows, it is the game's plain bar, not the purple boss-style one.
