@@ -29,6 +29,17 @@
 -- Left click a frame to target it, right click for its menu. Alt-drag either
 -- frame to move the whole row.
 
+-- AzerothSurvivorsUI stands aside for Survivor UI (its Core/Conflicts.lua,
+-- 0.8.15): it tells IsAddOnLoaded it is not there and empties its namespace at
+-- PLAYER_ENTERING_WORLD, but leaves the boss bar builders it lends the game's
+-- run tracker, goblin treasury and passage. Each call then failed on its
+-- emptied ns.GetConfig, the tracker's on every refresh ("SurvivorsBossBar.lua:
+-- 63", seen 2026-12-10). Without them the game draws its own bars, as it does
+-- without that interface. It loads before this addon, by name.
+if AZS_BuildBossChargeBar and IsAddOnLoaded and not IsAddOnLoaded("AzerothSurvivorsUI") then
+	AZS_BuildBossChargeBar, AZS_BuildBossStyleBar = nil, nil
+end
+
 -- With SurvivorUI Classic chosen in its place (its choice panel), the whole
 -- addon stands aside: every file ends at its first line. SurvivorUI Classic
 -- loads first (the .toc's OptionalDeps), so its choice is known here, and

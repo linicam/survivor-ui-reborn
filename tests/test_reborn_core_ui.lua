@@ -629,6 +629,23 @@ do
 end
 
 do
+	local source = Read("SurvivorUI/SurvivorUI.lua")
+	local drop = Section(source, "-- AzerothSurvivorsUI stands aside", "-- With SurvivorUI Classic chosen")
+	local savedLoaded = IsAddOnLoaded
+	local function Builder() end
+	AZS_BuildBossChargeBar, AZS_BuildBossStyleBar = Builder, Builder
+	IsAddOnLoaded = function(name) assert(name == "AzerothSurvivorsUI"); return 1 end
+	assert(Load(drop))()
+	assert(AZS_BuildBossChargeBar == Builder and AZS_BuildBossStyleBar == Builder, "the game's interface in place: its builders stay")
+	IsAddOnLoaded = function() return nil end
+	assert(Load(drop))()
+	assert(AZS_BuildBossChargeBar == nil and AZS_BuildBossStyleBar == nil,
+		"the game's interface standing aside for Survivor UI: its emptied builders go, and the game draws its own bars")
+	IsAddOnLoaded = savedLoaded
+	print("PASS: AzerothSurvivorsUI's bar builders go when it stands aside, so the game's tracker no longer errors")
+end
+
+do
 	local source = Read("SurvivorPlates/SurvivorPlates.lua")
 	local savedTime, savedWorld, savedProject = GetTime, WorldFrame, AZS_ProjectWorldAnchors
 	GetTime = function() return 100 end

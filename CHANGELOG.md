@@ -6,6 +6,7 @@ Each release of Survivor UI Reborn, newest first. A release's notes on GitHub ar
 
 ## Unreleased
 
+- No more Lua error at login from the game's interface (`SurvivorsBossBar.lua:63: attempt to call field 'GetConfig'`, again on every run tracker refresh). The game's interface stands aside for Survivor UI but left behind the boss bar builders the game's run tracker, goblin treasury and passage call; Survivor UI removes them, and the game draws its own bars.
 - The Shift button (Divine Steed, or the dash): Survivor UI draws its own, square in the action bar's look, the time to the next charge darkening it and the charges as small bars under it. It moves on its own (move mode, Shift button); off in Modules, the game's round button comes back.
 - Survivor Plates: an enemy sharing its name with another (a guardian and an elite both "Spire Frostwyrm") gets its own plate: each plate goes to the enemy it sits nearest, and your target's plate takes the kind the game gives it.
 - A drawn mark over a large enemy whose plate does not show (out of the plates' reach) sits at most 5 yards over its feet, instead of high over its model.

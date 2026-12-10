@@ -1,6 +1,11 @@
-# Shift button, namesake plates and capped world marks
+# Shift button, namesake plates, capped world marks and the GetConfig error
 
-Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the maintainer's standing instruction). Base: `2b2e01a` (#24). The commit that carries this report is the implementation; its CI run builds the installable artifact.
+Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the maintainer's standing instruction). Base: `2b2e01a` (#24).
+
+| Round | Commit | CI |
+| --- | --- | --- |
+| 1: Shift button, namesake plates, capped marks | `07a00d4` | [48448000015](https://github.com/linicam/survivor-ui-reborn/actions/runs/48448000015), success |
+| 2: the `GetConfig` error's cause and fix | the commit carrying this revision | its own run |
 
 ## Reported (shared test document and session 2026-12-10-005432-105, ICC, Mage, zhCN, addon `2b2e01a`, game 0.8.15)
 
@@ -9,22 +14,26 @@ Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the
 3. A lair guardian, Spire Frostwyrm (unit 1278, asleep at 330 s, awake 342 to 388 s), showed no plate; an elite of the same name did.
 4. Marks (and, with bars, names) were drawn very high over that guardian and over bosses.
 
-## 1. The `GetConfig` error: not Survivor UI
+## 1. The `GetConfig` error: the game's interface standing aside for Survivor UI
 
-- `SurvivorsBossBar.lua` line 63 is `BuildBar`'s `ns.GetConfig("TargetFrame")`, called from the native boss bar's `OnEnable` at login. `ns.GetConfig` is defined in `Layouts/Layouts.lua` line 35, which the native `.toc` loads (`Layouts\Layouts.xml`) before `Components\Components.xml`.
-- The 0.8.15 manifest (serial 1796781109, the same as the tester's installation record) lists both files; the official copies define the function as expected.
-- Survivor UI never references `AzerothSurvivorsUI`, its namespace, `GetConfig` or the boss bar globals (`AZS_BuildBossStyleBar`, `AZS_BuildBossChargeBar`).
-- Inference: the tester's installed `AzerothSurvivorsUI` differs from the manifest (a partial update or a leftover file). Next step is an installation file check on the game device (no game launch). Reference SHA-256 of the official files (content hashes, not the manifest's object ids):
+Round 1 (`07a00d4`) suspected a damaged installation. Round 2 refutes that and fixes the cause.
 
-| File | Size | SHA-256 |
-| --- | --- | --- |
-| `AzerothSurvivorsUI.toc` | 1199 | `bc95b495a01940a73035387a74738fb197f86ac2e27e6663adb72287ecc49c1c` |
-| `Layouts/Layouts.xml` | 1149 | `210f3f032f56a883ca50163d94137328ef281038d37f065e909fd900e1793431` |
-| `Layouts/Layouts.lua` | 1354 | `bbdca3a63dc6c765e8636b5f8bf7c41cc23ed9395721d8f249a4e2d42fc78101` |
-| `Components/Misc/SurvivorsBossBar.lua` | 12580 | `fd25dbaeb6cd4032f5a8b38521f6126ea0672784850d10a7ffb3794f237d857d` |
-| `Core/Core.lua` | 6397 | `f2a2f22430e95f0d41552cfd2331fef7874e70858baa4a477bd0791061b226b0` |
+Installation check on the game device (Codex, no game launch):
+- `.azs\installed.json` is version 0.8.15, serial 1796781109.
+- The five key files of `AzerothSurvivorsUI` match the official sizes and SHA-256.
+- The folder has 415 files, as listed, none missing or extra. `Layouts.lua` line 35 defines `ns.GetConfig`.
+- `Interface\AddOns` holds only the game's six folders and Survivor UI's two.
 
-The folder holds 415 files in the manifest.
+Cause (native source, 0.8.15):
+- `AzerothSurvivorsUI/Core/Conflicts.lua` stands the interface aside when SurvivorUI is enabled and loadable. It hooks `IsAddOnLoaded("AzerothSurvivorsUI")` to return nil, turns its modules' functions into no-ops, and at `PLAYER_ENTERING_WORLD` sets every field of its namespace to nil, `GetConfig` included.
+- The globals it lends the game are left in place: `AZS_BuildBossChargeBar`, `AZS_BuildBossStyleBar` and `AZS_NextBossProgress`.
+- `AzerothSurvivors/Tracker.lua` `Refresh` calls `AZS_BuildBossChargeBar` without `pcall` while its `charge` is unset. The build fails at `ns.GetConfig("TargetFrame")` (`SurvivorsBossBar.lua:63`), `charge` stays unset, and every refresh errors again: the count of 45.
+- `Vault.lua` and `Passage.lua` call `AZS_BuildBossStyleBar` in `pcall` and fall back to their own status bars.
+- So every player with Survivor UI enabled gets the error, whatever the installation.
+
+Fix (`SurvivorUI/SurvivorUI.lua`, before the standby check, so it also applies when SurvivorUI Classic is chosen): at load, if `AZS_BuildBossChargeBar` exists and `IsAddOnLoaded("AzerothSurvivorsUI")` is nil, set `AZS_BuildBossChargeBar` and `AZS_BuildBossStyleBar` to nil. AzerothSurvivorsUI loads before SurvivorUI by name, so its stand-aside hook is already in place. The native callers then draw their own bars, as without that interface. `AZS_NextBossProgress` uses only native globals and `AZS_L`, and stays.
+
+Test: `tests/test_reborn_core_ui.lua` keeps the builders while the interface is loaded and removes them when it stands aside.
 
 ## 2. The Shift button (`SurvivorUI/DashButton.lua`, new)
 
@@ -73,7 +82,7 @@ Whole HUD: [hud-zhCN-normal-campaign.png](assets/shift-button/hud-zhCN-normal-ca
 - Shift button: shows with the steed's icon, charges and countdown. Hover shows the game's tooltip, a click rides, and Shift still rides. Alt drags it. Off in Modules brings the round button back.
 - Spire Frostwyrm in ICC (guardian and elite): each plate in its own color, the guardian's blue.
 - A boss or guardian out of plate reach: its mark low over the body, not high over the model.
-- The `GetConfig` error: pending the installation file check.
+- No `GetConfig` error at login or during a run. Where the game's own run tracker or goblin treasury bar shows, it is the game's plain bar, not the purple boss-style one.
 
 ## Limits
 
