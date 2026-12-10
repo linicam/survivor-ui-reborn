@@ -55,6 +55,7 @@ To remove it, delete the two folders. To go back, put your backed-up folders in 
 ### Frames
 
 - Player and target frames, the action bar, buffs and debuffs in one row under your character.
+- The Shift button (Divine Steed, or the dash) in the action bar's look, with its charges and the time to the next; moved on its own, or the game's round one.
 - A square minimap, a flat chat panel, a flat character pane in your class's color, and flat tooltips with abilities laid out again.
 - Co-op: a frame for each friend in your party.
 - Each piece can be moved, resized and given its own font; the game's own piece comes back when one is switched off.

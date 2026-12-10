@@ -88,6 +88,10 @@ local DEFAULTS = {
 -- drawn flat over the world, so nothing hides behind it: dimmed where the
 -- hero stands in front.
 local BEAM_TALL, BEAM_WIDE, POOL_WIDE = 6, 2.4, 3.4
+-- The highest a mark over a unit goes, in yards over its feet: a large
+-- model's overhead spot (a frost wyrm guardian's, a boss's) stood far over
+-- its body (seen 2026-12-10); a man's is about 2 yards up.
+local OVERHEAD_MOST = 5
 local BEAM_COLOR = { 1.00, 0.77, 0.27 }
 -- The range rings (Lucas, 2026-11-02, after an idea of ProTecz's): as far as
 -- the build's longest spell strikes (BuildList.lua, SurvivorUI_LongestReach),
@@ -839,6 +843,15 @@ local function Draw()
 			table.insert(lit, table.getn(requests) - 1)
 		end
 	end
+	-- Each unit's spot at the most height, for a model taller than that.
+	local capped = {}
+	for index = 1, table.getn(wanted) do
+		local spot = wanted[index]
+		if spot.anchor and spot.attachment == "overhead" then
+			table.insert(requests, { anchorId = spot.anchor, attachment = "position", offset = { x = 0, y = 0, z = OVERHEAD_MOST } })
+			capped[index] = table.getn(requests)
+		end
+	end
 	-- The hero's spot, for the beams it stands in front of.
 	local heroIndex
 	if base and heroAt and table.getn(lit) > 0 then
@@ -856,6 +869,11 @@ local function Draw()
 	local shown = 0
 	for index = 1, table.getn(wanted) do
 		local entry, spot = entries[index], wanted[index]
+		local low = capped[index] and entries[capped[index]]
+		if low and low.state == "onScreen" and low.x
+				and not (entry and entry.state == "onScreen" and entry.x and entry.y <= low.y) then
+			entry = low
+		end
 		if entry and entry.state == "onScreen" and entry.x then
 			shown = shown + 1
 			-- A beam's chest floats up and down a little.

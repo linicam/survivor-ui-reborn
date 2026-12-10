@@ -340,5 +340,40 @@ do
 	AZS_ZONE, AZS_CHESTS, AZS_GetLairs, AZS_RIFT = savedZone, savedChests, savedLairs, nil
 end
 
+do
+	-- A large model (a frost wyrm guardian, a boss; 2026-12-10): its overhead spot stood far over
+	-- its body, and its mark with it. The mark goes no higher than 5 yards over the feet; a man's
+	-- stays 0.4 over his head. The stand-in's screen: 10 points up for each yard, over y 300.
+	local savedProject, savedOn, savedIcon = AZS_ProjectWorldAnchors, SurvivorUI_AutoMarkOn, SurvivorUI_AutoMarkIcon
+	SurvivorUI_AutoMarkOn = function() return true end
+	SurvivorUI_AutoMarkIcon = function() return 8 end
+	local tall = { ["unit:31"] = 30, ["unit:32"] = 2 }
+	function AZS_ProjectWorldAnchors(requests)
+		local entries = {}
+		for index, request in ipairs(requests) do
+			local up = request.offset.z + (request.attachment == "overhead" and tall[request.anchorId] or 0)
+			entries[index] = { state = "onScreen", x = 400, y = 300 + 10 * up }
+		end
+		return { entries = entries }
+	end
+	reborn = true
+	catalog = {
+		{ anchorId = "unit:31", unitId = 31, kind = "boss", state = "alive", x = 520, y = 800, z = 12, name = "Wyrm" },
+		{ anchorId = "unit:32", unitId = 32, kind = "elite", state = "alive", x = 510, y = 800, z = 12, name = "Man" } }
+	Tick()
+	local heights = {}
+	for _, region in ipairs(Frames.regions) do
+		if region.fill and region.back and not region.guide and region:IsVisible() then
+			local _, _, _, _, y = region:GetPoint(1)
+			table.insert(heights, math.floor(y + 0.5))
+		end
+	end
+	table.sort(heights)
+	check("a tall model's mark at 5 yards over its feet, a man's over his head",
+		table.getn(heights) == 2 and heights[1] == 324 and heights[2] == 350, table.concat(heights, ","))
+	AZS_ProjectWorldAnchors, SurvivorUI_AutoMarkOn, SurvivorUI_AutoMarkIcon = savedProject, savedOn, savedIcon
+	catalog = {}
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

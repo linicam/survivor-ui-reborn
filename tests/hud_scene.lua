@@ -42,6 +42,13 @@ return function(options)
 	AZS_IsHudShown = function() return true end
 	AZS_SetHudShown = function() end
 	AZS_GetDebuffs = function() return {} end
+	-- The game's Shift button (its Dash.lua): shown, the steed with one charge of two, the other
+	-- back in 3.2 seconds; never drawn (no place on the screen).
+	local dash = CreateFrame("Button", "AZSDashButton")
+	dash.key = dash:CreateFontString(nil, "OVERLAY")
+	dash.key:SetText("Shift")
+	AZS_DASH = { n = 1, m = 2, cd = 3.2, at = GetTime(), rc = 6, lg = 0, off = 0, k = "steed", rd = 0, seen = true }
+	AZS_Dash = function() end
 
 	-- SavedVariables are in place before ADDON_LOADED.
 	SurvivorUIDB = options.db or {}

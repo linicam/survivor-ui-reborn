@@ -25,6 +25,7 @@ Hover.lua
 Tally.lua
 XpBar.lua
 LevelUp.lua
+DashButton.lua
 Pace.lua
 CharacterPane.lua
 RunPanel.lua

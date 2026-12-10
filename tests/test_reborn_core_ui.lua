@@ -505,10 +505,10 @@ do
 			{ anchorId = "a5", unitId = 8, kind = "riftBoss", name = "Rift Lord" } } }
 	end
 	local frameCount = #frames
-	local resolve, refresh, switches = assert(Load(
+	local resolve, refresh, switches, aim = assert(Load(
 		Section(source, "local SWITCH =", "local HOVER_RISE")
 		.. Section(source, "local overlays =", "-- Each anchor")
-		.. "return EnemyKind, ReadAnchors, SWITCH"))()
+		.. "return EnemyKind, ReadAnchors, SWITCH, function(kind) targetKind = kind end"))()
 	assert(#frames == frameCount, "Reborn's 3.3.5a plates name no unit: no plate unit listener")
 	refresh()
 	local enabled = { normal = false, elite = true, guardian = true, boss = true }
@@ -534,6 +534,14 @@ do
 	assert(resolve(held, "Ghoul", false, 100) == "normal", "another name drops it")
 	assert(Kind("Ghoul") == "normal" and not enabled[switches[Kind("Ghoul")]])
 	assert(resolve({ baseKind = "elite" }, "Known fallback name", false, 100) == "elite")
+	aim("guardian")
+	local taken = { baseKind = "normal", claim = "elite", claimName = "Shared name", claimAt = 99.9, unit = "4" }
+	assert(resolve(taken, "Shared name", true, 100) == "guardian" and not taken.claim,
+		"the target's kind as the game names it outweighs a namesake's claim on its plate")
+	local agreed = { baseKind = "normal", claim = "guardian", claimName = "Shared name", claimAt = 99.9 }
+	local kind, sure = resolve(agreed, "Shared name", true, 100)
+	assert(kind == "guardian" and sure, "a claim the target's kind agrees with stands")
+	aim(nil)
 	print("PASS: anchor kinds by name and claim, mixed names, rift bosses and normal suppression")
 end
 
@@ -618,6 +626,48 @@ do
 	assert(horror.claim == "guardian", "hundreds of anchors elsewhere on the map still let a plate be claimed")
 	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
 	print("PASS: a large model's plate is claimed along its feet-to-overhead line, so its mark sits on the plate")
+end
+
+do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local savedTime, savedWorld, savedProject = GetTime, WorldFrame, AZS_ProjectWorldAnchors
+	GetTime = function() return 100 end
+	WorldFrame = { GetEffectiveScale = function() return 1 end }
+	-- Two frost wyrms of one name (2026-12-10), each a line from y 300 to 900: the elite's at
+	-- x 520, the guardian's at x 500. The guardian's plate at 505 lies 15 from the elite's line,
+	-- within reach of it, and the elite comes first in the game's list.
+	local lineX = { ["unit:4"] = 520, ["unit:5"] = 500 }
+	AZS_ProjectWorldAnchors = function(requests)
+		local entries = {}
+		for index = 1, table.getn(requests) do
+			local request = requests[index]
+			entries[index] = { state = "onScreen", x = lineX[request.anchorId], y = request.attachment == "position" and 300 or 900 }
+		end
+		return { entries = entries }
+	end
+	local claim, set = assert(Load(Section(source, "local CLAIM_LASTS", "local HOVER_RISE")
+		.. Section(source, "local overlays =", "-- A name's kind in a list")
+		.. Section(source, "-- Each anchor claims the plate", "-- The enemy Survivor UI's boss bar under")
+		.. "return Claim, function(v, n, a) visible, shownCount, anchors = v, n, a end"))()
+	local function Plate(x, y)
+		return { GetCenter = function() return x, y end, GetEffectiveScale = function() return 1 end }
+	end
+	local anchors = {
+		{ id = "unit:4", kind = "elite", name = "Spire Frostwyrm", unit = "4" },
+		{ id = "unit:5", kind = "guardian", name = "Spire Frostwyrm", unit = "5" } }
+	local guardian = { plate = Plate(505, 500), lastName = "Spire Frostwyrm", shown = true }
+	set({ guardian }, 1, anchors)
+	claim()
+	assert(guardian.claim == "guardian" and guardian.unit == "5",
+		"a plate goes to the anchor whose line it lies nearest, not the first of its name in reach")
+	local elite = { plate = Plate(521, 520), lastName = "Spire Frostwyrm", shown = true }
+	guardian.claim = nil
+	set({ elite, guardian }, 2, anchors)
+	claim()
+	assert(guardian.claim == "guardian" and guardian.unit == "5" and elite.claim == "elite" and elite.unit == "4",
+		"each namesake takes its own plate")
+	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
+	print("PASS: namesakes' plates go each to the anchor nearest it, a guardian's not to an elite of its name")
 end
 
 do

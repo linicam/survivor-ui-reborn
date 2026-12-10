@@ -463,6 +463,11 @@ end
 
 local function EnemyKind(overlay, name, isTarget, now)
 	local claimed = overlay.claim and overlay.claimName == name and now - overlay.claimAt < CLAIM_LASTS
+	-- The game names the target's kind itself: a claim that says otherwise
+	-- took a namesake's plate (a guardian's, by an elite of its name).
+	if claimed and isTarget and targetKind and targetKind ~= overlay.claim then
+		overlay.claim, claimed = nil, false
+	end
 	if claimed then
 		overlay.keptKind, overlay.keptName, overlay.keptHigh = overlay.claim, name, overlay.lastHigh
 		return overlay.claim, true
@@ -511,18 +516,22 @@ local function Claim()
 		return
 	end
 	local world = WorldFrame:GetEffectiveScale()
+	-- Every anchor's plates in reach, nearest pair first: an anchor taking
+	-- its nearest in the list's order took a namesake's plate whose line
+	-- passed by (two frost wyrms, seen 2026-12-10).
+	local matches, aimed = {}, {}
 	for index = 1, table.getn(open) do
 		local feet, head, anchor = entries[2 * index - 1], entries[2 * index], open[index]
 		if head and head.state == "onScreen" and head.x then
 			if anchor.kind == "elite" then eliteAnchors = eliteAnchors + 1 end
+			aimed[anchor] = true
 			if not (feet and feet.state == "onScreen" and feet.x) then feet = head end
 			local ax, ay = feet.x, feet.y
 			local lx, ly = head.x - ax, head.y - ay
 			local long = lx * lx + ly * ly
-			local best, bestFar
 			for each = 1, shownCount do
 				local overlay = visible[each]
-				if overlay.lastName == anchor.name and not taken[overlay] then
+				if overlay.lastName == anchor.name then
 					local x, y = overlay.plate:GetCenter()
 					if x then
 						local scale = overlay.plate:GetEffectiveScale() / world
@@ -530,18 +539,27 @@ local function Claim()
 						local along = long > 0 and math.max(0, math.min(1, (px * lx + py * ly) / long)) or 0
 						local dx, dy = px - along * lx, py - along * ly
 						local far = dx * dx + dy * dy
-						if far <= NEAR * NEAR and (not bestFar or far < bestFar) then
-							best, bestFar = overlay, far
+						if far <= NEAR * NEAR then
+							table.insert(matches, { anchor = anchor, overlay = overlay, far = far })
 						end
 					end
 				end
 			end
-			if best then
-				taken[best] = true
-				best.claim, best.claimName, best.claimAt, best.unit = anchor.kind, anchor.name, now, anchor.unit
-			elseif anchor.kind == "elite" then
-				eliteMisses = eliteMisses + 1
-			end
+		end
+	end
+	table.sort(matches, function(a, b) return a.far < b.far end)
+	local served = {}
+	for index = 1, table.getn(matches) do
+		local pair = matches[index]
+		local anchor, best = pair.anchor, pair.overlay
+		if not served[anchor] and not taken[best] then
+			served[anchor], taken[best] = true, true
+			best.claim, best.claimName, best.claimAt, best.unit = anchor.kind, anchor.name, now, anchor.unit
+		end
+	end
+	for anchor in pairs(aimed) do
+		if anchor.kind == "elite" and not served[anchor] then
+			eliteMisses = eliteMisses + 1
 		end
 	end
 	if now >= plateSampleAt and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
