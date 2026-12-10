@@ -13,6 +13,8 @@ Each release of Survivor UI Reborn, newest first. A release's notes on GitHub ar
 - Rift bosses: from the game's 0.8.15 a rift boss is a kind of its own. Survivor Plates gives it a boss's plate on a switch of its own (`/splates rifts`, Rift bosses in Nameplates), on by default; the range ring, the minimap, auto marks and the loot log count it as a boss again.
 - A boss's or guardian's drawn mark sits on its plate as soon as the plate shows, however large the model, instead of high over its head with its name again.
 - Survivor Plates: elites' plates are on by default too. A plate whose enemy was briefly not matched keeps its kind instead of going out. A boss's plate shows the game's health, as the boss bars do.
+- The rift's marks on the range ring: placed from your own map position outdoors, as the game's minimap does (the portal no longer shows thousands of yards off), and ahead of the chests, so a portal is not crowded off the ring where many chests lie.
+- Survivor Plates: an elite's or guardian's kind is kept for 30 seconds after the game stops listing it, so plates no longer go out as level-up cards or the goblin treasury come.
 - The rift's portal, the goblin treasury and the crystals show on the range ring in dungeons and raids too (the Black Temple), and on the minimap where the game's own minimap cannot place them; a portal off the zone's map is no longer dropped.
 - The bosses' and arenas' objective cues the game sends only in English (Deathwing's lava rain, Frostfall, the Pandaria relays and others) are shown in Chinese on a Chinese client.
 - Mythic, the game's difficulty past Heroic V, is named so in the run tracker, its dial, Run History and kill pace, in gold ("M" on the tag). Reborn analysis and the gear check read its numbers.

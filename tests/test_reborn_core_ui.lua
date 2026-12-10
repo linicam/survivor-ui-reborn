@@ -510,6 +510,8 @@ do
 		.. Section(source, "local overlays =", "-- Each anchor")
 		.. "return EnemyKind, ReadAnchors, SWITCH, function(kind) targetKind = kind end"))()
 	assert(#frames == frameCount, "Reborn's 3.3.5a plates name no unit: no plate unit listener")
+	local savedTime, savedAnchors, clock = GetTime, AZS_GetWorldAnchors, 100
+	GetTime = function() return clock end
 	refresh()
 	local enabled = { normal = false, elite = true, guardian = true, boss = true }
 	local function Kind(name, extra)
@@ -542,6 +544,17 @@ do
 	local kind, sure = resolve(agreed, "Shared name", true, 100)
 	assert(kind == "guardian" and sure, "a claim the target's kind agrees with stands")
 	aim(nil)
+	clock = 200
+	refresh()
+	AZS_GetWorldAnchors = function() return { entries = {} } end
+	clock = 220
+	refresh()
+	assert(Kind("Frost Guardian") == "guardian" and Kind("Shared name") == "elite",
+		"anchors gone for a while (level-up cards, the treasury): each name keeps its kind")
+	clock = 260
+	refresh()
+	assert(Kind("Frost Guardian") == "normal", "gone past 30 seconds: the name's kind goes")
+	GetTime, AZS_GetWorldAnchors = savedTime, savedAnchors
 	print("PASS: anchor kinds by name and claim, mixed names, rift bosses and normal suppression")
 end
 
@@ -626,6 +639,45 @@ do
 	assert(horror.claim == "guardian", "hundreds of anchors elsewhere on the map still let a plate be claimed")
 	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
 	print("PASS: a large model's plate is claimed along its feet-to-overhead line, so its mark sits on the plate")
+end
+
+do
+	local source = Read("SurvivorPlates/SurvivorPlates.lua")
+	local listeners, records, clock = {}, {}, 50
+	local savedTime, savedAzs, savedFields, savedPhase = GetTime, AZS, AZS_Fields, AZS_GetPhase
+	GetTime = function() return clock end
+	AZS = { On = function(name, fn) listeners[name] = fn end }
+	AZS_Fields = function(message)
+		local fields = {}
+		for key, value in string.gmatch(message, "(%w+)=([^;]*)") do fields[key] = value end
+		return fields
+	end
+	AZS_GetPhase = function() return "choosing" end
+	SurvivorUI_RebornRecording = function() return true end
+	SurvivorUI_RebornRecord = function(kind, data) table.insert(records, { kind = kind, data = data }) end
+	local follow
+	local tick = assert(Load("local visible, shownCount, named, anchors = ...\n"
+		.. "local made\nlocal CreateFrame = function() made = { SetScript = function(self, _, fn) self.run = fn end } return made end\n"
+		.. Section(source, "-- Plates went out as level-up cards", "scanner:RegisterEvent(\"PLAYER_ENTERING_WORLD\")")
+		.. "return made"))
+	local shown = { { kind = "elite", shown = true }, { kind = "normal", shown = false } }
+	follow = tick(shown, 2, { Wyrm = "elite" }, { {}, {} })
+	listeners.AZSCARDS("kind=spell")
+	listeners.AZSCARDS("kind=spell")
+	assert(table.getn(records) == 1 and records[1].kind == "plate_snapshot" and records[1].data.moment == "cards",
+		"a hand of cards coming up: one snapshot")
+	local first = records[1].data
+	assert(first.plates == 2 and first.drawn == 1 and first.kinds.elite == 1 and first.kinds.normal == 1
+		and first.anchors == 2 and first.names == 1 and first.phase == "choosing")
+	clock = 52
+	follow.run()
+	assert(table.getn(records) == 2 and records[2].data.moment == "cards+2s", "and again 2 seconds on")
+	listeners.AZSVAULT("st=entry;left=5")
+	listeners.AZSVAULT("st=entry;left=4")
+	assert(table.getn(records) == 3 and records[3].data.moment == "vault:entry", "each treasury stage once")
+	GetTime, AZS, AZS_Fields, AZS_GetPhase = savedTime, savedAzs, savedFields, savedPhase
+	SurvivorUI_RebornRecording, SurvivorUI_RebornRecord = nil, nil
+	print("PASS: plate snapshots as level-up cards and the goblin treasury come")
 end
 
 do

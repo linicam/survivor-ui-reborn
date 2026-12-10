@@ -380,6 +380,10 @@ long session; the ten-segment cap is deliberate and unchanged.
 
 It is research for telling namesakes' plates apart, not a regression input.
 
+`plate_snapshot` is taken as a hand of level-up cards comes up and at each goblin treasury stage, and again 2 s later. It records the client's plates on screen, how many Survivor Plates draws, their kinds, the anchors, the names known and the phase. It tells the client's plates gone from ours hidden.
+
+`rift_places` is recorded once for each new set of rift marks (`AZS_RIFT.m`). It holds the marks, the map's yards, the place they are reckoned from (the hero outdoors, else the nearest cache or lair), the hero's world and map place, and the world points found.
+
 ### Historical Gear & Difficulty recordings
 
 The legacy analyzer was removed. The following fields describe existing

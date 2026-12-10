@@ -1347,7 +1347,10 @@ do
 		vault = "Interface\\Icons\\INV_Misc_Coin_02",
 		crystal = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02",
 	}
-	local FIRST = { downed = true, boss = true }
+	-- Ahead of the nearest GUIDE_MOST: a friend down, the bosses and the
+	-- rift's marks. Behind the chests, the rift's portal fell off the ring
+	-- while the minimap showed it (Icecrown Citadel, 39 chests; 2026-12-10).
+	local FIRST = { downed = true, boss = true, altar = true, portal = true, vault = true, crystal = true }
 	-- Their size, a share of the first one's (worldGuidesScale; the user,
 	-- 2026-12-08: half again by default, to stand out), and each look's glow
 	-- (worldGuidesGlow): a soft breathing light behind the icon in its color.

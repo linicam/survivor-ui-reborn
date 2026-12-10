@@ -7,7 +7,8 @@ Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the
 | 1: Shift button, namesake plates, capped marks | `07a00d4` | [48448000015](https://github.com/linicam/survivor-ui-reborn/actions/runs/48448000015), success |
 | 2: the `GetConfig` error's cause and fix | `a734d65` | [48449797859](https://github.com/linicam/survivor-ui-reborn/actions/runs/48449797859), success |
 | 3: the Shift button's default place, bottom left | `3a6f1db` | [48454464793](https://github.com/linicam/survivor-ui-reborn/actions/runs/48454464793), success |
-| 4: namesake plates shown, and sampled for research | the commit carrying this revision | its own run |
+| 4: namesake plates shown, and sampled for research | `722b6dd` | [48455298737](https://github.com/linicam/survivor-ui-reborn/actions/runs/48455298737), success |
+| 5: plates through cards and treasury, rift marks on the ring | the commit carrying this revision | its own run |
 
 ## Reported (shared test document and session 2026-12-10-005432-105, ICC, Mage, zhCN, addon `2b2e01a`, game 0.8.15)
 
@@ -73,6 +74,16 @@ Changes:
 - This is evidence for a later choice among health matching, the target as calibration and any client hint. Not decided yet.
 
 Tests: an unclaimed shared name gives the elite's kind. The sampling test checks one sample, then a 3-second gap, plus every field above.
+
+### Round 5: plates through cards and treasury, rift marks on the ring
+
+Reported on `a734d65` or earlier, all from the tester's play (no session uploaded):
+- **An elite and a guardian of one name, together, had no plates until the guardian died.** This is the "mixed" fallback that round 4 (`722b6dd`) already fixed; that build was not installed yet.
+- **Plates sometimes went out as level-up cards or the goblin treasury came.** The elites' kind comes only from their anchors. Suspected: the anchors stop listing them for a moment, and the plates fall back to the rank and file's kind. Change: each name's kind outlasts its anchors by 30 s (`NAMES_LAST`). `plate_snapshot` diagnostics at each card hand and treasury stage, and 2 s later, separate that from the client dropping its plates. At the treasury the native `Vault.lua` swaps the horde for goblins, so plates going out there can be expected.
+- **The rift portal showed on the minimap but not on the ring.** The ring shows the 12 nearest marks (`GUIDE_MOST`), only bosses and friends down ahead of them. Icecrown Citadel had 39 chests in session 105, so the portal fell behind the chests. Rift marks now go ahead too.
+- **Later the portal showed on the ring at 10887 yards.** Icecrown's map is 6270.8 by 4181.3 yards (`icc.toml` `map_bounds`, the same bounds the server's `mw`/`mh` come from), so no correct reckoning reaches that far. The marks agreed with the game's minimap, which reckons from the hero's map place. Ours reckoned from the first cache or lair with both places. The exact bad reference is not recorded; empty lairs (world 0, 0) are one candidate. Change: outdoors, where `GetPlayerMapPosition` gives a place, the marks are reckoned from the hero, as the game's minimap does. In an instance, from the cache or lair nearest the hero, skipping 0, 0. `rift_places` records each new set of marks and its reckoning.
+
+Tests: names keep their kind for 30 s, then lose it. Snapshot moments, once per hand and per treasury stage, with the 2 s follow-up. The portal still on the ring behind 14 nearer chests (fails with the old priority). An empty lair skipped. Outdoors reckoned from the hero. Each set of marks recorded once.
 
 ## 4. Capped world marks (`SurvivorUI/WorldMarks.lua`)
 

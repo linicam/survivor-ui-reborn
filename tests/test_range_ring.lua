@@ -291,6 +291,22 @@ check("a mark kind the game does not name: none", table.getn(shown) == 7, table.
 check("a friend down: the gold cross, 90 yards", Find(shown, "HealCross", "90 yd") ~= nil)
 AZS_RIFT, downed = nil, {}
 
+-- Fourteen chests nearer than the rift's portal (Icecrown Citadel had 39): the portal still on
+-- the ring, ahead of the nearest chests.
+local savedCatalog = catalog
+catalog = {}
+for index = 1, 14 do
+	table.insert(catalog, { anchorId = "cache:" .. (100 + index), kind = "cache", state = "present",
+		x = hero.x + 35 + index, y = hero.y, z = 12 })
+end
+AZS_RIFT = { m = "o:0.5:0.35" }
+Tick()
+shown = Guides()
+check("many chests nearer: the rift's portal still on the ring", Find(shown, "PortalIronForge", "150 yd") ~= nil
+	and table.getn(shown) == 12, table.getn(shown))
+AZS_RIFT, catalog = nil, savedCatalog
+Tick()
+
 SurvivorUIDB.worldGuides = false
 Tick()
 check("off: no icon", table.getn(Guides()) == 0)
@@ -320,24 +336,48 @@ do
 		local b = assert(string.find(source, to, a, true))
 		return string.sub(source, a, b - 1)
 	end
-	local RiftPlaces = assert((loadstring or load)(Section("local function Share(value)", "-- The pins.")
-		.. Section("local function RiftPlaces()", "SurvivorUI_RiftPlaces = RiftPlaces")
+	RiftHero = { 600, 300 }
+	local savedMap = GetPlayerMapPosition
+	local mapAt = { 0, 0 }
+	function GetPlayerMapPosition() return mapAt[1], mapAt[2] end
+	local RiftPlaces = assert((loadstring or load)("local HeroWorld = function() return RiftHero[1], RiftHero[2] end\n"
+		.. Section("local function Share(value)", "-- The pins.")
+		.. Section("local riftSeen", "SurvivorUI_RiftPlaces = RiftPlaces")
 		.. "return RiftPlaces"))()
-	local savedZone, savedChests, savedLairs = AZS_ZONE, AZS_CHESTS, AZS_GetLairs
+	local savedZone, savedChests, savedLairs, savedRecord = AZS_ZONE, AZS_CHESTS, AZS_GetLairs, SurvivorUI_RebornRecord
+	local records = {}
+	SurvivorUI_RebornRecord = function(kind, data) table.insert(records, { kind = kind, data = data }) end
 	AZS_CHESTS = {}
-	function AZS_GetLairs() return { { index = 1, x = 505, y = 172, mx = 1.24851, my = 0.85099 } } end
+	-- An empty lair (0, 0 in the world) ahead of the Reliquary's, as the game lists them.
+	function AZS_GetLairs() return { { index = 2, x = 0, y = 0, mx = 0.4, my = 0.4 },
+		{ index = 1, x = 505, y = 172, mx = 1.24851, my = 0.85099 } } end
 	AZS_ZONE = { zname = "Black Temple", mw = 783.33, mh = 522.92 }
 	AZS_RIFT = { m = "p:-0.06739:-0.23075" }
 	local list = RiftPlaces()
-	check("a rift portal off the zone's map, placed in the world from a lair",
+	check("a rift portal off the zone's map, placed in the world from a lair, an empty lair's 0, 0 left out",
 		table.getn(list) == 1 and list[1].kind == "p" and math.abs(list[1].x - 1070.66) < 0.5 and math.abs(list[1].y - 1202.79) < 0.5,
 		list[1] and string.format("%.2f %.2f", list[1].x, list[1].y))
+	check("its reckoning recorded once", table.getn(records) == 1 and records[1].kind == "rift_places"
+		and records[1].data.hero == false and records[1].data.fromX == 505, table.getn(records))
+	RiftPlaces()
+	check("the same marks again: not recorded again", table.getn(records) == 1, table.getn(records))
+	-- Outdoors the hero is on the map: from the hero, as the game's minimap. The hero at map
+	-- (0.5, 0.5), world (600, 300); the portal a tenth of the map north of it.
+	mapAt[1], mapAt[2] = 0.5, 0.5
+	AZS_RIFT = { m = "o:0.5:0.4" }
+	list = RiftPlaces()
+	check("outdoors: from the hero's own map place, whatever the caches and lairs",
+		table.getn(list) == 1 and math.abs(list[1].x - (600 + 52.292)) < 0.01 and math.abs(list[1].y - 300) < 0.01,
+		list[1] and string.format("%.2f %.2f", list[1].x, list[1].y))
+	check("and recorded as from the hero", records[2] and records[2].data.hero == true)
+	mapAt[1], mapAt[2] = 0, 0
 	AZS_RIFT = { m = "" }
 	check("no rift mark: none", table.getn(RiftPlaces()) == 0)
 	AZS_RIFT = { m = "o:0.5:0.5" }
 	function AZS_GetLairs() return {} end
 	check("no place known both ways: none", table.getn(RiftPlaces()) == 0)
 	AZS_ZONE, AZS_CHESTS, AZS_GetLairs, AZS_RIFT = savedZone, savedChests, savedLairs, nil
+	GetPlayerMapPosition, SurvivorUI_RebornRecord, RiftHero = savedMap, savedRecord, nil
 end
 
 do

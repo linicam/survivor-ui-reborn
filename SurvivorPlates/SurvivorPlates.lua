@@ -438,6 +438,12 @@ local function Mark(list, name, kind)
 	end
 end
 
+-- A name's kind outlasts its anchors by this many seconds: the elites' kind
+-- comes from their anchors alone (the game lists only bosses), and plates
+-- went out as level-up cards or the goblin treasury came (2026-12-10).
+local NAMES_LAST = 30
+local namesSeen = {}             -- [name] = { kind, at } of each name the anchors gave
+
 local function ReadAnchors()
 	local found, kinds, cursor = {}, {}, nil
 	for page = 1, 4 do
@@ -458,6 +464,19 @@ local function ReadAnchors()
 			break
 		end
 		cursor = result.nextCursor
+	end
+	local now = GetTime()
+	for name, kind in pairs(kinds) do
+		namesSeen[name] = { kind = kind, at = now }
+	end
+	for name, seen in pairs(namesSeen) do
+		if kinds[name] == nil then
+			if now - seen.at < NAMES_LAST then
+				kinds[name] = seen.kind
+			else
+				namesSeen[name] = nil
+			end
+		end
 	end
 	anchors, named = found, kinds
 end
@@ -1589,6 +1608,61 @@ local function ApplyShown()
 		HideFriendNameplates()
 		FRIENDNAMEPLATES_ON = nil
 	end
+end
+
+-- Plates went out as level-up cards or the goblin treasury came (2026-12-10):
+-- what the client and these plates showed then, and 2 seconds on, to tell
+-- the client's plates gone from ours hidden. Diagnostics only.
+local function RecordPlates(moment)
+	if not (SurvivorUI_RebornRecording and SurvivorUI_RebornRecording()) then
+		return
+	end
+	local kinds, drawn = {}, 0
+	for index = 1, shownCount do
+		local overlay = visible[index]
+		local kind = overlay.kind or "none"
+		kinds[kind] = (kinds[kind] or 0) + 1
+		if overlay.shown then
+			drawn = drawn + 1
+		end
+	end
+	local names = 0
+	for _ in pairs(named) do
+		names = names + 1
+	end
+	SurvivorUI_RebornRecord("plate_snapshot", { moment = moment, plates = shownCount, drawn = drawn, kinds = kinds,
+		anchors = table.getn(anchors), names = names, phase = AZS_GetPhase and AZS_GetPhase() })
+end
+
+if AZS and type(AZS.On) == "function" and AZS_Fields then
+	local later, laterAt = nil, nil
+	local follow = CreateFrame("Frame")
+	follow:SetScript("OnUpdate", function()
+		if later and GetTime() >= laterAt then
+			RecordPlates(later .. "+2s")
+			later = nil
+		end
+	end)
+	local function Moment(moment)
+		RecordPlates(moment)
+		later, laterAt = moment, GetTime() + 2
+	end
+	local vaultState, cardsUp
+	AZS.On("AZSCARDS", function(message)
+		local kind = AZS_Fields(message).kind
+		local up = kind == "spell" or kind == "jewel"
+		if up and not cardsUp then
+			Moment("cards")
+		end
+		cardsUp = up
+	end)
+	AZS.On("AZSVAULT", function(message)
+		local state = AZS_Fields(message).st
+		if state ~= vaultState then
+			vaultState = state
+			Moment("vault:" .. tostring(state))
+		end
+	end)
 end
 
 scanner:RegisterEvent("PLAYER_ENTERING_WORLD")

@@ -224,12 +224,16 @@ SurvivorUI_HeroWorld = HeroWorld
 SurvivorUI_WorldWay = WorldWay
 
 -- The rift's marks (AZS_RIFT.m, the game's Rift.lua: "kind:mx:my" split by
--- "/") in the world: from a cache or lair the game gives both on the map and
--- in the world, and the map's yards (AZS_ZONE's mw and mh, else Span). The
--- game's minimap places them from the hero's map place, which an instance
--- does not give (the Black Temple, 2026-12-09); this needs none. A mark may
--- lie off the zone's map, its shares below 0 or past 1 (the Black Temple's
--- sealed portal at -0.067, -0.231), so they are read as they come.
+-- "/") in the world, by the map's yards (AZS_ZONE's mw and mh, else Span)
+-- from a place known both on the map and in the world. Outdoors that is the
+-- hero, as the game's minimap places them: the portal stood 10887 yards off
+-- on the ring in Icecrown while the minimap had it right (2026-12-10), from a
+-- cache taken as the place. In a dungeon or raid the hero has no map place
+-- (the Black Temple, 2026-12-09): the cache or lair nearest the hero, an
+-- empty lair's 0, 0 left out. A mark may lie off the zone's map, its shares
+-- below 0 or past 1 (the Black Temple's sealed portal at -0.067, -0.231), so
+-- they are read as they come.
+local riftSeen
 local function RiftPlaces()
 	local list = {}
 	local marks = AZS_RIFT and AZS_RIFT.m
@@ -241,12 +245,25 @@ local function RiftPlaces()
 		local span = Span()
 		across, down = span and span.across, span and span.down
 	end
-	local places, from = Places(), nil
-	for index = 1, table.getn(places) do
-		local place = places[index]
-		if tonumber(place.mx) and tonumber(place.my) and tonumber(place.x) and tonumber(place.y) then
-			from = place
-			break
+	local hx, hy = HeroWorld()
+	local mapX, mapY
+	if GetPlayerMapPosition then
+		mapX, mapY = GetPlayerMapPosition("player")
+	end
+	local from
+	if hx and mapX and (mapX ~= 0 or mapY ~= 0) then
+		from = { x = hx, y = hy, mx = mapX, my = mapY, hero = true }
+	else
+		local places, best = Places(), nil
+		for index = 1, table.getn(places) do
+			local place = places[index]
+			local x, y = tonumber(place.x), tonumber(place.y)
+			if tonumber(place.mx) and tonumber(place.my) and x and y and (x ~= 0 or y ~= 0) then
+				local far = hx and (x - hx) * (x - hx) + (y - hy) * (y - hy) or 0
+				if not best or far < best then
+					from, best = place, far
+				end
+			end
 		end
 	end
 	if not (across and down and from) then
@@ -260,6 +277,14 @@ local function RiftPlaces()
 				x = tonumber(from.x) - (my - tonumber(from.my)) * down,
 				y = tonumber(from.y) - (mx - tonumber(from.mx)) * across })
 		end
+	end
+	-- Each new set of marks and its reckoning once, for the diagnostics.
+	local seen = marks .. (from.hero and "|hero" or "|place")
+	if seen ~= riftSeen and SurvivorUI_RebornRecord then
+		riftSeen = seen
+		SurvivorUI_RebornRecord("rift_places", { marks = marks, across = across, down = down, hero = from.hero or false,
+			fromX = tonumber(from.x), fromY = tonumber(from.y), fromMx = tonumber(from.mx), fromMy = tonumber(from.my),
+			heroX = hx, heroY = hy, mapX = mapX, mapY = mapY, places = list })
 	end
 	return list
 end
