@@ -6,7 +6,8 @@ Repository: linicam/survivor-ui-reborn, pushed directly to `main` (no PR, by the
 | --- | --- | --- |
 | 1: Shift button, namesake plates, capped marks | `07a00d4` | [48448000015](https://github.com/linicam/survivor-ui-reborn/actions/runs/48448000015), success |
 | 2: the `GetConfig` error's cause and fix | `a734d65` | [48449797859](https://github.com/linicam/survivor-ui-reborn/actions/runs/48449797859), success |
-| 3: the Shift button's default place, bottom left | the commit carrying this revision | its own run |
+| 3: the Shift button's default place, bottom left | `3a6f1db` | [48454464793](https://github.com/linicam/survivor-ui-reborn/actions/runs/48454464793), success |
+| 4: namesake plates shown, and sampled for research | the commit carrying this revision | its own run |
 
 ## Reported (shared test document and session 2026-12-10-005432-105, ICC, Mage, zhCN, addon `2b2e01a`, game 0.8.15)
 
@@ -56,6 +57,23 @@ Fix:
 - Every anchor/plate pair within reach is collected and served nearest first. Each anchor and plate is used once.
 - On the target's plate, the game's `AZS_UnitKind("target")` overrides a claim that disagrees; that claim is dropped, so the plate stops answering for the other unit's id.
 
+### Round 4: the round 1 fix did not hold
+
+Reported on `a734d65`: two elite Spire Frostwyrms and the guardian of that name in ICC. At first none of the three had a plate. Later all three showed in the elite's green. The tester confirms plates are right whenever no names are shared. No session was uploaded for this.
+
+Findings:
+- The anchors' names match the plates'. Native `AzerothSurvivorsAPI/Anchors.lua` names a guardian by its `AZSLAIRS` row and an elite by `UnitName`, both localized. A name mismatch is ruled out.
+- `AZS_UNITS` holds only the bosses up (native `Units.lua`). `RefreshLiveKinds` therefore learns no elite or guardian, and `Classify` gives a shared elite and guardian name "normal".
+- `ReadAnchors` marked such a name "mixed", and an unclaimed plate of it fell back to that "normal". This plate is hidden by default, which explains the plates missing at first.
+- In the screenshot the three plates stand in an evenly spaced column over the overlapping models. This is the layout of plates spread apart, not plates at their units' spots. So no geometric rule can tell which plate is whose, and the plates that showed got their kind from an elite's claim or a kept claim.
+
+Changes:
+- A name two kinds share now resolves to the lesser kind (elite under guardian under boss), so an unclaimed plate of it shows in that look instead of going out.
+- `plate_namesakes` diagnostics: every 3 s, at most 60 a run, while two units of one name are projected. Each sample holds the plates of that name (center, stock health, alpha, claim), the units (kind, id, projected feet and overhead, yards, claimed or not), the game's list entries of that name, the target (GUID low 24 bits, kind, health) and `spreadnameplates`.
+- This is evidence for a later choice among health matching, the target as calibration and any client hint. Not decided yet.
+
+Tests: an unclaimed shared name gives the elite's kind. The sampling test checks one sample, then a 3-second gap, plus every field above.
+
 ## 4. Capped world marks (`SurvivorUI/WorldMarks.lua`)
 
 A unit mark asked for the `overhead` attachment plus 0.4 yards. For a large model that spot stands far over the body. Each `overhead` spot now also asks for `position` plus 5 yards (`OVERHEAD_MOST`), and the mark takes whichever is lower on the screen. A man's overhead spot (about 2 yards) stays as before.
@@ -81,7 +99,7 @@ Whole HUD: [hud-zhCN-normal-campaign.png](assets/shift-button/hud-zhCN-normal-ca
 ## In-game checks pending
 
 - Shift button: shows with the steed's icon, charges and countdown. Hover shows the game's tooltip, a click rides, and Shift still rides. Alt drags it. Off in Modules brings the round button back.
-- Spire Frostwyrm in ICC (guardian and elite): each plate in its own color, the guardian's blue.
+- Spire Frostwyrm in ICC (two elites and a guardian): each has a plate from the start. Their colors are not yet expected to be right. Record that stretch with the guardian and an elite each targeted for a few seconds, and upload it.
 - A boss or guardian out of plate reach: its mark low over the body, not high over the model.
 - No `GetConfig` error at login or during a run. Where the game's own run tracker or goblin treasury bar shows, it is the game's plain bar, not the purple boss-style one.
 

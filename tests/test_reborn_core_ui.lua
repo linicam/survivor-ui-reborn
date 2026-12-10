@@ -520,16 +520,16 @@ do
 	assert(Kind("Frost Guardian") == "guardian" and enabled[switches[Kind("Frost Guardian")]])
 	assert(Kind("Kel'Thuzad") == "final" and enabled[switches[Kind("Kel'Thuzad")]])
 	assert(Kind("Rift Lord") == "rift" and switches.rift == "rift", "a rift boss's anchor (riftBoss, the game's 0.8.15): its own kind and switch")
-	assert(Kind("Shared name") == "normal", "a name two kinds share goes by the plate's own look")
+	assert(Kind("Shared name") == "elite", "a name two kinds share, unclaimed: the lesser kind's plate, shown rather than out")
 	assert(Kind("Shared name", { claim = "elite", claimName = "Shared name", claimAt = 99.8 }) == "elite",
 		"a claimed plate takes its anchor's kind")
-	assert(Kind("Shared name", { claim = "elite", claimName = "Shared name", claimAt = 99 }) == "normal", "a stale claim lapses")
+	assert(Kind("Shared name", { claim = "guardian", claimName = "Shared name", claimAt = 99 }) == "elite", "a stale claim lapses")
 	local held = { baseKind = "normal", claim = "guardian", claimName = "Shared name", claimAt = 99.9, lastHigh = 100 }
 	assert(resolve(held, "Shared name", false, 100) == "guardian")
 	held.claimAt = 90
 	assert(resolve(held, "Shared name", false, 100) == "guardian", "a missed claim keeps the plate's kind, so it stays shown")
 	held.lastHigh = 4800
-	assert(resolve(held, "Shared name", false, 100) == "normal", "another unit's max health drops the kept kind")
+	assert(resolve(held, "Shared name", false, 100) == "elite", "another unit's max health drops the kept kind for its name's")
 	held.lastHigh = 100
 	assert(resolve(held, "Ghoul", false, 100) == "normal", "another name drops it")
 	assert(Kind("Ghoul") == "normal" and not enabled[switches[Kind("Ghoul")]])
@@ -595,7 +595,7 @@ do
 	end
 	local claim, set = assert(Load(Section(source, "local CLAIM_LASTS", "local HOVER_RISE")
 		.. Section(source, "local overlays =", "-- A name's kind in a list")
-		.. Section(source, "-- Each anchor claims the plate", "-- The enemy Survivor UI's boss bar under")
+		.. Section(source, "local function Round(value)", "-- The enemy Survivor UI's boss bar under")
 		.. "return Claim, function(v, n, a) visible, shownCount, anchors = v, n, a end"))()
 	local function Plate(x, y)
 		return { GetCenter = function() return x, y end, GetEffectiveScale = function() return 1 end }
@@ -664,7 +664,7 @@ do
 	end
 	local claim, set = assert(Load(Section(source, "local CLAIM_LASTS", "local HOVER_RISE")
 		.. Section(source, "local overlays =", "-- A name's kind in a list")
-		.. Section(source, "-- Each anchor claims the plate", "-- The enemy Survivor UI's boss bar under")
+		.. Section(source, "local function Round(value)", "-- The enemy Survivor UI's boss bar under")
 		.. "return Claim, function(v, n, a) visible, shownCount, anchors = v, n, a end"))()
 	local function Plate(x, y)
 		return { GetCenter = function() return x, y end, GetEffectiveScale = function() return 1 end }
@@ -683,6 +683,41 @@ do
 	claim()
 	assert(guardian.claim == "guardian" and guardian.unit == "5" and elite.claim == "elite" and elite.unit == "4",
 		"each namesake takes its own plate")
+	local records = {}
+	SurvivorUI_RebornRecording = function() return true end
+	SurvivorUI_RebornRecord = function(kind, data) table.insert(records, { kind = kind, data = data }) end
+	SurvivorUI_RebornRunId = function() return "run:1" end
+	AZS_UNITS = { { id = 4, kind = "elite", name = "Spire Frostwyrm", hp = 50, hpm = 200 },
+		{ id = 5, kind = "guardian", name = "Spire Frostwyrm", hp = 900, hpm = 1000 }, { id = 6, kind = "boss", name = "Other" } }
+	local savedExists, savedGuid, savedCVar = UnitExists, UnitGUID, GetCVar
+	GetCVar = function(key) assert(key == "spreadnameplates"); return "1" end
+	UnitExists = function() return true end
+	UnitGUID = function() return "0xF130000505000005" end
+	UnitName = UnitName or function() return "Spire Frostwyrm" end
+	UnitHealth = function() return 900 end
+	UnitHealthMax = function() return 1000 end
+	AZS_UnitKind = function() return "guardian" end
+	local function Bar(low, high, value)
+		return { GetMinMaxValues = function() return low, high end, GetValue = function() return value end }
+	end
+	elite.stock, guardian.stock = { health = Bar(0, 100, 25) }, { health = Bar(0, 100, 90) }
+	elite.plate.GetAlpha = function() return 0.6 end
+	guardian.plate.GetAlpha = function() return 1 end
+	claim()
+	claim()
+	local sample = records[1] and records[1].data
+	assert(table.getn(records) == 1 and records[1].kind == "plate_namesakes" and sample.name == "Spire Frostwyrm",
+		"namesakes projected together: one sample, then none for 3 seconds")
+	assert(table.getn(sample.plates) == 2 and table.getn(sample.units) == 2 and table.getn(sample.list) == 2,
+		"each plate, each unit and the game's health of that name")
+	assert(sample.units[2].kind == "guardian" and sample.units[2].headX == 500 and sample.units[2].served,
+		"a unit's projected spot and whether it took a plate")
+	assert(sample.plates[2].value == 90 and sample.plates[2].claim == "guardian" and sample.list[2].hpm == 1000)
+	assert(sample.target.unit == "5" and sample.target.kind == "guardian" and sample.target.hpm == 1000,
+		"the target's unit (its guid's low 24 bits), kind and health")
+	SurvivorUI_RebornRecording, SurvivorUI_RebornRecord, SurvivorUI_RebornRunId, AZS_UNITS = nil, nil, nil, nil
+	assert(sample.spread == "1", "the client's plate layout: 1 spreads the plates apart")
+	UnitExists, UnitGUID, AZS_UnitKind, GetCVar = savedExists, savedGuid, nil, savedCVar
 	GetTime, WorldFrame, AZS_ProjectWorldAnchors = savedTime, savedWorld, savedProject
 	print("PASS: namesakes' plates go each to the anchor nearest it, a guardian's not to an elite of its name")
 end

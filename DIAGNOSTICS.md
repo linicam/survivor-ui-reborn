@@ -368,6 +368,18 @@ differences are within run-to-run variation; the helper then split each file
 into 30 upload chunks (11.4–12.0 MB of JSON) in 6.1–6.8 s. Upload after each
 long session; the ten-segment cap is deliberate and unchanged.
 
+### Namesake plates
+
+`plate_namesakes` samples two or more units of one name projected while a plate of that name shows (two frost wyrm elites and a guardian of their name in Icecrown Citadel), every 3 s and at most 60 a run. Each sample holds:
+
+- each plate of the name: center in WorldFrame units, stock health minimum, maximum and value, alpha, claim and kind;
+- each unit: kind, unit id, projected feet and overhead spots, state, yards from the hero, whether it took a plate;
+- the game's list of units of that name, with its health;
+- the target's unit id (its GUID's low 24 bits), name, kind and health;
+- the client's `spreadnameplates`.
+
+It is research for telling namesakes' plates apart, not a regression input.
+
 ### Historical Gear & Difficulty recordings
 
 The legacy analyzer was removed. The following fields describe existing

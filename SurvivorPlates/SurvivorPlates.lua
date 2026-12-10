@@ -418,16 +418,22 @@ local lit, litId, litOverlay     -- the enemy to line: its name, its unit's id, 
 local hovered                    -- the plate under the mouse
 local targetName, targetKind
 local plateSampleAt, plateSampleKey = 0, nil
+-- Research samples of namesakes on the plates (plate_namesakes): every 3
+-- seconds while two units of one name are projected, at most 60 a run.
+local namesake = { at = 0, count = 0 }
 
 -- Other addons find the plates here: the art a plate is recognized by is
 -- blanked once it is skinned. Each entry has .plate and .stock.name.
 SurvivorPlatesRegistry = overlays
 
--- A name's kind in a list, "mixed" for a name two kinds share.
+-- A name's kind in a list; for a name two kinds share, the lesser. A plate
+-- of that name no anchor claims shows in its look rather than going out:
+-- two frost wyrm elites and a guardian of their name had no plates at all
+-- until one was claimed (2026-12-10). The game's list of units holds only
+-- the bosses, so nothing else tells the elites' kind.
+local RANK = { elite = 1, guardian = 2, boss = 3, rift = 3, final = 4 }
 local function Mark(list, name, kind)
-	if list[name] and list[name] ~= kind then
-		list[name] = "mixed"
-	else
+	if not list[name] or (RANK[kind] or 0) < (RANK[list[name]] or 0) then
 		list[name] = kind
 	end
 end
@@ -478,8 +484,75 @@ local function EnemyKind(overlay, name, isTarget, now)
 	-- health; else it fell back to its name's kind, often the rank and file's,
 	-- and the plate went out.
 	if overlay.keptName == name and overlay.keptHigh == overlay.lastHigh then return overlay.keptKind, false end
-	if name and named[name] ~= "mixed" and named[name] then return named[name], false end
+	if name and named[name] then return named[name], false end
 	return overlay.baseKind, false
+end
+
+local function Round(value)
+	return value and math.floor(value * 10 + 0.5) / 10
+end
+
+-- Two frost wyrms and a guardian of their name stood over each other and all
+-- three plates came out an elite's (2026-12-10): the plates, the units'
+-- projected spots, the game's health of them and the target, for a sample of
+-- what tells namesakes apart. Diagnostics only.
+local function SampleNamesakes(open, entries, served, world, now)
+	if now < namesake.at or not (SurvivorUI_RebornRecording and SurvivorUI_RebornRecording()) then
+		return
+	end
+	local run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
+	if run ~= namesake.run then
+		namesake.run, namesake.count = run, 0
+	end
+	if namesake.count >= 60 then
+		return
+	end
+	local seen, name = {}, nil
+	for index = 1, table.getn(open) do
+		local anchor = open[index]
+		if seen[anchor.name] then
+			name = anchor.name
+			break
+		end
+		seen[anchor.name] = true
+	end
+	if not name then
+		return
+	end
+	namesake.at, namesake.count = now + 3, namesake.count + 1
+	local plates, units, list = {}, {}, {}
+	for each = 1, shownCount do
+		local overlay = visible[each]
+		if overlay.lastName == name then
+			local x, y = overlay.plate:GetCenter()
+			local scale = overlay.plate:GetEffectiveScale() / world
+			local low, high = overlay.stock.health:GetMinMaxValues()
+			table.insert(plates, { x = Round(x and x * scale), y = Round(y and y * scale), low = low, high = high,
+				value = overlay.stock.health:GetValue(), alpha = Round(overlay.plate:GetAlpha()),
+				claim = overlay.claimName == name and overlay.claim or nil, unit = overlay.claimName == name and overlay.unit or nil,
+				kind = overlay.kind })
+		end
+	end
+	for index = 1, table.getn(open) do
+		local anchor = open[index]
+		if anchor.name == name then
+			local feet, head = entries[2 * index - 1] or {}, entries[2 * index] or {}
+			table.insert(units, { kind = anchor.kind, unit = anchor.unit, served = served[anchor] and true or false,
+				feetX = Round(feet.x), feetY = Round(feet.y), headX = Round(head.x), headY = Round(head.y),
+				state = head.state, yards = Round(head.playerDistance) })
+		end
+	end
+	for index = 1, table.getn(AZS_UNITS or {}) do
+		local unit = AZS_UNITS[index]
+		if unit.name == name then
+			table.insert(list, { id = unit.id, kind = unit.kind, hp = unit.hp, hpm = unit.hpm })
+		end
+	end
+	local guid = UnitExists("target") and UnitGUID and UnitGUID("target")
+	SurvivorUI_RebornRecord("plate_namesakes", { name = name, plates = plates, units = units, list = list,
+		spread = GetCVar and GetCVar("spreadnameplates"),
+		target = guid and { unit = tostring(tonumber(string.sub(guid, -6), 16)), name = UnitName("target"),
+			kind = AZS_UnitKind and AZS_UnitKind("target"), hp = UnitHealth("target"), hpm = UnitHealthMax("target") } or nil })
 end
 
 -- Each anchor claims the plate of its name nearest the line from its feet to
@@ -562,6 +635,7 @@ local function Claim()
 			eliteMisses = eliteMisses + 1
 		end
 	end
+	SampleNamesakes(open, entries, served, world, now)
 	if now >= plateSampleAt and SurvivorUI_RebornRecording and SurvivorUI_RebornRecording() then
 		plateSampleAt = now + 5
 		local run = SurvivorUI_RebornRunId and SurvivorUI_RebornRunId()
