@@ -7,6 +7,7 @@
 -- draws the same breaks. Either way the client's own fonts are not used, so a
 -- rendered frame shows the layout logic, not the client's exact metrics.
 -- Unknown methods are accepted and do nothing.
+local unpack = unpack or table.unpack
 
 -- fontBump raises every font set, for a page that takes no font bump of its own.
 local Frames = { regions = {}, width = 1280, height = 720, fontBump = 0 }
@@ -185,6 +186,7 @@ function methods:SetTexture(path) self.texture = path end
 function methods:GetTexture() return self.texture end
 function methods:SetBlendMode(mode) self.blend = mode end
 function methods:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+function methods:GetVertexColor() local c = self.color or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end
 function methods:SetAlpha(value) self.alpha = value end
 function methods:GetAlpha() return self.alpha or 1 end
 function methods:ClearAllPoints() self.points = {} end

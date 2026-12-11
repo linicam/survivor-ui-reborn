@@ -154,6 +154,24 @@ return function(options)
 		AZS_LAIRS_UPDATED = (AZS_LAIRS_UPDATED or 0) + 1
 		AZS_UNITS_UPDATED = (AZS_UNITS_UPDATED or 0) + 1
 		if state.run then state.run.t = runTime end
+		-- A co-op party: party1 on as the client tells a friend, and the shields
+		-- the game sends (AZS_GetShield, 0.8.16), the hero's its run line's sh.
+		if state.party then
+			local party = state.party
+			local function Friend(unit) return party[tonumber(string.match(unit or "", "^party(%d)$")) or 0] end
+			local name, class, exists, health, most = UnitName, UnitClass, UnitExists, UnitHealth, UnitHealthMax
+			GetNumPartyMembers = function() return table.getn(party) end
+			UnitExists = function(unit) return Friend(unit) ~= nil or exists(unit) end
+			UnitName = function(unit) local f = Friend(unit); if f then return f.name end; return name(unit) end
+			UnitClass = function(unit) local f = Friend(unit); if f then return f.className, f.class end; return class(unit) end
+			UnitHealth = function(unit) local f = Friend(unit); if f then return f.hp end; return health(unit) end
+			UnitHealthMax = function(unit) local f = Friend(unit); if f then return f.hpm end; return most(unit) end
+			UnitIsConnected = function() return true end
+			AZS_GetShield = function(who)
+				for _, f in ipairs(party) do if f.name == who then return f.shield end end
+				return tonumber(AZS_RUN and AZS_RUN.sh) or 0
+			end
+		end
 		if zoned then
 			AZS_ABILITIES, AZS_ABILITIES_UPDATED = {}, nil
 			scene.Emit("AZSZONE", "")

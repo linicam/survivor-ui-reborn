@@ -5,21 +5,25 @@
 --
 -- The game's rule (its exe 0.141.0, read 2026-11-05): a spell's cooldown is
 -- its base x 1.4 x its cards x its talents x the haste, never under a floor
--- of 0.25 sec; Hellfire's is 0.5, Divine Shield's max(10 - v, 4), v the
--- shield's length, at most 6 (5.6 at a run's start, so 4.4; with any bonus
--- to its length 4). Eight spells (the game's family 11, its spell table's
--- byte 0x75: OWN_WAY, below) work theirs out another way, a least of their
--- own over how often they proc, which can go under 0.25: no floor is told
+-- of 0.25 sec; Hellfire's is 0.5. Divine Shield's was max(10 - v, 4), v the
+-- shield's length: what is left of its least time between two casts once the
+-- shield is over. From the game's 0.8.16 every immunity has that rule in its
+-- data (min_cast_interval, buff_duration_cap): no chaining them however much
+-- cooldown or duration is stacked. Their base length is already the cap, so
+-- v is the cap and the floor its interval less it: 10 - 4 for Shield Wall,
+-- Ice Block, Dispersion, Aspect of the Turtle and Icebound Fortitude, 10 - 3
+-- for Cloak of Shadows and Blur, 12 - 5 for Divine Shield. Eight spells
+-- (the game's family 11, its spell table's byte 0x75: OWN_WAY, below) work
+-- theirs out another way, a least of their own over how often they proc,
+-- which can go under 0.25: no floor is told
 -- for them, and no hourglass.
 --
 -- The cooldown the game sends (AZS_SPELLS, the 5th field) has the floor in,
 -- but written to one decimal, a tie to the even: 0.25 comes as 0.2, 0.75 as
 -- 0.8. No other spell goes under 0.25, so a 0.2 is exactly the floor's 0.25,
 -- and the build list writes it so (SurvivorUI_TrueCooldown). Hellfire's 0.5
--- is its floor or up to 0.05 over it (0.5 to 0.55 all come as 0.5). Divine
--- Shield's floor over 4 sec (4.4) goes with the shield's length, which the
--- game does not tell for sure, so its hourglass is only at 4.0, the lowest
--- it can be (its cooldown, 44.8 sec at first, seldom gets there).
+-- is its floor or up to 0.05 over it (0.5 to 0.55 all come as 0.5); the
+-- immunities' are whole seconds.
 --
 -- The hourglass hangs from the button's bottom edge, mostly over the button,
 -- so it pushes nothing under the bar (the kills and gold, the class gems);
@@ -31,7 +35,11 @@ if SurvivorUI_Standby then return end
 local ART = "Interface\\AddOns\\SurvivorUI\\Art\\"
 
 local FLOOR = 0.25
-local FLOORS = { hellfire = 0.5, divine_shield = 4 }
+local FLOORS = {
+	hellfire = 0.5,
+	shield_wall = 6, ice_block = 6, dispersion = 6, aspect_of_the_turtle = 6, icebound_fortitude = 6,
+	cloak_of_shadows = 7, blur = 7, divine_shield = 7,
+}
 -- The game's family 11, the whole of it (its table of 115 spells walked):
 -- each its own least, over its proc rate (bloodrage 8, lightwell 6,
 -- soul_fire 3, polymorph 3, seal_fate 2, hunters_mark 2); redemption and
@@ -55,7 +63,7 @@ function SurvivorUI_TrueCooldown(key, cdmax)
 		return cdmax, nil
 	end
 	local floor = FLOORS[key] or FLOOR
-	-- At the floor, sent rounded to a decimal: 0.25 as 0.2, 0.5, 4.0.
+	-- At the floor, sent rounded to a decimal: 0.25 as 0.2, 0.5, 6.0.
 	if cdmax < floor + 0.001 then
 		return floor, floor
 	end

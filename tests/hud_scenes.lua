@@ -98,6 +98,14 @@ return function(locale)
 		popups = true, run = Copy(run, { ph = "paused" }), zone = zone, schedule = Schedule(2), lairs = lairs, stats = stats,
 		build = lateBuild,
 		units = { elites[1] }, rift = { got = 2, need = 4, st = "wait", m = "" } })
+	Scene({ name = "party", label = T("Co-op party with shields", "合作队伍与护盾"), phase = "playing", time = 400,
+		run = Copy(run, { sh = 240 }), zone = zone, schedule = Schedule(1), lairs = lairs, stats = stats, build = campaignBuild,
+		units = {}, rift = { got = 1, need = 4, st = "wait", m = "" },
+		party = {
+			{ name = T("Lightwarden", "圣光守望"), class = "PRIEST", className = T("Priest", "牧师"), hp = 610, hpm = 900, shield = 260 },
+			{ name = T("Ironhide", "铁皮"), class = "WARRIOR", className = T("Warrior", "战士"), hp = 1180, hpm = 1200, shield = 300 },
+			{ name = T("Frostwind", "霜风"), class = "MAGE", className = T("Mage", "法师"), hp = 420, hpm = 700, shield = 0 },
+		} })
 
 	local byName = {}
 	for _, scene in ipairs(scenes) do byName[scene.name] = scene end

@@ -1776,6 +1776,8 @@ local MODULES = {
 			"The bosses and the awake guardians with their debuffs, apart from the tracker. They put the game's bars away.", nil, nil, GAME.bosses },
 		{ "Minimap pins", FeatureOn("mapPins"), FeatureToggle("mapPins", true),
 			"On the minimap, a mark for each guardian's lair and a chest for each cache, set in the Minimap tab; the lair to head for glowing gold in place of the game's red flag.", nil, nil, GAME.flag },
+		{ "Map signs", OnUnlessOff("mapSigns"), Call("SurvivorUI_ToggleMapSigns"),
+			"The game's own signs on the minimap and on its run map (M) as the game draws them with its own interface: the caches and the rift in a stone ring, a guardian's skull badge, a downed friend's grey skull; and the run map in SurvivorUI's look. Off: the game's plain ones." },
 		{ "Kills & gold", OnUnlessOff("tally"), Call("SurvivorUI_Tally"),
 			"Your kills, your gold and the next cache's price. It puts the game's box away.", nil, nil, GAME.tally },
 		{ "XP bar", OnlyIfOn("xpBar"), Call("SurvivorUI_ToggleXpBar"),
@@ -5586,7 +5588,7 @@ Check(page, "Marks", OnUnlessOff("markCounter"), Flip("markCounter"), "Faerie Fi
 -- The hourglass at a button's foot while its spell is at the game's floor
 -- (FloorHourglass.lua): with the counters, as Lucas asked (2026-11-05).
 Subheader(page, "At its fastest")
-Check(page, "Hourglass", OnUnlessOff("floorHourglass"), Flip("floorHourglass"), "a small gold hourglass at the foot of a spell's button once its cooldown is at the game's floor, 0.25 sec (Hellfire's 0.5, Divine Shield's 4): more haste or cooldown cards do nothing for it then. Hover it to see. Not on Soulfire, Polymorph, Hunter's Mark, Seal Fate, Bloodrage and Lightwell, which the game times its own way.")
+Check(page, "Hourglass", OnUnlessOff("floorHourglass"), Flip("floorHourglass"), "a small gold hourglass at the foot of a spell's button once its cooldown is at the game's floor, 0.25 sec (Hellfire's 0.5; the immunities 6 or 7, as Ice Block and Divine Shield): more haste or cooldown cards do nothing for it then. Hover it to see. Not on Soulfire, Polymorph, Hunter's Mark, Seal Fate, Bloodrage and Lightwell, which the game times its own way.")
 
 -- Their looks: the Totem counter's and the Debuff counter's, each its own
 -- size, color and format, in Frames & bar's Advanced box (the size that was

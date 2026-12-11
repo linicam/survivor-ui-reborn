@@ -34,7 +34,7 @@ To remove it, delete the two folders. To go back, put your backed-up folders in 
   - The ring and its markers each have their own switch, and the markers their own size and glow.
 - **Boss bars** at the top of the screen: every boss alive and every awake guardian, with health and debuffs, at any distance. Click one to target it.
 - **Kill pace**, an orb by the tracker's clock: how fast enemies die, held against your own runs on the same zone and modifiers.
-- **Minimap pins** for chests and lairs; one out of range waits on the minimap's edge, pointing the way.
+- **Minimap pins** for chests and lairs; one out of range waits on the minimap's edge, pointing the way. The game's own signs on the minimap and the run map (M) in their new look, and the run map in Survivor UI's.
 
 ### Your build
 
@@ -57,7 +57,7 @@ To remove it, delete the two folders. To go back, put your backed-up folders in 
 - Player and target frames, the action bar, buffs and debuffs in one row under your character.
 - The Shift button (Divine Steed, or the dash) in the action bar's look, with its charges and the time to the next; moved on its own, or the game's round one.
 - A square minimap, a flat chat panel, a flat character pane in your class's color, and flat tooltips with abilities laid out again.
-- Co-op: a frame for each friend in your party.
+- Co-op: a frame for each friend in your party, with the shield on them.
 - Each piece can be moved, resized and given its own font; the game's own piece comes back when one is switched off.
 
 ## Survivor Plates

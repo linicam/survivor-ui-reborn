@@ -39,6 +39,8 @@ SurvivorUI_OPTION_WORDS.zh = {
 	["Level Up!"] = "升级！",
 	["Shift button"] = "Shift 技能按钮",
 	["Divine Steed, or the dash where Shift dashes: a square button in the action bar's look, the time to the next charge darkening it, the charges under it. Moved on its own: move mode, Shift button."] = "神圣战马（或 Shift 为冲刺的模式下的冲刺）：动作条风格的方形按钮，下一次充能的剩余时间使按钮变暗，充能显示在按钮下方。可单独移动：移动模式，Shift 技能按钮。",
+	["Map signs"] = "地图标记样式",
+	["The game's own signs on the minimap and on its run map (M) as the game draws them with its own interface: the caches and the rift in a stone ring, a guardian's skull badge, a downed friend's grey skull; and the run map in SurvivorUI's look. Off: the game's plain ones."] = "小地图和游戏地图（M）上游戏自带的标记，改用游戏自带界面的新样式：宝箱和裂隙是石环图标，守护者是骷髅徽章，倒地队友是灰色骷髅；地图窗口改用 SurvivorUI 的样式。关闭则恢复游戏的普通样式。",
 	["Combat"] = "战斗",
 	["Combat text"] = "战斗文字",
 	["Spell per class"] = "各职业法术",
@@ -582,7 +584,7 @@ SurvivorUI_OPTION_WORDS.zh = {
 	["Demoralizing Shout: how many enemies its last cast weakened, for its time; Battle Shout: the seconds it has left"] = "挫志怒吼：上一次削弱了多少个敌人，在其持续时间内显示；战斗怒吼：剩余秒数",
 	["Faerie Fire: how many enemies carry it, bosses too; each one it hits counts for the mark's time (its tooltip's), so one hit again before it fades counts twice until it does"] = "精灵之火：有多少个敌人带着它，包括首领；每个被命中的敌人按印记的时长（鼠标提示中的）计算，所以在消失前再次命中的敌人会被计两次，直到消失",
 	["At its fastest"] = "达到最快时",
-	["a small gold hourglass at the foot of a spell's button once its cooldown is at the game's floor, 0.25 sec (Hellfire's 0.5, Divine Shield's 4): more haste or cooldown cards do nothing for it then. Hover it to see. Not on Soulfire, Polymorph, Hunter's Mark, Seal Fate, Bloodrage and Lightwell, which the game times its own way."] = "法术的冷却达到游戏的下限时，按钮底部会出现一个金色小沙漏：0.25 秒（地狱烈焰 0.5 秒，圣盾术 4 秒），此时再多的急速或冷却卡牌对它都没有用。鼠标悬停可查看。灵魂之火、变形术、猎人印记、封印命运、血性狂暴和光束泉不显示，因为游戏用另一种方式计算它们的冷却。",
+	["a small gold hourglass at the foot of a spell's button once its cooldown is at the game's floor, 0.25 sec (Hellfire's 0.5; the immunities 6 or 7, as Ice Block and Divine Shield): more haste or cooldown cards do nothing for it then. Hover it to see. Not on Soulfire, Polymorph, Hunter's Mark, Seal Fate, Bloodrage and Lightwell, which the game times its own way."] = "法术的冷却达到游戏的下限时，按钮底部会出现一个金色小沙漏：0.25 秒（地狱烈焰 0.5 秒；寒冰屏障、圣盾术等免疫技能 6 或 7 秒），此时再多的急速或冷却卡牌对它都没有用。鼠标悬停可查看。灵魂之火、变形术、猎人印记、封印命运、血性狂暴和光束泉不显示，因为游戏用另一种方式计算它们的冷却。",
 	["Their size, color and format, in"] = "它们的大小、颜色和格式，在",
 
 	-- Summons.

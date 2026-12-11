@@ -3,9 +3,11 @@
 --
 -- - Party frames: a flat row for each friend in the party (party1 to
 --   party4), in the player frame's look: the class's icon, the health in the
---   class's color with the name and the share left, DOWN in red while the
---   friend is down, a gold fill while you bring them back (AZS_GetRevive's
---   reviving and rshare), "Reviving you" on the friend bringing you back.
+--   class's color with the name and the share left, what a shield on them
+--   still holds over it as on yours (AZS_GetShield, the game's 0.8.16), DOWN
+--   in red while the friend is down, a gold fill while you bring them back
+--   (AZS_GetRevive's reviving and rshare), "Reviving you" on the friend
+--   bringing you back.
 --   Hover one for their damage this run (AZS_GetPartyMeter); click to
 --   target. The game's own party frames (the stock 1.12 ones) are put away
 --   while these are on. Left of your frame, party1 at the bottom and each
@@ -247,6 +249,7 @@ local function Row(index)
 	row.health = FlatBar(row, BAR_WIDTH, ROW_HEIGHT)
 	row.health:SetPoint("LEFT", row.icon, "RIGHT", 1, 0)
 	Border(row.health)
+	row.shield = SurvivorUI_NewShield and SurvivorUI_NewShield(row.health)
 	-- How far you have brought the friend back, over the health.
 	row.revive = FlatBar(row.health, BAR_WIDTH, ROW_HEIGHT)
 	row.revive:SetAllPoints(row.health)
@@ -487,6 +490,10 @@ local function Paint(row, friend)
 		row.health:SetValue(share)
 		row.health:SetStatusBarColor(r, g, b, 1)
 	end
+	if row.shield then
+		local held = not (friend.offline or friend.down) and friend.most > 0 and Num(friend.shield) / friend.most or 0
+		SurvivorUI_PaintShield(row.shield, row.health, BAR_WIDTH, share, held, r, g, b)
+	end
 	-- Far: faded, and how far before the share.
 	local yards = friend.yards
 	local far = yards == true or (type(yards) == "number" and yards > FAR)
@@ -559,6 +566,8 @@ local function Friend(index, revive)
 	end
 	local by = Named(revive.by)
 	friend.saving = by ~= nil and by == name and Num(revive.down) == 1
+	-- What a shield on them still holds (AZS_GetShield, the game's 0.8.16).
+	friend.shield = AZS_GetShield and Safe(AZS_GetShield, name) or 0
 	return friend
 end
 
@@ -573,7 +582,7 @@ local SAMPLES = {
 		dmg = 182000, dps = 640, share = 0.36, top = "Whirlwind", topdps = 310, buffs = SAMPLE_BUFFS },
 	{ name = "Another", class = "MAGE", className = "Mage", health = 0, most = 700, down = true, rescue = 0.45,
 		dmg = 151000, dps = 530, share = 0.30, top = "Frostbolt", topdps = 280, buffs = { SAMPLE_BUFFS[1] } },
-	{ name = "Healer", class = "PRIEST", className = "Priest", health = 350, most = 760,
+	{ name = "Healer", class = "PRIEST", className = "Priest", health = 350, most = 760, shield = 190,
 		dmg = 64000, dps = 225, share = 0.13, top = "Holy Fire", topdps = 120,
 		buffs = { SAMPLE_BUFFS[1], SAMPLE_BUFFS[2], SAMPLE_BUFFS[4] } },
 }

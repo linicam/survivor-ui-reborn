@@ -1245,19 +1245,7 @@ local function UnitFrame(unit, name, side, dropdown)
 	-- The player's shield over the health (UpdateShield, below), and the name
 	-- and the numbers a level over both.
 	if unit == "player" then
-		local shield = CreateFrame("Frame", nil, frame.health)
-		shield:SetAllPoints(frame.health)
-		shield:SetFrameLevel(frame.health:GetFrameLevel() + 1)
-		shield.fill = shield:CreateTexture(nil, "BACKGROUND")
-		shield.fill:SetTexture(FLAT)
-		shield.fill:SetVertexColor(0.59, 0.82, 1, 0.45)
-		shield.stripes = shield:CreateTexture(nil, "BORDER")
-		shield.stripes:SetTexture("Interface\\AddOns\\SurvivorUI\\Art\\ShieldStripes")
-		shield.edge = shield:CreateTexture(nil, "ARTWORK")
-		shield.edge:SetTexture(FLAT)
-		shield.edge:SetVertexColor(0.9, 0.97, 1, 1)
-		shield:Hide()
-		frame.shield = shield
+		frame.shield = SurvivorUI_NewShield(frame.health)
 	end
 	frame.texts = CreateFrame("Frame", nil, frame.health)
 	frame.texts:SetAllPoints(frame.health)
@@ -1306,6 +1294,23 @@ local SHIELD_LOOKS = {
 	dark = { fill = { 0.22, 0.5, 1, 0.6 }, stripes = { 0.08, 0.2, 0.55, 0.95 }, edge = { 0.06, 0.22, 0.65, 1 } },
 }
 
+-- A shield's overlay on a health bar, hidden till painted.
+function SurvivorUI_NewShield(bar)
+	local shield = CreateFrame("Frame", nil, bar)
+	shield:SetAllPoints(bar)
+	shield:SetFrameLevel(bar:GetFrameLevel() + 1)
+	shield.fill = shield:CreateTexture(nil, "BACKGROUND")
+	shield.fill:SetTexture(FLAT)
+	shield.fill:SetVertexColor(0.59, 0.82, 1, 0.45)
+	shield.stripes = shield:CreateTexture(nil, "BORDER")
+	shield.stripes:SetTexture("Interface\\AddOns\\SurvivorUI\\Art\\ShieldStripes")
+	shield.edge = shield:CreateTexture(nil, "ARTWORK")
+	shield.edge:SetTexture(FLAT)
+	shield.edge:SetVertexColor(0.9, 0.97, 1, 1)
+	shield:Hide()
+	return shield
+end
+
 local function ShieldLook(shield, look)
 	if shield.look == look then
 		return
@@ -1317,11 +1322,11 @@ local function ShieldLook(shield, look)
 	shield.edge:SetVertexColor(colors.edge[1], colors.edge[2], colors.edge[3], colors.edge[4])
 end
 
-local function UpdateShield(frame, health, r, g, b)
-	local shield = frame.shield
-	local run = AZS_RUN or {}
-	local most = tonumber(run.hpm) or 0
-	local held = most > 0 and (tonumber(run.sh) or 0) / most or 0
+-- What a shield still holds over a health bar `width` wide, as a share of
+-- the most health (`held`), after the health's share; past the bar's end it
+-- turns back over the health, darker where the health is light. Also the
+-- party's (Party.lua).
+function SurvivorUI_PaintShield(shield, bar, width, health, held, r, g, b)
 	if held <= 0.002 then
 		shield:Hide()
 		return
@@ -1333,18 +1338,24 @@ local function UpdateShield(frame, health, r, g, b)
 		from, to, edge, over = 1 - held, 1, 1 - held, true
 	end
 	ShieldLook(shield, over and (0.3 * r + 0.59 * g + 0.11 * b) > 0.75 and "dark" or "light")
-	local bar = frame.health
 	shield.fill:ClearAllPoints()
-	shield.fill:SetPoint("TOPLEFT", bar, "TOPLEFT", FRAME_WIDTH * from, 0)
-	shield.fill:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", FRAME_WIDTH * to, 0)
+	shield.fill:SetPoint("TOPLEFT", bar, "TOPLEFT", width * from, 0)
+	shield.fill:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", width * to, 0)
 	shield.stripes:ClearAllPoints()
-	shield.stripes:SetPoint("TOPLEFT", bar, "TOPLEFT", FRAME_WIDTH * from, 0)
-	shield.stripes:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", FRAME_WIDTH * to, 0)
+	shield.stripes:SetPoint("TOPLEFT", bar, "TOPLEFT", width * from, 0)
+	shield.stripes:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", width * to, 0)
 	shield.stripes:SetTexCoord(from, to, 0, 1)
 	shield.edge:ClearAllPoints()
-	shield.edge:SetPoint("TOPLEFT", bar, "TOPLEFT", FRAME_WIDTH * edge - 1, 0)
-	shield.edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", FRAME_WIDTH * edge + 1, 0)
+	shield.edge:SetPoint("TOPLEFT", bar, "TOPLEFT", width * edge - 1, 0)
+	shield.edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", width * edge + 1, 0)
 	shield:Show()
+end
+
+local function UpdateShield(frame, health, r, g, b)
+	local run = AZS_RUN or {}
+	local most = tonumber(run.hpm) or 0
+	SurvivorUI_PaintShield(frame.shield, frame.health, FRAME_WIDTH, health,
+		most > 0 and (tonumber(run.sh) or 0) / most or 0, r, g, b)
 end
 
 local function UpdateUnitFrame(frame)

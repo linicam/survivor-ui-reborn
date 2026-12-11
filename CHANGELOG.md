@@ -22,6 +22,9 @@ Each release of Survivor UI Reborn, newest first. A release's notes on GitHub ar
 - Mythic, the game's difficulty past Heroic V, is named so in the run tracker, its dial, Run History and kill pace, in gold ("M" on the tag). Reborn analysis and the gear check read its numbers.
 - Skill cards' cooldown floors follow the game's 0.8.15 cooldowns.
 - The Guide's Cooldown page: cooldown reduction no longer shortens the saves from a killing blow, and one save locks the others out for 30 sec.
+- The hourglass at a spell's cooldown floor follows the game's 0.8.16 immunities, which can no longer be chained: Shield Wall, Ice Block, Dispersion, Aspect of the Turtle and Icebound Fortitude bottom out at 6 sec, Cloak of Shadows, Blur and Divine Shield at 7 sec (Divine Shield's was 4).
+- Map signs: the game's 0.8.16 signs show while Survivor UI is on. The game's interface steps aside for Survivor UI, and the game then drew its plain icons on discs: now the caches, rift crystals, portals and the goblin treasury are the game's signs in a stone ring, a guardian's mark is a skull badge (red awake, gold asleep), a downed friend a grey skull, on the minimap and on the run map (M). The run map has Survivor UI's look: a thin gold edge, the panels' colors, the addon's font. Off in Modules (Map signs) for the game's plain ones.
+- Co-op: a shield on a friend shows over their health in the party frames, as yours does over your own (the game's 0.8.16 sends each hero's shield).
 
 ## v1.0.0, 2026-12-08
 

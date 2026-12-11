@@ -52,6 +52,7 @@ Tracker.lua
 AbilityTooltip.lua
 BossBars.lua
 MapPins.lua
+MapSigns.lua
 Guardians.lua
 Dial.lua
 WorldMarks.lua

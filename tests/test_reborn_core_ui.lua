@@ -935,3 +935,19 @@ local function Draw(game, phase) head.content = -DrawObjectives(game, phase, gam
 	draw(game, "playing")
 	assert(head.content == 34 and head.objectives:IsShown())
 end
+
+do
+	-- The game's 0.8.16 immunities: no chaining, so their cooldown stops at
+	-- their least time between casts less the capped length (spells.toml).
+	assert(Load(Section(Read("SurvivorUI/FloorHourglass.lua"), "local FLOOR = 0.25", "local function On()")))()
+	local At = SurvivorUI_TrueCooldown
+	assert(select(2, At("ice_block", 6.0)) == 6 and select(2, At("shield_wall", 6)) == 6)
+	assert(select(2, At("aspect_of_the_turtle", 6.0)) == 6 and select(2, At("icebound_fortitude", 6.0)) == 6)
+	assert(select(2, At("cloak_of_shadows", 7.0)) == 7 and select(2, At("blur", 7.0)) == 7)
+	assert(select(2, At("divine_shield", 7.0)) == 7)
+	assert(select(2, At("divine_shield", 4.0)) == 7, "the old 4 is under the new floor: still at it")
+	assert(select(2, At("ice_block", 6.1)) == nil and select(2, At("divine_shield", 7.1)) == nil)
+	local seconds, floor = At("fireball", 0.2)
+	assert(seconds == 0.25 and floor == 0.25)
+	assert(select(2, At("soul_fire", 0.2)) == nil)
+end
