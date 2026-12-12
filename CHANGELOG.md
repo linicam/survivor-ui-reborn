@@ -25,6 +25,8 @@ Each release of Survivor UI Reborn, newest first. A release's notes on GitHub ar
 - The hourglass at a spell's cooldown floor follows the game's 0.8.16 immunities, which can no longer be chained: Shield Wall, Ice Block, Dispersion, Aspect of the Turtle and Icebound Fortitude bottom out at 6 sec, Cloak of Shadows, Blur and Divine Shield at 7 sec (Divine Shield's was 4).
 - Map signs: the game's 0.8.16 signs show while Survivor UI is on. The game's interface steps aside for Survivor UI, and the game then drew its plain icons on discs: now the caches, rift crystals, portals and the goblin treasury are the game's signs in a stone ring, a guardian's mark is a skull badge (red awake, gold asleep), a downed friend a grey skull, on the minimap and on the run map (M). The run map has Survivor UI's look: a thin gold edge, the panels' colors, the addon's font. Off in Modules (Map signs) for the game's plain ones.
 - Co-op: a shield on a friend shows over their health in the party frames, as yours does over your own (the game's 0.8.16 sends each hero's shield).
+- Big numbers are written with a capital K for thousands (4.9K, 26.7K), as the game writes them everywhere from 0.8.17.
+- The Stats panel and the character pane show Multi-Strike (the game's 0.8.17) once a hero has some, under Echo, with its cap and its gear share on hover. Its tooltip tells how it differs from Echo: extra hits on the enemy already struck, the first for 75% of the hit and each next one 70% of the one before, not the spell cast again.
 
 ## v1.0.0, 2026-12-08
 

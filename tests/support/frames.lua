@@ -230,6 +230,17 @@ function methods:GetFrameLevel() return self.frameLevel or 1 end
 function methods:SetFrameStrata(value) self.strata = value end
 function methods:GetFrameStrata() return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM" end
 function methods:SetFrameLevel(value) self.frameLevel = value end
+-- A scroll frame holds its child at its top left, moved up by the scroll; nothing is clipped.
+function methods:SetScrollChild(child)
+	self.scrollChild = child
+	child:ClearAllPoints()
+	child:SetPoint("TOPLEFT", self, "TOPLEFT", 0, self.scrolled or 0)
+end
+function methods:SetVerticalScroll(offset)
+	self.scrolled = offset
+	if self.scrollChild then self:SetScrollChild(self.scrollChild) end
+end
+function methods:GetVerticalScroll() return self.scrolled or 0 end
 function methods:SetBackdrop(backdrop) self.backdrop = backdrop end
 function methods:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a or 1 } end
 function methods:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a or 1 } end

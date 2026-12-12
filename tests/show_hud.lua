@@ -3,7 +3,7 @@
 -- opens the native pause menu, Run History and the Guide, and a scene with
 -- `hover` shows that Build row's tooltip. Returns the scene.
 return function(locale, bump, spec)
-	local scene = dofile("tests/hud_scene.lua")({ locale = locale, bump = bump, db = spec.db and (function()
+	local scene = dofile("tests/hud_scene.lua")({ locale = locale, bump = bump, characterPane = spec.characterPane, db = spec.db and (function()
 		local db = {}
 		for key, value in pairs(spec.db) do db[key] = value end
 		return db

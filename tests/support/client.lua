@@ -146,6 +146,9 @@ return function(Frames, options)
 		"CharacterFrame", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ComboFrame" }) do
 		_G[name] = Stock(name)
 	end
+	-- The character window's page, for a scene that shows the Stats panel
+	-- (CharacterPane.lua loads only with it).
+	PaperDollFrame = options.characterPane and Stock("PaperDollFrame") or nil
 	Minimap:SetWidth(140)
 	Minimap:SetHeight(140)
 	Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -16, -16)

@@ -24,7 +24,7 @@ return function(options)
 	local Frames = dofile("tests/support/frames.lua").Install()
 	Frames.UseFontMetrics(locale)
 	GameTooltip = dofile("tests/support/tooltip.lua")()
-	local client = dofile("tests/support/client.lua")(Frames, { locale = locale })
+	local client = dofile("tests/support/client.lua")(Frames, { locale = locale, characterPane = options.characterPane })
 
 	local listeners = {}
 	AZS = { On = function(name, fn)

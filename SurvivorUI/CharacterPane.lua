@@ -230,7 +230,7 @@ end
 
 -- Display names can change independently of the saved row keys.
 local SHOWN_AS = { Armor = "Dmg Reduction", Haste = "Cooldown Reduction" }
-local REBORN_CAP_KEY = { Crit = "crit", Haste = "cdr", Echo = "echo", Armor = "red" }
+local REBORN_CAP_KEY = { Crit = "crit", Haste = "cdr", Echo = "echo", Armor = "red", ["Multi-Strike"] = "multi" }
 local REBORN_STAT_TEXT = {
 	Crit = "The chance a spell strikes critically.",
 	Echo = "The chance a spell casts again.",
@@ -252,6 +252,10 @@ local SECTIONS = {
 		{ "Damage",   function(s) return Pct(s.dmg - 1) end, "Every spell of yours deals this much more damage. It grows with your level, gear, talents, jewelry and buffs.", "dmg" },
 		{ "Haste",    function(s) return Pct(1 - s.cd) end, "Your spells come back this much sooner.", "cd" },
 		{ "Echo",     function(s) return string.format("%.0f%%", s.echo * 100) end, "The chance a spell strikes twice. Past 100%, every spell strikes twice and the rest is the chance of a third.", "echo" },
+		-- The game's 0.8.17; its share of each extra hit is limits.toml's
+		-- multistrike_first_share 0.75, multistrike_decay 0.70 and floor 0.15.
+		-- Shown only once a hero has some (`some`), as the game's own pane does.
+		{ "Multi-Strike", function(s) return string.format("%.0f%%", s.multi * 100) end, "Every 100% is one more hit on the enemy a hit struck, the rest the chance of one more: the first for 75% of the hit, each next one 70% of the one before (75%, 52.5%, 36.75%), never under 15%. A damage-over-time tick gets its extra ticks the same way, with no new duration or stack. Unlike Echo, the spell is not cast again: no new targets, no new area.", "multi", some = true },
 	} },
 	{ title = "Defense", color = { 0.30, 0.65, 1.00 }, rows = {
 		{ "Health",    function(s) return string.format("%.0f", s.hp) end, "The most health you can have.", "hp" },
@@ -298,7 +302,7 @@ local GEAR = {
 	-- label = { gear key, total's key, how the total reads as a bonus, format }
 	Health = { "ghp", "hp", nil, "+%.0f" }, Regen = { "greg", "reg", nil, "+%.1f" },
 	Targets = { "gcnt", "cnt", nil, "+%d" }, Armor = { "garm", "arm" }, Crit = { "gcrit", "crit" },
-	Echo = { "gecho", "echo" }, ["Crit Dmg"] = { "gcm" }, Pickup = { "gpick" },
+	Echo = { "gecho", "echo" }, ["Multi-Strike"] = { "gmulti", "multi" }, ["Crit Dmg"] = { "gcm" }, Pickup = { "gpick" },
 	Damage = { "gdmg", "dmg", "less1" }, Area = { "garea", "area", "less1" },
 	Speed = { "gspd", "spd", "less1" }, Gold = { "ggold", "gold", "less1" }, Haste = { "gcd", "cd", "from1" },
 }
@@ -660,10 +664,11 @@ local function Visible(s, arranging)
 		local section = ordered[index]
 		for each = 1, table.getn(section.rows) do
 			local entry = section.rows[each]
-			if not Hidden(entry[1]) then
+			local none = entry.some and (tonumber(s and s[entry[4]]) or 0) <= 0
+			if not Hidden(entry[1]) and not none then
 				full = full + 1
 			end
-			local relevant = not (hideZero and ReadsAtMostZero(entry, s))
+			local relevant = not (none or hideZero and ReadsAtMostZero(entry, s))
 			if (relevant or arranging) and not Hidden(entry[1]) then
 				table.insert(visible, entry)
 			end

@@ -1895,7 +1895,7 @@ end
 
 ------------------------------------------------------------------------------
 -- The health on the frames and the boss bars: one row each, its four looks
--- side by side, always short (1.1k, 2.2M).
+-- side by side, always short (1.1K, 2.2M).
 local HEALTH_LOOKS = {
 	{ "percent", "73%", 64 },
 	{ "absolute", "1.2M", 64 },
@@ -5226,7 +5226,7 @@ Kit.Section(page, "Look")
 Kit.Chips(page, {
 	{ "Source icons", CTGet("ctIcons"), CTToggle("ctIcons"), "Each number with its spell's icon." },
 	{ "Meter colors", CTGet("ctMeterColors"), CTToggle("ctMeterColors"), "Each spell's numbers in its damage meter color." },
-	{ "Short numbers", CTGet("ctShort"), CTToggle("ctShort"), "1.2k for 1234, as the health reads." },
+	{ "Short numbers", CTGet("ctShort"), CTToggle("ctShort"), "1.2K for 1234, as the health reads." },
 	{ "Crits apart", CTGet("ctCritColumn"), CTToggle("ctCritColumn"), "Beside the hero: the crits in a column of their own, on the right." },
 })
 Kit.Link(page, "The new best crit, in", "records")
@@ -5245,7 +5245,7 @@ Kit.Join(page)
 
 do
 	local box = Kit.Advanced(page, "crit size, adding up, distance, rise, smallest heal")
-	Kit.Section(box, "Add up", "One source's hits that close together: one number, their sum and how many (1.2k x3).")
+	Kit.Section(box, "Add up", "One source's hits that close together: one number, their sum and how many (1.2K x3).")
 	Kit.Chips(box, {
 		{ "Damage", CTGet("ctAddDealt"), CTToggle("ctAddDealt") },
 		{ "Crits", CTGet("ctAddCrits"), CTToggle("ctAddCrits") },

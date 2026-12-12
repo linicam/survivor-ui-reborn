@@ -106,6 +106,17 @@ return function(locale)
 			{ name = T("Ironhide", "铁皮"), class = "WARRIOR", className = T("Warrior", "战士"), hp = 1180, hpm = 1200, shield = 300 },
 			{ name = T("Frostwind", "霜风"), class = "MAGE", className = T("Mage", "法师"), hp = 420, hpm = 700, shield = 0 },
 		} })
+	-- The Stats panel on, the hero with Multi-Strike (the game's 0.8.17). Placed
+	-- lower than its first place, where at +2 text it meets the XP bar's odds
+	-- column (a clash of the two defaults, apart from this scene's subject).
+	Scene({ name = "stats", label = T("Stats panel with Multi-Strike", "属性面板与多重打击"), phase = "playing", time = 400,
+		db = { statsPanel = true, statsLeft = 256, statsTop = 560 }, characterPane = true,
+		run = run, zone = zone, schedule = Schedule(1), lairs = lairs, build = campaignBuild, units = {},
+		rift = { got = 1, need = 4, st = "wait", m = "" },
+		stats = { crit = 0.4, cm = 2.21, dmg = 2.51, cd = 0.62, echo = 0.35, gecho = 0.1, multi = 1.4, gmulti = 0.4,
+			hp = 794, reg = 4.2, lch = 0.012, arm = 0.31, heal = 3, thn = 0, liv = 1, area = 1.45, cnt = 2, pick = 9,
+			spd = 1.2, xp = 1.3, gold = 1.25, luck = 1.09, bp = 0.1, dots = 1, doth = 0, big = 0, exe = 0, cc = 0,
+			dotd = 0, shd = 0, auto = 0, pet = 0 } })
 
 	local byName = {}
 	for _, scene in ipairs(scenes) do byName[scene.name] = scene end

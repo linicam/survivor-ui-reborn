@@ -80,8 +80,8 @@ end
 
 local Num = SurvivorUI_Num
 
--- 950, 1.2k, 3.4m
--- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
+-- 950, 1.2K, 3.4M
+-- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9K, 1.11M, 9.27B.
 local Short = SurvivorUI_Short
 
 local function Running()

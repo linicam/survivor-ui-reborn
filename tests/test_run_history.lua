@@ -218,6 +218,28 @@ assert(SurvivorUI_StatGear("Damage", { dmg = 1.5 }) == nil)
 assert(SurvivorUI_StatGear("Damage", { dmg = 1.5, gdmg = 0 }) == "+0%")
 contribution, rest = SurvivorUI_StatGear("Damage", { dmg = 1.5, gdmg = 0.2 }, false)
 assert(contribution == "+20%" and rest == "+30%")
+-- Multi-Strike (the game's 0.8.17), beside Echo in the same units, with its gear share.
+assert(sections[1].rows[6][1] == "Multi-Strike" and statValue(sections[1].rows[6], { multi = 1.5 }) == "150%")
+assert(SurvivorUI_StatGear("Multi-Strike", { multi = 1.5, gmulti = 0.4 }, true) == "+40%")
+do
+	-- Shown only once a hero has some, whatever "Hide the numbers at 0" says;
+	-- while arranging it shows, to be hidden for good.
+	local visible = assert((loadstring or load)([[
+local section, ReadsAtMostZero = ...
+local function Ordered() return { section } end
+local function Hidden() return false end
+]] .. character:sub(assert(character:find("local function Visible(", 1, true)),
+		assert(character:find("-- A panel sized by its corner", 1, true)) - 1) .. "return Visible", "@CharacterPane Visible"))(
+		{ title = "Offense", rows = { sections[1].rows[5], sections[1].rows[6] } }, function() return false end)
+	SurvivorUIDB.statsHideZero = false
+	local _, shown, counts = visible({ echo = 0.2 })
+	assert(table.getn(shown[1]) == 1 and shown[1][1][1] == "Echo" and counts.fullRows == 1)
+	_, shown, counts = visible({ echo = 0.2, multi = 0.3 })
+	assert(table.getn(shown[1]) == 2 and counts.fullRows == 2)
+	_, shown = visible({ echo = 0.2 }, true)
+	assert(table.getn(shown[1]) == 2)
+	SurvivorUIDB.statsHideZero = nil
+end
 
 AZS_GEN = { itemRules = {} }
 AZS_ZONE = { run = "azs:r56781234" }

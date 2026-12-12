@@ -21,7 +21,7 @@ function SurvivorUI_Field(entry, name, index)
 	return entry[index]
 end
 
--- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9k, 1.11M, 9.27B.
+-- A big number as the whole addon writes it (SurvivorUI_Abbrev): 4.9K, 1.11M, 9.27B.
 function SurvivorUI_Short(value)
 	if SurvivorUI_Abbrev then
 		return SurvivorUI_Abbrev(value)

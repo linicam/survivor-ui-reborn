@@ -899,10 +899,11 @@ local function Hide(name)
 	end
 end
 
--- One way to write a big number, everywhere in the addon: thousands k,
--- millions M, billions B, trillions T, then Qa and Qi, three figures where
--- they fit, the trailing zeros dropped: 950, 4.9k, 12k, 282.7k, 1.11M, 9.27B, 10.3B, 1.5T.
-local SIZES = { { 1e18, "Qi" }, { 1e15, "Qa" }, { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "k" } }
+-- One way to write a big number, everywhere in the addon: thousands K (a
+-- capital from the game's 0.8.17, as the game writes it), millions M,
+-- billions B, trillions T, then Qa and Qi, three figures where they fit, the
+-- trailing zeros dropped: 950, 4.9K, 12K, 282.7K, 1.11M, 9.27B, 10.3B, 1.5T.
+local SIZES = { { 1e18, "Qi" }, { 1e15, "Qa" }, { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "K" } }
 
 local function Figures(scaled, decimals)
 	local text = string.format("%."..decimals.."f", scaled)
@@ -1375,7 +1376,7 @@ local function UpdateUnitFrame(frame)
 		UpdateShield(frame, share, r, g, b)
 	end
 	-- The health as the option reads it (/sui opt, Unit frames): the player's
-	-- "1.2k | 100%" by default, a target's "73%". The game's API has an enemy's
+	-- "1.2K | 100%" by default, a target's "73%". The game's API has an enemy's
 	-- numbers (AZS_TARGET); the client alone only its share. The name gets the
 	-- room the numbers leave.
 	local hp, hpm, style = health, healthMax, nil
@@ -3386,7 +3387,7 @@ local function Dress(text, dealt, crit, source, healed)
 	return colored
 end
 
--- A hit's number, short when chosen (1475 as 1.5k), as the health reads.
+-- A hit's number, short when chosen (1475 as 1.5K), as the health reads.
 local function Amount(amount)
 	if CT().ctShort and SurvivorUI_Abbrev and tonumber(amount) then
 		return SurvivorUI_Abbrev(amount)
