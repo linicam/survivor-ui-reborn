@@ -290,6 +290,7 @@ local eventCurses = {}
 local riftBosses = {}
 local riftBossOrder = {}
 local portalState, portalGeneration = nil, 0
+local unlistedSeen = {}
 local guardianSamples = {}
 local seenCurseIds = {}
 local curseBoundary = {}
@@ -335,6 +336,7 @@ local function ResetOwnCaches()
 	riftBosses = {}
 	riftBossOrder = {}
 	portalState, portalGeneration = nil, 0
+	unlistedSeen = {}
 	guardianSamples = {}
 	racialCooldownSample = nil
 	racialSampleStamp = AZS_ABILITIES_UPDATED
@@ -1981,6 +1983,36 @@ function SurvivorUI_RebornCurses()
 		items = items,
 		reason = "Curse effects arrive as kind=\"curse\" banners (AZS_RegisterBannerHandler, verified in game 2026-11-26). Banners are not retold after a reload, so curses taken before a reload cannot be reconstructed.",
 	}
+end
+
+-- The world anchors call every creature of a boss's rank a boss, whether the
+-- game lists it or not (its Anchors.lua: rank 3 and up). With Blackwing
+-- Descent's Nefarian came one named as the zone's Maloriak that could not be
+-- struck and went, while the game's own boss bars showed Nefarian alone
+-- (2026-12-12). True for such an anchor; its first sight in a run is recorded.
+function SurvivorUI_UnlistedBoss(entry)
+	if not (type(entry) == "table" and entry.kind == "boss" and type(AZS_UNITS) == "table") then
+		return false
+	end
+	local id = tonumber(entry.unitId)
+	for i = 1, table.getn(AZS_UNITS) do
+		if tonumber(Field(AZS_UNITS[i], "id", 2)) == id then
+			return false
+		end
+	end
+	if id and not unlistedSeen[id] then
+		unlistedSeen[id] = true
+		if SurvivorUI_RebornRecord then
+			local listed = {}
+			for i = 1, table.getn(AZS_UNITS) do
+				local unit = AZS_UNITS[i]
+				table.insert(listed, { kind = Field(unit, "kind", 1), id = Field(unit, "id", 2), name = Field(unit, "name", 3) })
+			end
+			SurvivorUI_RebornRecord("unlisted_boss", { id = id, name = entry.name, state = entry.state,
+				x = entry.x, y = entry.y, z = entry.z, listed = listed, runTime = AZS_GetRunTime and AZS_GetRunTime() or nil })
+		end
+	end
+	return true
 end
 
 -- Summoned Rift Portal bosses: AZS_UNITS entries with kind="rift"

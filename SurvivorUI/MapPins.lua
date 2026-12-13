@@ -506,7 +506,7 @@ local function Moving()
 		local entry = result.entries[index]
 		if entry.unitId and entry.state == "alive" then
 			byId[tonumber(entry.unitId)] = entry
-			if UNIT_PIN[entry.kind] then
+			if UNIT_PIN[entry.kind] and not SurvivorUI_UnlistedBoss(entry) then
 				table.insert(units, entry)
 			end
 		end

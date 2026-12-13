@@ -484,9 +484,20 @@ local function ReadAnchors()
 		for index = 1, table.getn(result.entries) do
 			local entry = result.entries[index]
 			local kind = KIND_OF[entry.kind or ""]
+			local unit = entry.unitId and tostring(entry.unitId)
+			-- The anchors call any creature of a boss's rank a boss. One the
+			-- game does not list (named as Blackwing Descent's Maloriak, it
+			-- came with Nefarian, could not be struck and went, 2026-12-12) is
+			-- the rank and file here, or its name, a listed boss's earlier in
+			-- the run, would dress it as one.
+			if kind == "boss" and AZS_UNITS and not bossHealth[unit or ""] then
+				kind = "normal"
+				if SurvivorUI_UnlistedBoss then
+					SurvivorUI_UnlistedBoss(entry) -- Survivor UI records its first sight
+				end
+			end
 			if kind and entry.name and entry.anchorId then
-				table.insert(found, { id = entry.anchorId, kind = kind, name = entry.name,
-					unit = entry.unitId and tostring(entry.unitId) })
+				table.insert(found, { id = entry.anchorId, kind = kind, name = entry.name, unit = unit })
 				Mark(kinds, entry.name, kind)
 			end
 		end

@@ -127,6 +127,31 @@ list = Pins()
 check("a kind switched off: not pinned", table.getn(list) == 1 and list[1].name == "Spire Frostwyrm", table.getn(list))
 SurvivorPlatesDB.show.boss = true
 
+-- A creature of a boss's rank the game does not list (Maloriak with
+-- Nefarian, 2026-12-12): the anchors call it a boss, the plates do not.
+local recorded = {}
+function SurvivorUI_UnlistedBoss(entry) table.insert(recorded, entry.name) return true end
+catalog = {
+	{ anchorId = "unit:41", unitId = 41, kind = "boss", name = "Festergut", state = "alive" },
+	{ anchorId = "unit:44", unitId = 44, kind = "boss", name = "Maloriak", state = "alive" },
+}
+tall["unit:44"], across["unit:44"] = 900, 900
+Tick()
+list = Pins()
+check("a boss-ranked creature the game does not list: not pinned",
+	table.getn(list) == 1 and list[1].name == "Festergut", table.getn(list))
+check("its first sight handed to Survivor UI's recorder", recorded[1] == "Maloriak", recorded[1])
+
+AZS_UNITS[2] = { kind = "boss", id = 44, name = "Maloriak", hp = 1000, hpm = 4000 }
+AZS_UNITS_UPDATED = 2
+Tick()
+Tick()
+list = Pins()
+check("listed by the game: a boss's pin again, with its health",
+	table.getn(list) == 2 and list[2].name == "Maloriak" and list[2].kind == "boss" and list[2].share == "25%",
+	list[2] and (tostring(list[2].kind) .. " " .. tostring(list[2].share)))
+SurvivorUI_UnlistedBoss = nil
+
 catalog = {}
 now = now + 1
 Tick()

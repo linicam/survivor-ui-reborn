@@ -91,6 +91,8 @@ function AZS_RegisterWorldAnchorFrameHandler(fn) handler = fn end
 
 local regionsBefore = #Frames.regions
 dofile("SurvivorUI/Format.lua")
+-- RebornCompat.lua's, loaded before WorldMarks.lua in the game.
+function SurvivorUI_UnlistedBoss() return false end
 dofile("SurvivorUI/WorldMarks.lua")
 local readers = {}
 for index = regionsBefore + 1, #Frames.regions do

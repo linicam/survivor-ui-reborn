@@ -460,7 +460,7 @@ local function ReadAll()
 	local units = {}
 	for index = 1, table.getn(entries) do
 		local entry = entries[index]
-		if COLORS[entry.kind] and entry.state == "alive" then
+		if COLORS[entry.kind] and entry.state == "alive" and not SurvivorUI_UnlistedBoss(entry) then
 			local spot = EnemySpot(entry, health)
 			if entry.unitId then
 				units[tonumber(entry.unitId)] = { entry = entry, spot = spot }

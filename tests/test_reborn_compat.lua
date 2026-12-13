@@ -791,7 +791,27 @@ AZS_UNITS = {}
 AZS_RIFT.st = "done"
 eq("rift boss: observed portal completion confirms death", SurvivorUI_RebornRiftBosses()[1].state, "dead")
 AZS_RIFT = nil
+-- A boss-ranked creature the game does not list (the world anchors call it a
+-- boss; Maloriak with Nefarian, 2026-12-12): recorded once a run.
+AZS_UNITS = { { kind = "final", id = 900, name = "Nefarian", hp = 90, hpm = 100 } }
+local unlistedRecords = {}
+local realRecord = SurvivorUI_RebornRecord
+SurvivorUI_RebornRecord = function(kind, data)
+	if kind == "unlisted_boss" then table.insert(unlistedRecords, data) end
+end
+local unlisted = { kind = "boss", unitId = 901, name = "Maloriak", state = "alive", x = 1, y = 2, z = 3 }
+eq("unlisted boss: a boss anchor the game does not list", SurvivorUI_UnlistedBoss(unlisted), true)
+SurvivorUI_UnlistedBoss(unlisted)
+eq("unlisted boss: recorded once", table.getn(unlistedRecords), 1)
+eq("unlisted boss: its name and the game's list", unlistedRecords[1] and unlistedRecords[1].listed[1].name, "Nefarian")
+eq("unlisted boss: a listed one is not",
+	SurvivorUI_UnlistedBoss({ kind = "finalBoss", unitId = 900, name = "Nefarian" }), false)
+AZS_UNITS[2] = { kind = "boss", id = 901, name = "Maloriak", hp = 5, hpm = 10 }
+eq("unlisted boss: listed later, a boss again", SurvivorUI_UnlistedBoss(unlisted), false)
+eq("unlisted boss: an elite is never one", SurvivorUI_UnlistedBoss({ kind = "elite", unitId = 5 }), false)
 AZS_UNITS = nil
+eq("unlisted boss: without the game's list, nothing is judged", SurvivorUI_UnlistedBoss(unlisted), false)
+SurvivorUI_RebornRecord = realRecord
 -- Guardian countdown model (synthetic AZS_LAIRS; no runtime samples yet).
 AZS_GetRunTime = function() return 100 end
 AZS_LAIRS_UPDATED = 1
