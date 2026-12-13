@@ -178,6 +178,26 @@ check("endless: no Campaign countdown left", not Has(head, "in 14:"), Shown(head
 Draw(60)
 eq("endless: counts down", NextTime(), "in 0:58")
 
+-- The rift: the crystals' count until they are in, then the step left, until
+-- the rift boss's own line; states and counts as the recordings carry them.
+local function RiftLine() return head.riftLine and head.riftLine:IsShown() and Shown(head.riftLine) or nil end
+local rebornActive = SurvivorUI_RebornActive
+SurvivorUI_RebornActive = function() return true end
+for _, case in ipairs({
+	{ "off", 0, nil }, { "wait", 0, "Rift crystals | 0 / 4" }, { "seek", 3, "Rift crystals | 3 / 4" },
+	{ "sealed", 1, "Rift crystals | 1 / 4" }, { "seek", 4, "Rift boss | Portal coming" },
+	{ "sealed", 4, "Rift boss | Enter the portal" }, { "open", 4, "Rift boss | Summoning" },
+	{ "boss", 4, nil }, { "done", 4, nil },
+}) do
+	AZS_RIFT = { st = case[1], got = case[2], need = 4, m = "" }
+	Draw()
+	eq("rift " .. case[1] .. " " .. case[2] .. "/4", RiftLine(), case[3])
+end
+AZS_RIFT = nil
+Draw()
+eq("rift: no rift, no line", RiftLine(), nil)
+SurvivorUI_RebornActive = rebornActive
+
 -- Simplified Chinese.
 dofile("SurvivorUI/Locale_zh.lua")
 words = SurvivorUI_WORDS.zh
@@ -188,6 +208,11 @@ check("zhCN: the timeline label is localized", Shown(head.bossProgress) == "0:08
 Endless(3011, { nbs = "up", nbin = -1, nbat = 3010 })
 Draw()
 eq("zhCN: boss up is localized", Shown(head.bossProgress), "首领已出现")
+SurvivorUI_RebornActive = function() return true end
+AZS_RIFT = { st = "sealed", got = 4, need = 4, m = "" }
+Draw()
+eq("zhCN: the rift's step is localized", RiftLine(), "裂隙首领 | 进入传送门")
+AZS_RIFT, SurvivorUI_RebornActive = nil, rebornActive
 
 -- Session 038: Reborn's Hunt stops at the victory, while the run's guardian kills (gk) go on in Endless.
 SurvivorUIDB.trackerLook = nil

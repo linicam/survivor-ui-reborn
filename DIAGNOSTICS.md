@@ -384,6 +384,10 @@ It is research for telling namesakes' plates apart, not a regression input.
 
 `rift_places` is recorded once for each new set of rift marks (`AZS_RIFT.m`). It holds the marks, the map's yards, the place they are reckoned from (the hero outdoors, else the nearest cache or lair), the hero's world and map place, and the world points found.
 
+### Rift steps
+
+`boss_transition` is recorded also at each change of the rift's state (`AZS_RIFT.st`: `wait`, `seek`, `sealed`, `open`, `boss`, `done`, `off`) or crystal count, with the full `AZS_RUN` and `AZS_RIFT` as at a boss transition, on the 2-second observation tick. The server draws when the rift portal comes and does not send it; these records are what the rule can be fitted from.
+
 ### Unlisted bosses
 
 `unlisted_boss` records, once a run per unit, a world anchor of kind `boss` whose unit the game's `AZS_UNITS` does not list: the anchors call any creature of a boss's rank a boss. Each holds the unit id (its GUID's low 24 bits), name, state, world position, the run time and the game's list of units then (kind, id, name). It is research into what such a unit is (one named Maloriak came with Blackwing Descent's Nefarian), not a regression input.

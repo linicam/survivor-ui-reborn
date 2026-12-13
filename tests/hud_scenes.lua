@@ -56,7 +56,7 @@ return function(locale)
 	local function Scene(scene) table.insert(scenes, scene) end
 	Scene({ name = "campaign", label = T("Campaign with elites", "战役与精英"), phase = "playing", time = 365,
 		run = run, zone = zone, schedule = Schedule(2), lairs = lairs, stats = stats, build = campaignBuild,
-		units = { elites[1], elites[2], elites[3] }, rift = { got = 2, need = 4, st = "wait", m = "" } })
+		units = { elites[1], elites[2], elites[3] }, rift = { got = 4, need = 4, st = "sealed", m = "" } })
 	Scene({ name = "bosses", label = T("Boss, Rift boss and guardian with Boss Bars on", "首领、裂隙首领与守护者（开启首领血条）"),
 		phase = "playing", time = 742, db = { bossBars = true },
 		run = Copy(run, { nbs = "up", nbm = "time", nb = -1, bs = 3, kills = 1408, lvl = 27, left = 458 }),

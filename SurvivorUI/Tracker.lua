@@ -30,6 +30,8 @@ local WIDTH = 220
 local BAR_TALL, BAR_ABOVE, BAR_BELOW = 14, 3, 6
 local PITCH = 15
 local BOSS_SLOTS = 5             -- lines kept for bosses, more if the zone has more
+-- The rift's step left once its crystals are in, by AZS_RIFT.st.
+local RIFT_STEPS = { seek = "Portal coming", sealed = "Enter the portal", open = "Summoning" }
 
 local function Settings()
 	SurvivorUIDB = SurvivorUIDB or {}
@@ -1532,24 +1534,27 @@ local function Draw(game, phase)
 			head.curseLines[i]:Hide()
 		end
 	end
-	-- Rift crystals (Reborn): AZS_RIFT carries the count only
-	-- (got/need/st, verified in game 2026-11-26); positions are
-	-- not in it, so this is a counter, not guidance.
-	if SurvivorUI_RebornActive and SurvivorUI_RebornActive() and type(AZS_RIFT) == "table" then
-		local got, need = tonumber(AZS_RIFT.got), tonumber(AZS_RIFT.need)
-		if got and need and need > 0 then
-			if not head.riftLine then
-				head.riftLine = BossLine(table.getn(head.bosses) + 1)
-				head.bosses[table.getn(head.bosses)] = nil
-			end
-			head.riftLine.name:SetText(SurvivorUI_T("Rift crystals"))
-			head.riftLine.name:SetTextColor(0.75, 0.55, 1.00)
-			head.riftLine.time:SetText(got .. " / " .. need)
-			head.riftLine.time:SetTextColor(1, 1, 1)
-			y = Put(head.riftLine, y, PITCH)
-		elseif head.riftLine then
-			head.riftLine:Hide()
+	-- The rift (Reborn): AZS_RIFT carries the crystals' count and the
+	-- rift's state (got/need/st, verified in game 2026-11-26), not when
+	-- the portal comes: the server draws that and does not send it. The
+	-- portal may stand before the crystals are in (st "sealed" at 1/4 and
+	-- 3/4 in the recordings), so the count shows until they are; then the
+	-- step left, until the rift boss's own line takes over.
+	local rift = SurvivorUI_RebornActive and SurvivorUI_RebornActive() and type(AZS_RIFT) == "table" and AZS_RIFT
+	local got, need = rift and tonumber(rift.got), rift and tonumber(rift.need)
+	local step = got and need and got >= need and RIFT_STEPS[rift.st]
+	if step or got and need and got < need and rift.st ~= "off" then
+		if not head.riftLine then
+			head.riftLine = BossLine(table.getn(head.bosses) + 1)
+			head.bosses[table.getn(head.bosses)] = nil
 		end
+		head.riftLine.name:SetText(SurvivorUI_T(step and "Rift boss" or "Rift crystals"))
+		head.riftLine.name:SetTextColor(0.75, 0.55, 1.00)
+		head.riftLine.time:SetText(step and SurvivorUI_T(step) or got .. " / " .. need)
+		head.riftLine.time:SetTextColor(1, 1, 1)
+		y = Put(head.riftLine, y, PITCH)
+	elseif head.riftLine then
+		head.riftLine:Hide()
 	end
 	-- The guardians' bar, when it stands here (Guardians.lua).
 	local above = y

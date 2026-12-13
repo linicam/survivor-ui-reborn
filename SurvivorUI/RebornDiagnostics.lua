@@ -1369,7 +1369,10 @@ if timer then
 			BatchFlushAll(BATCH_AGE)
 			if SurvivorUI_RebornNextBoss then
 				local nb = SurvivorUI_RebornNextBoss()
-				local key = nb and (tostring(nb.mode) .. "|" .. tostring(nb.state) .. "|" .. tostring(nb.number)) or "none"
+				-- The rift's state and crystals join the key: when its portal opens is
+				-- the server's draw, and these records are how it can be fitted.
+				local rift = type(AZS_RIFT) == "table" and (tostring(AZS_RIFT.st) .. "|" .. tostring(AZS_RIFT.got)) or ""
+				local key = (nb and (tostring(nb.mode) .. "|" .. tostring(nb.state) .. "|" .. tostring(nb.number)) or "none") .. "|" .. rift
 				if key ~= lastBossKey then
 					lastBossKey = key
 					SurvivorUI_RebornRecord("boss_transition", { nextBoss = nb, run = AZS_RUN, rift = AZS_RIFT })

@@ -1131,6 +1131,22 @@ group("frame pacing", function()
 	SurvivorUI_Perf = nil
 end)
 
+group("rift steps", function()
+	ensure(true)
+	SurvivorUI_RebornNextBoss = function() return { mode = "rift", state = "known", number = 3 } end
+	AZS_RIFT = { st = "seek", got = 3, need = 4 }
+	tick(2.5)
+	local before = count("boss_transition")
+	for _, step in ipairs({ { "seek", 4 }, { "sealed", 4 }, { "sealed", 4 }, { "open", 4 } }) do
+		AZS_RIFT = { st = step[1], got = step[2], need = 4 }
+		tick(2.5)
+	end
+	eq("rift: each change of its state or crystals is a boss transition, the same state not again",
+		count("boss_transition") - before, 3)
+	eq("rift: the record carries the rift", lastEvent("boss_transition").data.rift.st, "open")
+	SurvivorUI_RebornNextBoss, AZS_RIFT = nil, nil
+end)
+
 group("census", function()
 	ensure(true)
 	local frames = table.getn(tickers)
