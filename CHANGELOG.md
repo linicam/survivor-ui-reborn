@@ -29,6 +29,7 @@ Each release of Survivor UI Reborn, newest first. A release's notes on GitHub ar
 - The Stats panel and the character pane show Multi-Strike (the game's 0.8.17) once a hero has some, under Echo, with its cap and its gear share on hover. Its tooltip tells how it differs from Echo: extra hits on the enemy already struck, the first for 75% of the hit and each next one 70% of the one before, not the spell cast again.
 - A creature of a boss's rank that the game does not list as a boss no longer looks like a boss: Survivor Plates gives it no boss plate (none pinned to the top edge either), and the minimap and the range ring give it no boss pin or arrow. One named Maloriak came with Blackwing Descent's Nefarian, could not be struck and went away. The game's own boss bars never showed it.
 - The run tracker's rift line: once the rift crystals are in, it tells the step left to the rift boss instead of "4 / 4": Portal coming, Enter the portal, Summoning; the rift boss's own line takes over when it comes. The game does not say when the portal will come, so no time or share is shown. A run without a rift no longer shows "0 / 4".
+- The chat's corner on Reborn's client: the friends button and the scroll arrows by the chat are gone, as they are on the original game; the Achievements, PvP and Dungeon Finder buttons hide with the other micro buttons until the mouse reaches the lower left corner; and the typing box under the chat takes Survivor UI's flat look instead of the game's metal-ended bar, while typing too.
 
 ## v1.0.0, 2026-12-08
 

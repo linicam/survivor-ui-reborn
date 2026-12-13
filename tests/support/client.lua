@@ -138,13 +138,36 @@ return function(Frames, options)
 	CLASS_ICON_TCOORDS = {}
 	STANDARD_TEXT_FONT, UNIT_NAME_FONT, DAMAGE_TEXT_FONT, NAMEPLATE_FONT = "Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF",
 		"Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF"
+	-- The chat as the client shows it, at its stock place and size.
 	DEFAULT_CHAT_FRAME = Stock("ChatFrame1")
 	DEFAULT_CHAT_FRAME.AddMessage = Noop
+	DEFAULT_CHAT_FRAME:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 32, 95)
+	DEFAULT_CHAT_FRAME:SetWidth(430)
+	DEFAULT_CHAT_FRAME:SetHeight(120)
+	DEFAULT_CHAT_FRAME:Show()
 	for _, name in ipairs({ "Minimap", "MinimapCluster", "WorldFrame", "PlayerFrame", "TargetFrame", "PartyMemberFrame1",
 		"MainMenuBar", "MainMenuExpBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight",
-		"BuffFrame", "TemporaryEnchantFrame", "CastingBarFrame", "GameMenuFrame", "ChatFrame2", "ChatFrameEditBox",
+		"BuffFrame", "TemporaryEnchantFrame", "CastingBarFrame", "GameMenuFrame", "ChatFrame2",
 		"CharacterFrame", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ComboFrame" }) do
 		_G[name] = Stock(name)
+	end
+	-- Reborn's client is a 3.3.5a port: the chat's scroll buttons stand in each
+	-- window's ButtonFrame, the friends button by them, a typing box per window
+	-- with its art in three pieces; the micro buttons on the main bar's art,
+	-- 3.3.5's Achievement, PVP and LFD among them. All shown, as the client has them.
+	for _, name in ipairs({ "ChatFrame1ButtonFrame", "FriendsMicroButton", "ChatFrameMenuButton" }) do
+		Frames.CreateFrame("Button", name, UIParent)
+	end
+	local edit = Frames.CreateFrame("EditBox", "ChatFrame1EditBox", UIParent)
+	for _, piece in ipairs({ "Left", "Mid", "Right" }) do
+		edit:CreateTexture("ChatFrame1EditBox" .. piece, "BACKGROUND"):SetTexture("Interface\\ChatFrame\\UI-ChatInputBorder-" .. piece)
+		edit:CreateTexture("ChatFrame1EditBoxFocus" .. piece, "BACKGROUND"):SetTexture("Interface\\ChatFrame\\UI-ChatInputBorderFocus-" .. piece)
+	end
+	edit:CreateFontString("ChatFrame1EditBoxHeader", "OVERLAY")
+	local art = Frames.CreateFrame("Frame", "MainMenuBarArtFrame", UIParent)
+	for _, name in ipairs({ "Character", "Spellbook", "Talent", "Achievement", "QuestLog", "Socials", "PVP", "LFD",
+		"MainMenu", "Help" }) do
+		Frames.CreateFrame("Button", name .. "MicroButton", art)
 	end
 	-- The character window's page, for a scene that shows the Stats panel
 	-- (CharacterPane.lua loads only with it).

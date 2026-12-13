@@ -199,7 +199,7 @@ local function Strength()
 	local edged = (SurvivorUI_ChatLocked() or bare) and 0 or 1
 	ColorEdges(panel.edges, 0, 0, 0, math.min(1, alpha + 0.15) * edged)
 	rule:SetVertexColor(1, 1, 1, 0.07 * alpha * edged)
-	local edit = ChatFrameEditBox
+	local edit = SurvivorUI_ChatEditBox()
 	if edit and edit.survivorBack and edit.survivorEdges then
 		edit.survivorBack:SetVertexColor(FILL[1], FILL[2], FILL[3], math.max(alpha, 0.92))
 		ColorEdges(edit.survivorEdges, 0, 0, 0, 1)
@@ -355,7 +355,7 @@ end
 -- low the box would leave the screen has it over it instead, looked at each
 -- time it opens.
 local function PlaceEdit()
-	local edit = ChatFrameEditBox
+	local edit = SurvivorUI_ChatEditBox()
 	if not (edit and edit.survivorBack) then
 		return
 	end
@@ -376,7 +376,7 @@ local function PlaceEdit()
 end
 
 local function DressEdit(onPanel)
-	local edit = ChatFrameEditBox
+	local edit = SurvivorUI_ChatEditBox()
 	if not edit then
 		return
 	end
@@ -387,19 +387,9 @@ local function DressEdit(onPanel)
 	if not edit.survivorEdges then
 		edit.survivorEdges = Edges(edit, "BORDER", edit.survivorBack)
 	end
-	-- The game's art has a middle piece with no name, between its Left and
-	-- Right: known by its file.
-	local regions = { edit:GetRegions() }
-	for index = 1, table.getn(regions) do
-		local region = regions[index]
-		local file = region.GetTexture and region:GetTexture()
-		if type(file) == "string" and string.find(string.lower(file), "chatinputborder", 1, true) then
-			region:SetTexture("")
-		end
-	end
 	local size = tonumber(Settings().chatSize) or 10
 	edit:SetFont(SurvivorUI_FONT, size)
-	local header = getglobal("ChatFrameEditBoxHeader")
+	local header = getglobal(edit:GetName().."Header")
 	if header then
 		header:SetFont(SurvivorUI_FONT, size)
 	end

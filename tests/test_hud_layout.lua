@@ -256,6 +256,28 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
 	end
 end
 
+-- Reborn's client's chat and micro buttons (a 3.3.5a port, 2026-12-12): the
+-- chat's buttons kept away for good, every micro button out of sight until
+-- the corner is hovered, the typing box without its stock art.
+for _, look in ipairs({ "panel", "text" }) do
+	local _, byName = dofile("tests/hud_scenes.lua")("enUS")
+	local spec = byName.campaign
+	spec.db = { chatLook = look ~= "panel" and look or nil }
+	show("enUS", 0, spec)
+	for _, name in ipairs({ "ChatFrame1ButtonFrame", "FriendsMicroButton", "ChatFrameMenuButton" }) do
+		local frame = _G[name]
+		frame:Show()
+		Check(not frame:IsShown(), "chat: " .. name .. " stays hidden when the stock code shows it")
+	end
+	for _, name in ipairs({ "Character", "Talent", "Achievement", "PVP", "LFD", "Help" }) do
+		Check(_G[name .. "MicroButton"]:GetAlpha() == 0, "micro buttons: " .. name .. " out of sight")
+	end
+	for _, piece in ipairs({ "Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight" }) do
+		Check(_G["ChatFrame1EditBox" .. piece]:GetTexture() == "", look .. ": the typing box's " .. piece .. " art is gone")
+	end
+	Check(ChatFrame1EditBox.survivorBack ~= nil, look .. ": the typing box gets the flat field")
+end
+
 -- The Endless countdown follows native nbat, holds while paused, falls back to nb and gives way to the boss.
 for _, look in ipairs({ "lines", "dial" }) do
 	local scenes, byName = dofile("tests/hud_scenes.lua")("enUS")

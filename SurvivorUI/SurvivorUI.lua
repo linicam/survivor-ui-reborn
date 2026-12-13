@@ -2454,11 +2454,10 @@ end
 
 ------------------------------------------------------------------------------
 -- The micro buttons stay out of sight until the mouse reaches their corner.
+-- They are found on their bar by name: Reborn's client (a 3.3.5a port) has
+-- more than the original game (Achievement, PVP, LFD: 2026-12-12).
 
-local MICRO_BUTTONS = {
-	"CharacterMicroButton", "SpellbookMicroButton", "TalentMicroButton", "QuestLogMicroButton",
-	"SocialsMicroButton", "WorldMapMicroButton", "MainMenuMicroButton", "HelpMicroButton",
-}
+local microButtons = {}
 
 local microZone = CreateFrame("Frame", "SurvivorUIMicroZone", UIParent)
 microZone:SetWidth(170)
@@ -2479,22 +2478,21 @@ microZone:SetScript("OnUpdate", function()
 	else
 		microAlpha = math.max(0, microAlpha - step)
 	end
-	for _, name in pairs(MICRO_BUTTONS) do
-		local button = getglobal(name)
-		if button then
-			button:SetAlpha(microAlpha)
-		end
+	for _, button in ipairs(microButtons) do
+		button:SetAlpha(microAlpha)
 	end
 end)
 
 local function HideMicroButtons()
-	microAlpha = 0
-	for _, name in pairs(MICRO_BUTTONS) do
-		local button = getglobal(name)
-		if button then
-			button:SetAlpha(0)
+	local bar = CharacterMicroButton and CharacterMicroButton:GetParent()
+	microButtons = {}
+	for _, child in ipairs(bar and { bar:GetChildren() } or {}) do
+		if string.find(child:GetName() or "", "MicroButton$") then
+			table.insert(microButtons, child)
+			child:SetAlpha(0)
 		end
 	end
+	microAlpha = 0
 end
 
 ------------------------------------------------------------------------------
@@ -2553,6 +2551,12 @@ function SurvivorUI_SetChatLook(look)
 	end
 end
 
+-- The typing box: the original game has one, Reborn's client (a 3.3.5a
+-- port) one per chat window, the first window's under the chat.
+function SurvivorUI_ChatEditBox()
+	return ChatFrameEditBox or ChatFrame1EditBox
+end
+
 local function ChatWheel()
 	if arg1 > 0 then
 		if IsShiftKeyDown() then
@@ -2570,20 +2574,28 @@ local function ChatWheel()
 end
 
 local function StyleChat()
-	Hide("ChatFrameMenuButton")
+	-- The chat's buttons, by the original game's names and Reborn's client's
+	-- (a 3.3.5a port: the scroll buttons stand in each window's ButtonFrame,
+	-- the friends button by them, 2026-12-12). The stock code shows them
+	-- again (a window's OnShow at every change of tab, the fade under the
+	-- mouse), so they are kept away for good. Not a file-level local: the
+	-- file is at Lua 5.1's 200.
+	local function KeepHidden(name)
+		local frame = getglobal(name)
+		if frame then
+			frame:Hide()
+			frame.Show = function() end
+		end
+	end
+	KeepHidden("ChatFrameMenuButton")
+	KeepHidden("FriendsMicroButton")
 
 	for index = 1, 7 do
 		local name = "ChatFrame"..index
 		local chat = getglobal(name)
 		if chat then
-			-- A chat window's stock OnShow shows them again, at every change of
-			-- tab: kept away for good.
-			for _, button in pairs({ "UpButton", "DownButton", "BottomButton" }) do
-				local frame = getglobal(name..button)
-				if frame then
-					frame:Hide()
-					frame.Show = function() end
-				end
+			for _, button in pairs({ "UpButton", "DownButton", "BottomButton", "ButtonFrame" }) do
+				KeepHidden(name..button)
 			end
 
 			-- Plain text with a soft shadow in place of the stock look.
@@ -2633,13 +2645,16 @@ local function StyleChat()
 
 	ApplyChatBackground()
 
-	-- The edit box: a flat field under the chat.
-	local edit = getglobal("ChatFrameEditBox")
+	-- The edit box: a flat field under the chat. Its art is known by its file:
+	-- the original game's middle piece has no name, and Reborn's client adds
+	-- the pieces shown while typing (FocusLeft and on).
+	local edit = SurvivorUI_ChatEditBox()
 	if edit then
-		for _, piece in pairs({ "Left", "Mid", "Right" }) do
-			local art = getglobal("ChatFrameEditBox"..piece)
-			if art then
-				art:SetTexture("")
+		local regions = { edit:GetRegions() }
+		for index = 1, table.getn(regions) do
+			local file = regions[index].GetTexture and regions[index]:GetTexture()
+			if type(file) == "string" and string.find(string.lower(file), "chatinputborder", 1, true) then
+				regions[index]:SetTexture("")
 			end
 		end
 		if not edit.survivorBack then
