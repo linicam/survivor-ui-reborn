@@ -1147,6 +1147,26 @@ group("rift steps", function()
 	SurvivorUI_RebornNextBoss, AZS_RIFT = nil, nil
 end)
 
+group("effect keys", function()
+	ensure(true)
+	function AZS_Fields(msg)
+		local fields = {}
+		for key, value in string.gmatch(msg, "([%w_]+)=([^;]*)") do fields[key] = tonumber(value) or value end
+		return fields
+	end
+	local before = count("effect_key")
+	fire("AZSSET", "has=1;ready=1;on=0;cd=0;cdmax=30;left=0;auto=0")
+	fire("AZSSET", "has=1;ready=1;on=0;cd=0;cdmax=30;left=0;auto=0")
+	fire("AZSSET", "has=1;ready=0;on=1;cd=30;cdmax=30;left=8;auto=0")
+	fire("AZSSET", "has=1;ready=0;on=1;cd=29;cdmax=30;left=7;auto=0")
+	fire("AZSTRINKET", "has=1;ready=1;on=0;cd=0;cdmax=60;left=0;auto=0")
+	eq("effect keys: each change of a key's state once, not each line of its cooldown", count("effect_key") - before, 3)
+	local last = lastEvent("effect_key").data
+	eq("effect keys: the record names the key", last.key, "AZSTRINKET")
+	eq("effect keys: and carries its line", last.fields.cdmax, 60)
+	AZS_Fields = nil
+end)
+
 group("census", function()
 	ensure(true)
 	local frames = table.getn(tickers)

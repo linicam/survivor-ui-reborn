@@ -392,6 +392,10 @@ It is research for telling namesakes' plates apart, not a regression input.
 
 `unlisted_boss` records, once a run per unit, a world anchor of kind `boss` whose unit the game's `AZS_UNITS` does not list: the anchors call any creature of a boss's rank a boss. Each holds the unit id (its GUID's low 24 bits), name, state, world position, the run time and the game's list of units then (kind, id, name). It is research into what such a unit is (one named Maloriak came with Blackwing Descent's Nefarian), not a regression input.
 
+### Effect keys
+
+`effect_key` is recorded at each change of the Set Effect or Trinket key's state (the game's `AZSSET` and `AZSTRINKET` lines, 0.8.20): whether it has something to press (`has`), is ready, is on or is automatic. The cooldown counting down does not record. Each holds the key (`AZSSET` or `AZSTRINKET`), the line's fields as sent, the run time and the phase.
+
 ### Historical Gear & Difficulty recordings
 
 The legacy analyzer was removed. The following fields describe existing

@@ -49,6 +49,13 @@ return function(options)
 	dash.key:SetText("Shift")
 	AZS_DASH = { n = 1, m = 2, cd = 3.2, at = GetTime(), rc = 6, lg = 0, off = 0, k = "steed", rd = 0, seen = true }
 	AZS_Dash = function() end
+	-- The game's Set Effect and Trinket keys (its Keys.lua, 0.8.20): Darkness on with 6 seconds
+	-- left, the trinket 12 seconds from ready of 30.
+	AZS_SetKeyState = function() return true, false, true, 20, 30, 6 end
+	AZS_TrinketKeyState = function() return true, false, false, 12, 30, 0 end
+	AZS_SetKey, AZS_TrinketKey = function() end, function() end
+	local KEYS_BOUND = { AZS_SET = "Q", AZS_TRINKET = "E" }
+	GetBindingKey = function(action) return KEYS_BOUND[action] end
 
 	-- SavedVariables are in place before ADDON_LOADED.
 	SurvivorUIDB = options.db or {}

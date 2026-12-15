@@ -1787,6 +1787,8 @@ local MODULES = {
 		{ "Shift button", OnUnlessOff("dashButton"), Call("SurvivorUI_ToggleDashButton"),
 			"Divine Steed, or the dash where Shift dashes: a square button in the action bar's look, the time to the next charge darkening it, the charges under it. Moved on its own: move mode, Shift button.",
 			nil, nil, { name = "Shift button", paired = true } },
+		{ "Effect keys", OnUnlessOff("effectKeys"), Call("SurvivorUI_ToggleEffectKeys"),
+			"The Set Effect and Trinket keys as buttons right of the Shift button, in its look, while a set, a pack or a trinket wants a press: dim until ready, the cooldown darkening them, Darkness's time left in gold. Click one or press its key. The game shows them only on a touch screen." },
 		{ "Loot list", OnUnlessOff("lootLog"), Call("SurvivorUI_ToggleLoot"),
 			"What the run dropped. It puts the game's loot notices away.", nil, nil, GAME.loot },
 	} },

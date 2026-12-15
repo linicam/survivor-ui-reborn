@@ -1890,6 +1890,20 @@ if AZS and type(AZS.On) == "function" then
 	end)
 	Loot.Listen("AZSLOOT", "native_loot")
 	Loot.Listen("AZSENDITEM", "native_end_item")
+	-- The Set Effect and Trinket keys (the game's Keys.lua, 0.8.20): each
+	-- change of whether one shows, is ready, is on or is automatic, not
+	-- each line (the cooldown counts down in every one).
+	for _, prefix in ipairs({ "AZSSET", "AZSTRINKET" }) do
+		AZS.On(prefix, function(msg)
+			if not recording or type(msg) ~= "string" or not AZS_Fields then return end
+			local ok, fields = pcall(AZS_Fields, msg)
+			if not ok or type(fields) ~= "table" then return end
+			local runTime, phase = RunClock()
+			ObserveNative(prefix, table.concat({ tostring(fields.has), tostring(fields.ready), tostring(fields.on),
+				tostring(fields.auto) }, "|"), "effect_key",
+				{ key = prefix, fields = Loot.Scalars(fields), runTime = Round(runTime), phase = phase })
+		end)
+	end
 	AZS.On("AZSSTATS", ObserveStats)
 	AZS.On("AZSCAPS", function() ObserveCaps("AZSCAPS") end)
 	AZS.On("AZSRUN", function()

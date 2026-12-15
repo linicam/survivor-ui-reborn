@@ -2,9 +2,12 @@
 -- it stands in for the game's AZSDashButton (Dash.lua 0.8.15), follows
 -- AZS_DASH, holds its time while the game does, and gives the game's button
 -- back when switched off.
+-- Beside it, the Set Effect and Trinket keys (the game's Keys.lua, 0.8.20):
+-- shown from the game's key states in a run, in order, clicked as the keys.
 -- Run from the repository root: lua tests/test_dash_button.lua
 table.getn = table.getn or function(t) return #t end
 math.mod = math.mod or math.fmod
+unpack = unpack or table.unpack
 
 local passed, failed = 0, 0
 local function check(name, condition, detail)
@@ -110,6 +113,92 @@ check("switched off: the chat says so", said[1] == "Survivor UI: the Shift butto
 SurvivorUI_ToggleDashButton()
 Tick(0.2)
 check("on again: the game's away again", button:IsShown() and native:GetAlpha() == 0)
+
+-- The effect keys. The game's Keys.lua as it answers: has, ready, on, cd, cdmax, left.
+local keyState = { set = { false, false, false, 0, 0, 0 }, trinket = { false, false, false, 0, 0, 0 } }
+local pressed = {}
+local bound = { AZS_SET = "Q", AZS_TRINKET = "E" }
+function GetBindingKey(action) return bound[action] end
+BINDING_NAME_AZS_SET = "Trigger Set Effect"
+local tip = {}
+GameTooltip = { SetOwner = function() end, SetText = function(_, text) tip.text = text end,
+	AddLine = function(_, text) tip.line = text end, Show = function() end, Hide = function() end }
+AZS_RUN = { ph = "playing" }
+local setKey, trinketKey = SurvivorUISetKey, SurvivorUITrinketKey
+local function Anchor(frame)
+	local _, relative = frame:GetPoint(1)
+	return relative
+end
+
+Tick(0.2)
+check("an older game with no key states: no effect keys", not setKey:IsShown() and not trinketKey:IsShown())
+function AZS_SetKeyState() return unpack(keyState.set) end
+function AZS_TrinketKeyState() return unpack(keyState.trinket) end
+function AZS_SetKey() pressed.set = (pressed.set or 0) + 1 end
+function AZS_TrinketKey() pressed.trinket = (pressed.trinket or 0) + 1 end
+Tick(0.2)
+check("nothing wants a press: none", not setKey:IsShown() and not trinketKey:IsShown())
+
+keyState.set = { true, true, false, 0, 0, 0 }
+Tick(0.2)
+check("a set effect to press: its key shows, right of the Shift button", setKey:IsShown() and Anchor(setKey) == button,
+	tostring(setKey:IsShown()))
+check("its icon the game's touch button's, bright while ready",
+	string.find(setKey.icon.texture or "", "Spell_Shadow_NetherCloak", 1, true) ~= nil and setKey.icon.color[1] == 1)
+check("its key under it, as bound", setKey.key.text == "Q", setKey.key.text)
+check("ready, no cooldown: no time", setKey.time.text == "" and not setKey.shade:IsShown())
+
+keyState.trinket = { true, false, false, 12, 30, 0 }
+Tick(0.2)
+check("a trinket to use: its key right of the Set Effect key", trinketKey:IsShown() and Anchor(trinketKey) == setKey)
+check("cooling down: dim, darkened, the seconds left", trinketKey.icon.color[1] < 0.5 and trinketKey.shade:IsShown()
+	and trinketKey.time.text == 12, tostring(trinketKey.time.text))
+check("the shade its share of the cooldown", math.abs(trinketKey.shade.height - 34 * 12 / 30) < 0.01, trinketKey.shade.height)
+
+keyState.set = { true, false, true, 20, 30, 5 }
+Tick(0.2)
+check("Darkness on: its time left in gold, not the cooldown", setKey.time.text == "5.0" and setKey.time.textColor[3] == 0
+	and not setKey.shade:IsShown(), tostring(setKey.time.text))
+check("Darkness on: bright, with a gold edge", setKey.icon.color[1] == 1 and setKey.borderColor[1] == 1 and setKey.borderColor[3] == 0)
+
+keyState.set = { false, false, false, 0, 0, 0 }
+Tick(0.2)
+check("only the trinket: right of the Shift button", not setKey:IsShown() and trinketKey:IsShown() and Anchor(trinketKey) == button)
+
+keyState.set = { true, true, false, 0, 0, 0 }
+Tick(0.2)
+this = setKey
+setKey.scripts.OnClick()
+check("a click presses the key as the game's does", pressed.set == 1 and pressed.trinket == nil)
+setKey.scripts.OnEnter()
+check("its tooltip: the game's name for the key and the key", tip.text == "Trigger Set Effect" and tip.line == "Q", tip.text)
+setKey.scripts.OnLeave()
+this = trinketKey
+trinketKey.scripts.OnEnter()
+check("a key the game names not: ours", tip.text == "Trinket", tip.text)
+trinketKey.scripts.OnLeave()
+
+AZS_RUN.ph = "menu"
+Tick(0.2)
+check("out of a run: none, whatever the last line said", not setKey:IsShown() and not trinketKey:IsShown())
+AZS_RUN.ph = "playing"
+
+SurvivorUI_ToggleEffectKeys()
+Tick(0.2)
+check("switched off: none", not setKey:IsShown() and not trinketKey:IsShown())
+check("switched off: the chat says so", said[#said] == "Survivor UI: the Set Effect and Trinket keys are hidden.", said[#said])
+SurvivorUI_ToggleEffectKeys()
+Tick(0.2)
+check("on again: they show", setKey:IsShown() and trinketKey:IsShown())
+
+keyState.set, keyState.trinket = { false, false, false, 0, 0, 0 }, { false, false, false, 0, 0, 0 }
+function SurvivorUI_Placing(name) return name == "Shift button" end
+Tick(0.2)
+check("the Shift button being placed: a sample of each beside it", setKey:IsShown() and trinketKey:IsShown()
+	and Anchor(setKey) == button and Anchor(trinketKey) == setKey)
+SurvivorUI_Placing = nil
+Tick(0.2)
+check("placed: back to the game's states", not setKey:IsShown() and not trinketKey:IsShown())
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

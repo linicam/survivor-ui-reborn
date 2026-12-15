@@ -4,6 +4,11 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release of Survivor UI Reborn, newest first. A release's notes on GitHub are its entry here.
 
+## Unreleased
+
+- The Set Effect and Trinket keys (the game's 0.8.20, Q and E at first) show as buttons right of the Shift button, in its look, while a set, a pack or a trinket wants a press: dim until ready, the cooldown darkening them, Darkness's time left in gold, the key under each. Click one or press its key. The game shows them only on a touch screen. On or off in Modules (Effect keys); they move with the Shift button.
+- Diagnostics record each change of the Set Effect and Trinket keys' state (`effect_key`).
+
 ## v1.1.0, 2026-12-14
 
 The test build v1.0.1 (2026-12-14) carried the same changes.
