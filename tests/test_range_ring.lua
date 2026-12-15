@@ -70,9 +70,10 @@ function AZS_GetWorldAnchors(query)
 end
 -- Every request, answered on screen as the anchor plus its offset, flat.
 local asked = {}
--- ringOff: every point more than 20 yards from the hero is off the screen, as
--- with a camera close in (the ring's spots all out of sight).
-local ringOff
+-- offBeyond: every point more than that many yards from the hero is off the
+-- screen: 20 as with a camera close in (the ring's spots all out of sight),
+-- less as with a high one that leaves some within the ring out of sight too.
+local offBeyond
 local anchorAt = { player = function() return hero.x, hero.y end }
 function AZS_ProjectWorldAnchors(requests)
 	local entries = {}
@@ -81,7 +82,7 @@ function AZS_ProjectWorldAnchors(requests)
 		table.insert(asked, { anchorId = request.anchorId, x = request.offset.x, y = request.offset.y, z = request.offset.z })
 		local bx, by = 0, 0
 		if anchorAt[request.anchorId] then bx, by = anchorAt[request.anchorId]() end
-		local far = ringOff and math.sqrt((bx + request.offset.x - hero.x) ^ 2 + (by + request.offset.y - hero.y) ^ 2) > 20
+		local far = offBeyond and math.sqrt((bx + request.offset.x - hero.x) ^ 2 + (by + request.offset.y - hero.y) ^ 2) > offBeyond
 		entries[index] = far and { state = "offscreen" } or { state = "onScreen", x = 400 + request.offset.x, y = 300 + request.offset.y }
 	end
 	return { entries = entries, frameId = 1 }
@@ -261,7 +262,7 @@ check("the row: the lair below the hero, the boss to its right", row[1] and stri
 -- leaves the room (the screen less 24 at its sides and top, the row line 34
 -- under the hero). The hero at 340, 300; the screen 1280 by 720.
 anchorAt["cache:1"] = function() return 560, 800 end
-ringOff = true
+offBeyond = 20
 Tick()
 shown = Guides()
 local function At(icon, yards)
@@ -273,7 +274,27 @@ check("off the screen to the left: at the left edge", At("PinCache", "80 yd") ==
 check("off the screen up: at the top edge", At("Spell_Shadow_CurseOfSargeras", "70 yd") == "340,696", At("Spell_Shadow_CurseOfSargeras", "70 yd"))
 check("off the screen down: on the row line, straight under the hero", At("PinLair", "60 yd") == "340,266", At("PinLair", "60 yd"))
 check("off the screen down and right: on the row line where its way meets it", At("PinBoss", "64 yd") == "374,266", At("PinBoss", "64 yd"))
-ringOff, anchorAt["cache:1"] = nil, nil
+-- A high camera (the maintainer, 2026-12-14): the ring's far side off the
+-- screen, and with it some within the ring. Each of those is shown where its
+-- way leaves the room, as one beyond the ring; one on the screen is not.
+table.insert(catalog, { anchorId = "cache:5", kind = "cache", state = "present", x = 500, y = 815, z = 12 })
+table.insert(catalog, { anchorId = "cache:6", kind = "cache", state = "present", x = 500, y = 786, z = 12 })
+offBeyond = 12
+Tick()
+shown = Guides()
+check("within the ring, off the screen up: at the top edge", At("PinCache", "15 yd") == "340,696", At("PinCache", "15 yd"))
+local below = Find(shown, "PinCache", "14 yd")
+check("within the ring, off the screen down: on the row line", below and math.abs(below.y - 266) < 0.01, below and below.y)
+check("within the ring, on the screen: none", Find(shown, "PinCache", "10 yd") == nil)
+check("five beyond the ring and two within it off the screen: seven", table.getn(shown) == 7, table.getn(shown))
+offBeyond = 20
+Tick()
+shown = Guides()
+check("the camera close in: those within the ring on the screen, none", Find(shown, "PinCache", "15 yd") == nil
+	and Find(shown, "PinCache", "14 yd") == nil and table.getn(shown) == 5, table.getn(shown))
+table.remove(catalog)
+table.remove(catalog)
+offBeyond, anchorAt["cache:1"] = nil, nil
 
 SurvivorUIDB.worldGuidesLine = 0
 Tick()

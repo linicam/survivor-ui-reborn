@@ -14,10 +14,10 @@
 --   it out of the lair; slain, back over the lair, greyed, with the time until
 --   the lair is claimed again in red (AZS_LAIRS' left, as Guardians.lua).
 -- - On the ring (worldGuides): what the game's minimap marks, beyond the range
---   ring: the caches (a boss's chest in gold, the cursed chest the game's own
---   curse icon), the guardians still in their lairs, the bosses alive, the
---   rift's altar and open portal, the goblin treasury's portal, a crystal, and
---   friends down; each its icon where the way to it crosses the ring round the
+--   ring or off the screen: the caches (a boss's chest in gold, the cursed
+--   chest the game's own curse icon), the guardians still in their lairs, the
+--   bosses alive, the rift's altar and open portal, the goblin treasury's
+--   portal, a crystal, and friends down; each its icon where the way to it crosses the ring round the
 --   hero, how far under it. One whose spot is off the screen, or below the row
 --   line (worldGuidesLine: a share of the way from the screen's bottom to the
 --   hero, half at first), stands where the line from the hero toward it
@@ -1320,9 +1320,10 @@ local function DrawRing()
 end
 
 ------------------------------------------------------------------------------
--- On the ring (worldGuides): what the minimap marks, beyond the range ring,
--- each where the way to it crosses the ring round the hero (the ring's yards,
--- else GUIDE_REACH), how far under it, while that spot is inside the room:
+-- On the ring (worldGuides): what the minimap marks, beyond the range ring or
+-- within it but off the screen, each where the way to it crosses the ring
+-- round the hero (the ring's yards, else GUIDE_REACH), how far under it,
+-- while that spot is inside the room:
 -- the screen less EDGE at its sides and top, above the row line
 -- (worldGuidesLine, 0 the screen's bottom to 100 the hero, GUIDE_LINE at
 -- first). Else, off the screen, behind the camera or under the line, where
@@ -1456,14 +1457,41 @@ do
 	DrawGuides = function()
 		local targets = On("worldGuides") and base and heroAt and spots.guides
 		local reach = guideReach or GUIDE_REACH
-		local chosen = {}
+		local chosen, inside = {}, {}
 		for index = 1, table.getn(targets or {}) do
 			local target = targets[index]
 			local dx, dy = target.x - heroAt.x, target.y - heroAt.y
 			local yards = math.sqrt(dx * dx + dy * dy)
-			if yards > reach then
+			if yards > 0 then
 				target.yards, target.ux, target.uy = yards, dx / yards, dy / yards
-				table.insert(chosen, target)
+				table.insert(yards > reach and chosen or inside, target)
+			end
+		end
+		if table.getn(chosen) + table.getn(inside) == 0 then
+			HideFrom(pool, 1)
+			return
+		end
+		-- The hero's spot, and the own spot of each within the ring: one of
+		-- those shows only while it is off the screen (a high camera leaves
+		-- the ring's far side out of sight).
+		local requests = { Ask(1, heroAt.x, heroAt.y, heroAt.z) }
+		for index = 1, table.getn(inside) do
+			local target = inside[index]
+			requests[index + 1] = Ask(index + 1, target.x, target.y, target.z)
+		end
+		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
+		local entries = ok and result and result.entries or {}
+		local hero = entries[1]
+		if not (hero and hero.state == "onScreen" and hero.x) then
+			HideFrom(pool, 1)
+			return
+		end
+		local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local hx, hy = hero.x * ratio, hero.y * ratio
+		for index = 1, table.getn(inside) do
+			local spot = entries[index + 1]
+			if not (spot and spot.state == "onScreen" and spot.x) then
+				table.insert(chosen, inside[index])
 			end
 		end
 		table.sort(chosen, function(a, b)
@@ -1477,22 +1505,15 @@ do
 			HideFrom(pool, 1)
 			return
 		end
-		-- The hero's spot; each one's spot on the ring and NEAR_WAY yards toward it.
-		local requests = { Ask(1, heroAt.x, heroAt.y, heroAt.z) }
+		-- Each one's spot on the ring and NEAR_WAY yards toward it.
+		requests = {}
 		for index = 1, count do
 			local target = chosen[index]
-			requests[2 * index] = Ask(2 * index, heroAt.x + target.ux * reach, heroAt.y + target.uy * reach, heroAt.z)
-			requests[2 * index + 1] = Ask(2 * index + 1, heroAt.x + target.ux * NEAR_WAY, heroAt.y + target.uy * NEAR_WAY, heroAt.z)
+			requests[2 * index - 1] = Ask(2 * index - 1, heroAt.x + target.ux * reach, heroAt.y + target.uy * reach, heroAt.z)
+			requests[2 * index] = Ask(2 * index, heroAt.x + target.ux * NEAR_WAY, heroAt.y + target.uy * NEAR_WAY, heroAt.z)
 		end
-		local ok, result = pcall(AZS_ProjectWorldAnchors, requests)
-		local entries = ok and result and result.entries or {}
-		local hero = entries[1]
-		if not (hero and hero.state == "onScreen" and hero.x) then
-			HideFrom(pool, 1)
-			return
-		end
-		local ratio = WorldFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		local hx, hy = hero.x * ratio, hero.y * ratio
+		ok, result = pcall(AZS_ProjectWorldAnchors, requests)
+		entries = ok and result and result.entries or {}
 		local share = tonumber(SurvivorUIDB and SurvivorUIDB.worldGuidesLine) or GUIDE_LINE
 		-- The room: above the row line, inside the edges. The line a way down
 		-- meets: the row line, never on the hero.
@@ -1505,7 +1526,7 @@ do
 		local top = UIParent:GetHeight() - edge
 		local shown, edged = 0, {}
 		for index = 1, count do
-			local target, spot, way = chosen[index], entries[2 * index], entries[2 * index + 1]
+			local target, spot, way = chosen[index], entries[2 * index - 1], entries[2 * index]
 			local sx, sy = spot and spot.state == "onScreen" and spot.x and spot.x * ratio, spot and spot.y and spot.y * ratio
 			if sx and sx >= left and sx <= right and sy >= line and sy <= top then
 				shown = shown + 1

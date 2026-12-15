@@ -10641,7 +10641,7 @@ do
 	WorldCheck("Caches", "worldCaches", "a chest over each cache still there, and how far")
 	WorldCheck("Light beams over caches", "worldBeams", "a column of gold light over each cache, its chest floating near the top; drawn over the world, it fades where you stand in front of it")
 	WorldCheck("Lairs", "worldLairs", "the guardian's name over its lair while it sleeps, grey; awake, over the guardian itself, orange, following it; slain, back over the lair with the time until it comes back")
-	WorldCheck("On the ring", "worldGuides", "what the minimap marks, beyond your range ring: caches, guardians, bosses, the rift's altar and portal, the goblin treasury, crystals and friends down; each its icon where the way to it crosses the ring, with how far. A cursed chest wears the game's curse icon, a boss's chest is gold")
+	WorldCheck("On the ring", "worldGuides", "what the minimap marks, beyond your range ring or off the screen: caches, guardians, bosses, the rift's altar and portal, the goblin treasury, crystals and friends down; each its icon where the way to it crosses the ring, with how far. A cursed chest wears the game's curse icon, a boss's chest is gold")
 	Slider(page, "Row line", 0, 100, 5, function() return SurvivorUIDB and SurvivorUIDB.worldGuidesLine or 50 end,
 		function(value)
 			SurvivorUIDB = SurvivorUIDB or {}
