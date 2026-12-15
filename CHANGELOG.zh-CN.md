@@ -4,7 +4,7 @@
 
 Survivor UI Reborn 的每个正式版本，最新的在前。GitHub 上每个版本的说明即取自这里。
 
-## 未发布
+## v1.0.1，2026-12-14
 
 - 登录时不再弹出游戏界面的 Lua 错误（`SurvivorsBossBar.lua:63: attempt to call field 'GetConfig'`，之后冒险追踪每次刷新都会再报）。游戏界面为 Survivor UI 让位时，留下了游戏的冒险追踪、地精宝库和通道会调用的首领血条构建函数；Survivor UI 移除这些函数，游戏改用自己的进度条。
 - Shift 技能按钮（神圣战马，或冲刺）：Survivor UI 绘制自己的按钮，动作条风格的方形，下一次充能的剩余时间使按钮变暗，充能以小条显示在下方，位于屏幕左下、游戏原按钮的位置。可单独移动（移动模式，Shift 技能按钮）；在 Modules 中关闭即恢复游戏自带的圆形按钮。

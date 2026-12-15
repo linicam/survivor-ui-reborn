@@ -4,7 +4,7 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release of Survivor UI Reborn, newest first. A release's notes on GitHub are its entry here.
 
-## Unreleased
+## v1.0.1, 2026-12-14
 
 - No more Lua error at login from the game's interface (`SurvivorsBossBar.lua:63: attempt to call field 'GetConfig'`, again on every run tracker refresh). The game's interface stands aside for Survivor UI but left behind the boss bar builders the game's run tracker, goblin treasury and passage call; Survivor UI removes them, and the game draws its own bars.
 - The Shift button (Divine Steed, or the dash): Survivor UI draws its own, square in the action bar's look, the time to the next charge darkening it and the charges as small bars under it, low on the left where the game's own stands. It moves on its own (move mode, Shift button); off in Modules, the game's round button comes back.
