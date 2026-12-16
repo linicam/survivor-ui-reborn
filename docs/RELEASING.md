@@ -26,6 +26,18 @@ A version whose PATCH is 0 is a release; any other is a test build.
    ```
 
    For a release, add its entry at the top of `CHANGELOG.md` and `CHANGELOG.zh-CN.md` (`## v<version>, <date>`). The tag's check fails without them.
+
+   Every version's entry, a test build's too, opens with the Azeroth Survivors Reborn version it was built and checked against, so its release notes carry it:
+
+   ```markdown
+   For Azeroth Survivors Reborn 0.8.21.
+   ```
+
+   ```markdown
+   适用于 Azeroth Survivors Reborn 0.8.21。
+   ```
+
+   Take the live version from the game's update manifest (`version` in <https://dl.azreborn.com/update/manifest.json>) when publishing. If it is newer than the version the changes were checked against, check them against it first, or name the older one.
 2. Commit, push, and wait for CI on `main`.
 3. Tag that commit `v<version>` and push the tag:
 
